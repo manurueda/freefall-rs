@@ -16,7 +16,7 @@ use dardo_protocol::brain::{End, Order, OrderLine};
 use dardo_stage::brand::NAME;
 use dardo_system::{Display, Mapping};
 use dardo_text::pattern::{Pattern, group};
-use dardo_text::text::{len, prefix, split, squash};
+use dardo_text::text::{len, prefix, squash};
 use dardo_update::REPOSITORY;
 use url::Url;
 
@@ -233,25 +233,23 @@ fn hide(words: &str) -> String {
 /// All of it where that is short, or else its first sentence, or what that says
 /// before a ":".
 fn title(what: &str) -> String {
-    /// In words. "Not verified" says nothing alone.
-    const SAYS_ENOUGH: usize = 3;
-    let sentence = SENTENCE.at_start(what).map_or(what, |found| group(&found, 0));
-    let start = COLON.split(sentence)[0];
-    let fits = |words: &str| len(words) <= TITLE;
-    match () {
-        () if fits(what) => what.into(),
-        () if fits(sentence) => sentence.into(),
-        () if fits(start) && split(start).len() >= SAYS_ENOUGH => start.into(),
-        () => cut(sentence),
+    /// In characters. "Not verified" and "Lo siento." say nothing alone.
+    const SAYS_ENOUGH: usize = 13;
+    if len(what) <= TITLE {
+        return what.into();
     }
+    let sentence = SENTENCE.at_start(what).map_or(what, |found| group(&found, 0));
+    let can_be_one = |words: &&str| (SAYS_ENOUGH..=TITLE).contains(&len(words));
+    let short = [sentence, COLON.split(sentence)[0]].into_iter().find(can_be_one);
+    short.map_or_else(|| cut(what), str::to_owned)
 }
 
 /// After the last word that leaves room for the "…".
-fn cut(sentence: &str) -> String {
-    let words = sentence.match_indices(' ').map(|(end, _)| &sentence[..end]);
+fn cut(what: &str) -> String {
+    let words = what.match_indices(' ').map(|(end, _)| &what[..end]);
     let words = words.map(|words| words.trim_end_matches([',', ';', ':', '-', '.']));
     let last = words.take_while(|words| len(words) < TITLE).last();
-    format!("{}…", last.unwrap_or(prefix(sentence, TITLE - 1)))
+    format!("{}…", last.unwrap_or(prefix(what, TITLE - 1)))
 }
 
 #[cfg(test)]
@@ -492,6 +490,12 @@ mod tests {
                 "Not verified: the note for Nora says that the train leaves at nine in the evening, although her mail \
                  says at eight.",
                 "Not verified: the note for Nora says that the train leaves at nine in the evening…",
+            ),
+            // Nor does this.
+            (
+                "Lo siento. La página de los trenes no se abre, y en lo que ya había leído de ella no hay ninguno para \
+                 esta tarde.",
+                "Lo siento. La página de los trenes no se abre, y en lo que ya había leído de ella no hay…",
             ),
             (&trains(16), &format!("{}…", trains(15))),
         ] {

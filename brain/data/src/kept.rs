@@ -140,8 +140,9 @@ pub fn without_texts(why: &str, lines: &[String]) -> String {
     without(why, lines.iter().filter_map(text).collect())
 }
 
-/// These texts are only counted in it, but not where one is a part of a longer
-/// word, as "inv" is of "invoice". Two letters are in every other word.
+/// These texts are only counted in it, each with the rest of the word that it is in: who
+/// reads of "the (3 letters)oice" knows neither what was typed nor what was meant, and
+/// "Kowalskiego" would still say it. Two letters are in every other word.
 pub fn without(words: &str, mut texts: Vec<String>) -> String {
     texts.retain(|text| len(text) > 2);
     texts.sort_by_key(|text| Reverse(len(text)));
@@ -150,29 +151,22 @@ pub fn without(words: &str, mut texts: Vec<String>) -> String {
 }
 
 fn without_one(words: &str, text: &str) -> String {
-    let (mut left, mut at) = (String::with_capacity(words.len()), 0);
-    while let Some(letter) = words[at..].chars().next() {
-        let (before, rest) = words.split_at(at);
-        let is_whole = |after: &&str| !goes_on(before, text) && !goes_on(text, after);
-        match rest.strip_prefix(text).filter(is_whole) {
-            Some(after) => {
-                left.push_str(&letters(text));
-                at = words.len() - after.len();
-            }
-            // Only by one letter: the text can begin once more within what is none.
-            None => {
-                left.push(letter);
-                at += letter.len_utf8();
-            }
-        }
-    }
-    left
-}
-
-/// Whether the last word of the one goes on in the other.
-fn goes_on(one: &str, other: &str) -> bool {
     let is_of_a_word = |sign: char| digit_value(sign).is_some() || is_letter(sign) && !runs_on(sign);
-    one.chars().next_back().is_some_and(is_of_a_word) && other.chars().next().is_some_and(is_of_a_word)
+    let (mut left, mut rest) = (String::with_capacity(words.len()), words);
+    while let Some((before, after)) = rest.split_once(text) {
+        let begins = match text.starts_with(is_of_a_word) {
+            true => before.trim_end_matches(is_of_a_word),
+            false => before,
+        };
+        let ends = match text.ends_with(is_of_a_word) {
+            true => after.trim_start_matches(is_of_a_word),
+            false => after,
+        };
+        left += begins;
+        left += &letters(&rest[begins.len()..rest.len() - ends.len()]);
+        rest = ends;
+    }
+    left + rest
 }
 
 /// Thai and Lao, Burmese, Khmer, and from the last one on Chinese and Japanese have
@@ -418,23 +412,35 @@ mod tests {
         );
     }
 
-    /// Who reads of "the (3 letters)oice" knows neither what was typed nor what was meant.
+    /// In most languages a name has an ending, and a number can have more digits before it.
     #[test]
-    fn a_text_stays_where_it_is_a_part_of_a_longer_word() {
+    fn the_whole_word_goes_that_a_text_is_in() {
         let without = |words: &str, text: &str| without(words, vec![text.into()]);
         for (words, text, left) in [
-            ("I haven't found the invoice.", "inv", "I haven't found the invoice."),
-            ("Ana, ana and banana", "ana", "Ana, (3 letters) and banana"),
-            ("“train”, trains, 2train", "train", "“(5 letters)”, trains, 2train"),
+            (
+                "I haven't found the invoice.",
+                "inv",
+                "I haven't found the (7 letters).",
+            ),
+            (
+                "Nie znalazłem maila Kowalskiego.",
+                "Kowalski",
+                "Nie znalazłem maila (11 letters).",
+            ),
+            ("Ana, ana and banana", "ana", "Ana, (3 letters) and (6 letters)"),
+            (
+                "“train”, trains, 2train",
+                "train",
+                "“(5 letters)”, (6 letters), (6 letters)",
+            ),
             (
                 "It leaves at 17:30, not 7:30.",
                 "7:30",
-                "It leaves at 17:30, not (4 letters).",
+                "It leaves at (5 letters), not (4 letters).",
             ),
+            ("+99612345678 is unknown", "612345678", "+(11 letters) is unknown"),
             // No word goes on behind a sign.
             ("Is it (late)or not?", "(late)", "Is it (6 letters)or not?"),
-            // The first one begins in a word, and the next one within that one.
-            ("banana ana ana", "ana ana", "banana (7 letters)"),
         ] {
             assert_eq!(without(words, text), left);
         }

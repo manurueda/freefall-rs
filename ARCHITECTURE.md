@@ -334,8 +334,9 @@ for, and goes by none of it.
   nothing goes on and they make a pause, and ticks what they try (`Did`).
 - **"Report this"** makes an issue for GitHub of the last failure that they were
   told (`report.rs` in `mac/app`), with the size of the screen and of its last
-  picture, and without names, addresses or anything that was written. It opens in
-  their browser, and they send it themselves. When nothing failed, there is none.
+  picture, and without names in quotes, addresses or anything that was written. It
+  opens in their browser, and they send it themselves. When nothing failed, there
+  is none.
 
 ## Crates
 

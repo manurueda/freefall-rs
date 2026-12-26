@@ -221,7 +221,7 @@ any other, and so does a number that stands in the text of a page.
 
 “Report this” opens a page of GitHub that everybody can read once you send it. It says what was
 tried and what came of it, the app, its version and that of your macOS. What you asked for and what
-was typed is not in it, and names and addresses are left out.
+was typed is not in it, and names in quotes and addresses are left out.
 
 ## What waits for your yes
 
