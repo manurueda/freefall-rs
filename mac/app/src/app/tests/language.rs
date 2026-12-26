@@ -149,8 +149,8 @@ async fn what_comes_of_a_payment_is_in_the_language_of_its_card() {
 }
 
 /// Nobody knows whether it was paid. That stands on its card, and before the notice, which is in the
-/// language of their windows.
-#[tokio::test(flavor = "local", start_paused = true)]
+/// language of their windows. The hands let go in a thread of their own, so the clock goes on.
+#[tokio::test(flavor = "local")]
 async fn who_loses_the_brain_while_it_pays_reads_that_in_the_language_of_each() {
     for said in ["Abre las notas de la reunión", "Open the notes of the meeting"] {
         let world = World::ready().await;

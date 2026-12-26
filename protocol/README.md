@@ -37,7 +37,8 @@ When it asks something (`confirm.request`), show its `summary` as it is: it says
 what will happen, or is a whole question, in the language the user talks in. It
 begins with the name of the program that wants it, when that is not the user.
 `language` says which one it is written in, such as `es` or `pt-BR`: all that you show
-beside it, above all the words on your buttons, is in the same one. Then
+beside it, above all the words on your buttons, is in the same one. With `theirs` a model
+wrote the `summary`, and the brain does not know for sure which one it took. Then
 answer `confirm.reply`: a no when they said nothing for `countdown_s` seconds,
 which stand still while they talk.
 The user can also answer out loud: then the label is no longer `Waiting for
