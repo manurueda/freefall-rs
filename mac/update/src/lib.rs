@@ -1,7 +1,10 @@
 //! The app keeps itself up to date. It looks for a newer version on its own
 //! page on GitHub, gets it, and takes only one that the author of this one
 //! signed.
-#![cfg(target_os = "macos")]
+//!
+//! Of macOS it only runs the programs that come with it, and that is tested on a
+//! Mac alone. All else is plain Rust, and tested on a Linux, too.
+#![cfg(unix)]
 
 mod change;
 mod folder;

@@ -4,6 +4,7 @@ use std::cell::{Ref, RefCell};
 use std::fmt;
 
 use dardo_lines::quote;
+use dardo_protocol::NotDone;
 
 use crate::behind::STAYED_BEHIND;
 use crate::journal::without_tabs;
@@ -28,7 +29,8 @@ pub enum How {
     WouldAsk,
     /// It could not run as things were.
     Skipped(String),
-    /// The safety gate or the user said no.
+    /// The safety gate or the user said no. Or it waits until they have finished: then this is
+    /// [`NotDone::OnlyAfterTheEnd`], with why.
     Denied(String),
     /// The user was asked about it, and said this instead of a yes or a no.
     Answered(String),
@@ -53,6 +55,10 @@ impl fmt::Display for How {
             How::InNoPicture => f.write_str("ok, they have it before them, and the pictures you get leave it out"),
             How::WouldAsk => f.write_str("ok, would ask user"),
             How::Skipped(why) => f.write_str(why),
+            // Nobody said no to it, and why it waits is for whoever writes it again.
+            How::Denied(why) if NotDone::of(why) == Some(NotDone::OnlyAfterTheEnd) => {
+                f.write_str("not run: it waits until they have finished")
+            }
             How::Denied(why) => write!(f, "denied: {why}"),
             How::Answered(words) => write!(
                 f,
@@ -223,6 +229,23 @@ mod tests {
             story.lines().iter().map(Ended::ran).collect::<Vec<_>>(),
             [true, false, true]
         );
+    }
+
+    /// The model would take the code for a reason to go another way.
+    #[test]
+    fn a_line_that_waits_for_their_end_says_so_without_its_code() {
+        for (why, told) in [
+            (
+                "only_after_the_end: sends",
+                "not run: it waits until they have finished",
+            ),
+            (
+                "deletes: cmd+delete (not confirmed)",
+                "denied: deletes: cmd+delete (not confirmed)",
+            ),
+        ] {
+            assert_eq!(How::Denied(why.into()).to_string(), told);
+        }
     }
 
     /// Who judges a run may be another than who writes its lines.

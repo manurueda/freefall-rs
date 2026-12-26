@@ -27,6 +27,7 @@ mod stays;
 mod tab;
 #[cfg(test)]
 mod tests;
+mod undo;
 
 use std::process;
 use std::sync::Arc;
@@ -34,8 +35,10 @@ use std::time::Instant;
 
 use dardo_protocol::{Mode, NotDone};
 use dardo_system::{Desk, Handle, OwnWindows, Point, Process, Window};
+use dardo_undo::Taken;
 
-use crate::brake::Ticket;
+use self::undo::{Keeper, changes_nothing};
+use crate::brake::{Brake, Ticket};
 use crate::came_up::CameUp;
 use crate::echo::Echo;
 use crate::field::Selection;
@@ -53,6 +56,14 @@ const NO_PICTURE: &str = "copy came without a picture";
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 
 const LARGEST_PICTURE: usize = 12 * 1024 * 1024;
+
+/// The next line is kept under this name, so that what it does can go back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Keeping {
+    pub line: String,
+    /// What may not go back is not done.
+    pub all: bool,
+}
 
 pub struct Runner {
     desk: Arc<dyn Desk>,
@@ -86,6 +97,12 @@ pub struct Runner {
     before_reading: Option<Handle>,
     /// How many lines wrote something.
     written: u32,
+    /// For the next line only.
+    keeping: Option<Keeping>,
+    /// What is kept of the lines. `None`: it is at work.
+    keeper: Option<Keeper>,
+    /// How many lines changed something, and are not kept.
+    unkept: u32,
 }
 
 impl Runner {
@@ -109,10 +126,40 @@ impl Runner {
             came_up: CameUp::default(),
             before_reading: None,
             written: 0,
+            keeping: None,
+            keeper: Some(Keeper::default()),
+            unkept: 0,
         }
     }
 
     pub fn run(&mut self, order: &Order, scope: &Scope, ticket: &Ticket) -> Result<Done, Refusal> {
+        self.begin(order, scope, false, ticket)
+    }
+
+    /// `sends`: the order is there to send what is written.
+    fn begin(&mut self, order: &Order, scope: &Scope, sends: bool, ticket: &Ticket) -> Result<Done, Refusal> {
+        let acts = acts(scope.mode) && ticket.holds();
+        match self.keeping.take() {
+            Some(keeping) if acts => self.run_kept(keeping, order, scope, sends, ticket),
+            _ => {
+                // What puts something back is no line. If it counted as one, it would look as
+                // if the user were at it, and that ends it.
+                if acts && self.keeper.is_some() && !changes_nothing(order) {
+                    self.unkept = self.unkept.wrapping_add(1);
+                }
+                self.does(order, scope, sends, ticket)
+            }
+        }
+    }
+
+    fn does(&mut self, order: &Order, scope: &Scope, sends: bool, ticket: &Ticket) -> Result<Done, Refusal> {
+        match sends {
+            true => self.send_off(order, scope, ticket),
+            false => self.carry_out(order, scope, ticket),
+        }
+    }
+
+    fn carry_out(&mut self, order: &Order, scope: &Scope, ticket: &Ticket) -> Result<Done, Refusal> {
         self.follow_the_click(order, scope, ticket);
         if let Err(refused) = self.take_back_the_front(order, scope, ticket) {
             self.let_go();
@@ -216,6 +263,45 @@ impl Runner {
         held.names()
     }
 
+    /// For the next order only.
+    pub fn keeps(&mut self, keeping: Keeping) {
+        self.keeping = Some(keeping);
+    }
+
+    /// The user has pressed something since the last of these lines ended. Of lines that nobody knows: no.
+    pub fn was_touched_since(&self, lines: &[String]) -> bool {
+        let keeper = self.keeper.as_ref();
+        let presses = keeper.and_then(|keeper| keeper.presses_by(lines, Instant::now()));
+        presses.is_some_and(|presses| presses != self.desk.touches())
+    }
+
+    /// What these lines did goes back, from the last change to the first. A dry run and Guide do nothing here either.
+    pub fn take_back(&mut self, lines: &[String], mode: Mode, ticket: &Ticket) -> Vec<Taken<String>> {
+        if !acts(mode) {
+            return vec![];
+        }
+        // What is held would go down with each key that puts something back.
+        self.let_go();
+        let goes_on = self.app;
+        let taken = self.with_keeper(mode, ticket, |keeper, mac| keeper.takes_back(lines, mac));
+        self.app = goes_on;
+        taken
+    }
+
+    /// Nobody asks for anything just now, and what the last lines did may still be on its way. Whether to ask again
+    /// soon.
+    pub fn settles(&mut self) -> bool {
+        // There is nothing to stop: it only looks.
+        let ticket = Brake::default().ticket();
+        self.with_keeper(Mode::Background, &ticket, Keeper::settles)
+    }
+
+    /// Another session begins, and its lines have the names of others.
+    pub fn keeps_nothing(&mut self) {
+        self.keeping = None;
+        self.keeper = Some(Keeper::default());
+    }
+
     fn copy(&self, png: &[u8], mode: Mode) -> Result<Done, Refusal> {
         if !png.starts_with(PNG) || png.len() > LARGEST_PICTURE {
             return Err(Refusal::saying(NotDone::BadCommand, NO_PICTURE));
@@ -230,6 +316,11 @@ impl Runner {
 
 fn no_app() -> Refusal {
     Refusal::new(NotDone::NoTargetApp)
+}
+
+/// In a dry run and in Guide nothing happens.
+fn acts(mode: Mode) -> bool {
+    matches!(mode, Mode::Background | Mode::Drive)
 }
 
 /// Whether the caret is surely where it was, or a text is on its way there.

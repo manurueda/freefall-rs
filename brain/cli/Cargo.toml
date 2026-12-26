@@ -21,6 +21,7 @@ speech-models = ["dardo-speech/engine"]
 [dependencies]
 dardo-data.workspace = true
 dardo-decide.workspace = true
+dardo-director.workspace = true
 dardo-http.workspace = true
 dardo-kernel.workspace = true
 dardo-live.workspace = true

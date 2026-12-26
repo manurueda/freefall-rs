@@ -80,17 +80,11 @@ mod tests {
             cmd_id: "c_1".into(),
             line: line.into(),
             frame_seq: Some(1),
-            mode: None,
             element: Some(ElementRef {
                 table: "e1".into(),
                 n: 3,
             }),
-            ax_only: None,
-            image: None,
-            reach: None,
-            sends: None,
-            own: None,
-            to_read: None,
+            ..WireCommand::default()
         }
     }
 

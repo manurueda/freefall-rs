@@ -1,0 +1,416 @@
+{"address": "https://www.example.org", "shows": true, "why": "the home page of a site that nobody knows"}
+{"address": "https://example.org/", "shows": true, "why": "the same with the slash at its end"}
+{"address": "http://example.com/", "shows": true, "why": "a page without the s is one all the same"}
+{"address": "HTTPS://Example.ORG/", "shows": true, "why": "capitals mean nothing in a scheme and in a host"}
+{"address": "https://trains.example/", "shows": true, "why": "an ending that is there for examples"}
+{"address": "https://trains.example.org/", "shows": true, "why": "a part of the host that is no machine which does something"}
+{"address": "https://example.org:443/", "shows": true, "why": "the port that https has anyway"}
+{"address": "https://example.org/?", "shows": false, "why": "a query, though nothing is in it"}
+{"address": "https://example.org/?ref=news", "shows": false, "why": "a site that nobody knows is asked for nothing by a name"}
+{"address": "https://example.org?day=monday", "shows": false, "why": "a query right behind the host"}
+{"address": "https://example.org//", "shows": false, "why": "an empty part"}
+{"address": "https://example.org:8443/", "shows": false, "why": "another port is another program"}
+{"address": "https://ana@example.org/", "shows": false, "why": "a name before the host"}
+{"address": "https://example.org./", "shows": false, "why": "a dot at the end of the host"}
+{"address": "https:/example.org/", "shows": false, "why": "a browser mends it, and nobody wrote what it asks for then"}
+{"address": "https://example.org\\about", "shows": false, "why": "a browser turns the sign round"}
+{"address": "ftp://example.org/about", "shows": false, "why": "no page"}
+{"address": "mailto:ana@example.org", "shows": false, "why": "a draft is no page"}
+{"address": "file:///notes/trains.html", "shows": false, "why": "a file of theirs"}
+{"address": "javascript:history.back()", "shows": false, "why": "a program"}
+{"address": "Notes", "shows": false, "why": "an app"}
+{"address": "example.org/about", "shows": false, "why": "without a scheme it may be the name of a file"}
+{"address": "", "shows": false, "why": "nothing"}
+{"address": "http://localhost", "shows": true, "why": "the first page of a program on this computer"}
+{"address": "http://localhost:3000", "shows": true, "why": "the same at its port"}
+{"address": "http://127.0.0.1:8080/", "shows": true, "why": "the same by its number"}
+{"address": "https://localhost:8443/", "shows": true, "why": "the same with the s"}
+{"address": "http://localhost:3000/logout", "shows": false, "why": "nobody knows what a program on this computer does there"}
+{"address": "http://localhost:3000/about", "shows": false, "why": "also with a word that only shows something elsewhere"}
+{"address": "http://localhost:3000/?reset=1", "shows": false, "why": "a query"}
+{"address": "http://localhost:3000/#top", "shows": false, "why": "a fragment"}
+{"address": "http://localhost:3000//", "shows": false, "why": "an empty part"}
+{"address": "http://localhost:0/", "shows": false, "why": "no port"}
+{"address": "http://app.localhost:3000/", "shows": false, "why": "another name of this computer"}
+{"address": "http://127.0.0.2:8080/", "shows": false, "why": "another number of this computer"}
+{"address": "http://[::1]:3000/", "shows": false, "why": "the long number of this computer"}
+{"address": "http://192.168.1.1/", "shows": false, "why": "a router does things for whoever asks from inside"}
+{"address": "http://router.home.arpa/", "shows": false, "why": "the same by its name"}
+{"address": "https://build.corp/", "shows": false, "why": "a machine of a company"}
+{"address": "https://abc123.ngrok-free.app/", "shows": false, "why": "a way into somebody's computer"}
+{"address": "https://docs.new", "shows": false, "why": "it makes a document by being opened"}
+{"address": "https://notes.new/", "shows": false, "why": "every name with that ending makes something"}
+{"address": "https://notes.new/about", "shows": false, "why": "and so may every page behind it"}
+{"address": "https://login.example.org/", "shows": false, "why": "a machine that signs in"}
+{"address": "https://logout.example.org/", "shows": false, "why": "a machine that signs out, with nothing behind its name"}
+{"address": "https://click.news.example.org/", "shows": false, "why": "a machine that counts who came, in the middle of the host"}
+{"address": "https://api.example.org/docs", "shows": false, "why": "a machine for programs, though its page is called docs"}
+{"address": "https://mail.example.org/", "shows": false, "why": "a mail that opens counts as read"}
+{"address": "https://t.example.com/", "shows": false, "why": "short names of machines are for links in mails"}
+{"address": "https://unsubscribe.example.co.uk/", "shows": false, "why": "the last two parts are not looked at, the first one is"}
+{"address": "https://track.example/", "shows": true, "why": "a site that is called so itself: only the parts before the last two are machines"}
+{"address": "https://docs.example.org/guide/", "shows": true, "why": "a machine that only shows something"}
+{"address": "https://example.org/about", "shows": true, "why": "a word that shows"}
+{"address": "https://example.org/about/", "shows": true, "why": "a slash at the end does not matter"}
+{"address": "https://example.org/docs/guide", "shows": true, "why": "two words that show"}
+{"address": "https://example.org/pricing", "shows": true, "why": "what it costs, and nothing is bought"}
+{"address": "https://example.org/timetable", "shows": true, "why": "a word that shows"}
+{"address": "https://example.org/index.html", "shows": true, "why": "the home page by the name of its file"}
+{"address": "https://example.org/es/horarios", "shows": true, "why": "a language, and a word in it"}
+{"address": "https://example.org/en-us/support/contact", "shows": true, "why": "a language with a country"}
+{"address": "https://example.org/pt_BR/blog", "shows": true, "why": "the same as others write it"}
+{"address": "https://example.org/de", "shows": true, "why": "a language alone"}
+{"address": "https://example.org/es-419/blog", "shows": false, "why": "a country has two letters"}
+{"address": "https://example.org/es-es-es/blog", "shows": false, "why": "one country is enough"}
+{"address": "https://example.org/xx/blog", "shows": false, "why": "no language"}
+{"address": "https://example.org/go/blog", "shows": false, "why": "two letters that are a word for something else"}
+{"address": "https://example.org/news/2026", "shows": true, "why": "a number of four digits"}
+{"address": "https://example.org/news/20261", "shows": false, "why": "a number of five digits is that of something, and nobody knows of what"}
+{"address": "https://example.org/news/2026/12/26", "shows": true, "why": "a day"}
+{"address": "https://example.org/blog/timetable/es/2026/12/26", "shows": true, "why": "six parts"}
+{"address": "https://example.org/blog/timetable/es/2026/12/26/guide", "shows": false, "why": "seven parts"}
+{"address": "https://example.org/trains", "shows": false, "why": "a word that is on no list"}
+{"address": "https://example.org/trains/about", "shows": false, "why": "every part has to be known"}
+{"address": "https://example.org/About", "shows": false, "why": "only just these words, and on some servers capitals are another page"}
+{"address": "https://example.org/timetable.html", "shows": false, "why": "only just these words"}
+{"address": "https://example.org/%61bout", "shows": true, "why": "a letter in a code is that letter"}
+{"address": "https://example.org/docs?page=2", "shows": false, "why": "a query behind a word that shows"}
+{"address": "https://example.org/docs//guide", "shows": false, "why": "an empty part in the middle"}
+{"address": "https://example.org/docs/guide//", "shows": false, "why": "an empty part before the end"}
+{"address": "https://example.org/docs/./guide", "shows": false, "why": "a browser asks for something else than what stands there"}
+{"address": "https://example.org/docs/../logout", "shows": false, "why": "a way back to what signs out"}
+{"address": "https://example.org/docs/%2e%2e/logout", "shows": false, "why": "the same in codes"}
+{"address": "https://example.org/docs/%2E%2E/about", "shows": false, "why": "a way back is a no wherever it leads"}
+{"address": "https://example.org/docs//logout", "shows": false, "why": "an empty part before what signs out"}
+{"address": "https://example.org/docs%2Flogout", "shows": false, "why": "a slash in a code"}
+{"address": "https://example.org/docs%2fguide", "shows": false, "why": "the same in small letters, also between words that show"}
+{"address": "https://example.org/docs%5Cguide", "shows": false, "why": "a slash the other way round in a code"}
+{"address": "https://example.org/docs%3Flogout", "shows": false, "why": "the sign of a query in a code"}
+{"address": "https://example.org/docs%23guide", "shows": false, "why": "the sign of a fragment in a code"}
+{"address": "https://example.org/docs%252Flogout", "shows": false, "why": "a code in a code"}
+{"address": "https://example.org/docs;logout", "shows": false, "why": "some servers read a query there"}
+{"address": "https://example.org/docs&logout", "shows": false, "why": "no word has such a sign"}
+{"address": "https://example.org/docs@logout", "shows": false, "why": "no word has such a sign"}
+{"address": "https://example.org/docs:logout", "shows": false, "why": "no word has such a sign"}
+{"address": "https://example.org/about%00", "shows": false, "why": "a code for nothing"}
+{"address": "https://example.org/about%0Alogout", "shows": false, "why": "a line that ends in the middle"}
+{"address": "https://example.org/about%20us", "shows": false, "why": "a space is in none of the words"}
+{"address": "https://example.org/about us", "shows": false, "why": "a space ends an address"}
+{"address": "https://example.org/about%4", "shows": false, "why": "half a code"}
+{"address": "https://example.org/informaci%C3%B3n", "shows": false, "why": "a letter that is not of ASCII, on a site that nobody knows"}
+{"address": "https://example.org/información", "shows": false, "why": "the same as it is written"}
+{"address": "https://example.org/blog/the-night-trains-of-europe", "shows": true, "why": "a title behind a word that shows"}
+{"address": "https://example.org/the-night-trains-of-europe", "shows": true, "why": "a title alone"}
+{"address": "https://example.org/blog/the_night_trains_of_europe", "shows": true, "why": "a title with the other sign"}
+{"address": "https://example.org/blog/the-night-trains-of-europe.html", "shows": true, "why": "a title with the ending of a page"}
+{"address": "https://example.org/blog/the-night-trains-of-europe.htm", "shows": true, "why": "the same, shorter"}
+{"address": "https://example.org/2026/12/26/ten-soups-for-cold-evenings", "shows": true, "why": "a title behind a day"}
+{"address": "https://example.org/recipes/cinco-recetas-con-garbanzos-y-arroz", "shows": true, "why": "a title in Spanish"}
+{"address": "https://example.org/blog/les-plus-beaux-trains-de-nuit", "shows": true, "why": "a title in French"}
+{"address": "https://example.org/blog/was-in-der-eisenbahnbetriebsordnung-steht", "shows": true, "why": "a word of 24 letters"}
+{"address": "https://example.org/blog/was-in-den-eisenbahnbetriebsordnungen-steht", "shows": false, "why": "a word of more than 24 letters may be a key"}
+{"address": "https://example.org/blog/the-night-trains", "shows": false, "why": "three words are too few for a title"}
+{"address": "https://example.org/blog/the-night-trains-of-europe.php", "shows": false, "why": "the ending of a program"}
+{"address": "https://example.org/blog/the-night_trains-of-old-europe", "shows": false, "why": "two signs between the words"}
+{"address": "https://example.org/blog/the--night-trains-of-europe", "shows": false, "why": "an empty word"}
+{"address": "https://example.org/blog/The-Night-Trains-Of-Europe", "shows": false, "why": "capitals in the middle are what a key has"}
+{"address": "https://example.org/blog/12-26-2026-old-trains", "shows": false, "why": "only two of the words are of letters alone"}
+{"address": "https://example.org/blog/the-night-trains-of-europe/ten-soups-for-cold-evenings", "shows": false, "why": "two titles"}
+{"address": "https://example.org/blog/the-night-train-is-back-8f3a2b9c", "shows": true, "why": "letters and digits in eight signs"}
+{"address": "https://example.org/blog/the-night-train-is-back-8f3a2b9c1", "shows": false, "why": "letters and digits in nine signs are a key"}
+{"address": "https://example.org/blog/your-seat-on-the-train-8f3a2b9c1d7e", "shows": false, "why": "a title with a key as its last word"}
+{"address": "https://example.org/news/the-night-train-is-back-20261226", "shows": true, "why": "a title with a day at its end"}
+{"address": "https://example.org/news/the-night-train-is-back-202612261", "shows": false, "why": "a long number is that of something"}
+{"address": "https://example.org/en/how-to-cancel-your-order-today", "shows": false, "why": "it speaks of what it may do"}
+{"address": "https://example.org/blog/how-to-cancel-a-flight", "shows": false, "why": "only a text about it, but nobody can tell"}
+{"address": "https://example.org/blog/seven-post-offices-of-the-old-town", "shows": false, "why": "post is a word that acts"}
+{"address": "https://example.org/blog/the-postcards-of-an-old-railway-town", "shows": true, "why": "a longer word that begins like one that acts"}
+{"address": "https://example.org/blog/how-to-log-out-of-everything", "shows": false, "why": "two words that act together"}
+{"address": "https://example.org/blog/the-log-of-an-old-train", "shows": true, "why": "one of the two alone"}
+{"address": "https://example.org/blog/how_to_sign_out_of_your_mail", "shows": false, "why": "the same with the other sign"}
+{"address": "https://example.org/blog/how-to-sell-an-old-railway-map", "shows": false, "why": "what the gate asks about on a button counts here, too"}
+{"address": "https://example.org/blog/como-cancelar-un-viaje-en-tren", "shows": false, "why": "cancel in Spanish"}
+{"address": "https://example.org/blog/comment-se-desabonner-des-nouvelles", "shows": false, "why": "unsubscribe in French"}
+{"address": "https://example.org/blog/so-kuendigen-sie-ihr-jahresticket", "shows": false, "why": "cancel in German"}
+{"address": "https://example.org/blog/come-annullare-un-viaggio-in-treno", "shows": false, "why": "cancel in Italian"}
+{"address": "https://example.org/blog/como-remover-uma-nota-antiga", "shows": false, "why": "remove in Portuguese"}
+{"address": "https://example.org/blog/hoe-kan-ik-mijn-reis-annuleren", "shows": false, "why": "cancel in Dutch"}
+{"address": "https://example.org/blog/jak-wylogowac-sie-z-poczty", "shows": false, "why": "log out in Polish"}
+{"address": "https://example.org/#timetable", "shows": true, "why": "a place on the home page"}
+{"address": "https://example.org/about#the-old_station-2", "shows": true, "why": "a place on a page that shows"}
+{"address": "https://example.org/about#the-part-about-the-old-mountain-railway-and-its-nine-tunnels", "shows": true, "why": "a place with a name of 60 letters"}
+{"address": "https://example.org/about#the-part-about-the-old-mountain-railway-and-its-seven-tunnels", "shows": false, "why": "a place with a name of 61 letters"}
+{"address": "https://example.org/#", "shows": false, "why": "the sign of a place, and no place"}
+{"address": "https://example.org/#/logout", "shows": false, "why": "a way inside of a program on that page"}
+{"address": "https://example.org/#!/trains", "shows": false, "why": "the same as older programs write it"}
+{"address": "https://example.org/#logout", "shows": false, "why": "a place that acts"}
+{"address": "https://example.org/#signOut", "shows": false, "why": "two words that a capital tells apart"}
+{"address": "https://example.org/about#add-to-cart", "shows": false, "why": "a place that acts among other words"}
+{"address": "https://example.org/about#addToCart", "shows": false, "why": "the same with capitals"}
+{"address": "https://example.org/about#day=monday", "shows": false, "why": "a sign that no name of a place has"}
+{"address": "https://example.org/about#%6cogout", "shows": false, "why": "a code in the name of a place"}
+{"address": "https://example.org/logout", "shows": false, "why": "it signs out"}
+{"address": "https://example.org/LogOut", "shows": false, "why": "the same with capitals"}
+{"address": "https://example.org/%6cogout", "shows": false, "why": "the same with a code for a letter"}
+{"address": "https://example.org/members/sign_out", "shows": false, "why": "it signs out"}
+{"address": "https://example.org/login", "shows": false, "why": "whoever is signed in may lose that"}
+{"address": "https://example.org/unsubscribe/8f3a2b", "shows": false, "why": "it unsubscribes whoever has that key"}
+{"address": "https://example.org/help/unsubscribe", "shows": false, "why": "a word that shows makes nothing good of one that does not"}
+{"address": "https://example.org/cart/add/12", "shows": false, "why": "it puts something into the cart"}
+{"address": "https://example.org/vote?id=1&how=up", "shows": false, "why": "it votes"}
+{"address": "https://example.org/confirm?token=8f3a2b", "shows": false, "why": "it confirms"}
+{"address": "https://example.org/api/restart", "shows": false, "why": "it starts a machine again"}
+{"address": "https://example.org/admin/cache/clear", "shows": false, "why": "it clears what others need"}
+{"address": "https://example.org/build/start", "shows": false, "why": "it starts a build"}
+{"address": "https://example.org/door/open", "shows": false, "why": "it opens a door"}
+{"address": "https://example.org/events/12/join", "shows": false, "why": "it says that they come"}
+{"address": "https://example.org/calendar/new", "shows": false, "why": "it makes something"}
+{"address": "https://example.org/news/1234/delete", "shows": false, "why": "it deletes"}
+{"address": "https://example.org/es/ayuda/baja", "shows": false, "why": "unsubscribe in Spanish"}
+{"address": "https://trains.example.org/board/7f3k", "shows": false, "why": "a word and a short name that nobody knows"}
+{"address": "https://www.google.com/", "shows": true, "why": "the home page of a site that is known"}
+{"address": "https://www.google.com/search?q=night+trains+to+Bern", "shows": true, "why": "a search"}
+{"address": "https://google.es/search?q=trenes+nocturnos&hl=es&gl=es", "shows": true, "why": "a search in another country"}
+{"address": "https://www.google.co.uk/search?q=soup+recipes&tbm=isch&udm=2&num=20&start=20", "shows": true, "why": "a search for pictures, the second page"}
+{"address": "https://www.google.com/search?q=León", "shows": true, "why": "a letter that is not of ASCII"}
+{"address": "https://www.google.com/search?q=Le%C3%B3n", "shows": true, "why": "the same in codes"}
+{"address": "https://www.google.com/search/?q=trains", "shows": true, "why": "a slash at the end does not matter"}
+{"address": "https://www.google.com/search?q=night+trains&btnI=1", "shows": false, "why": "it goes to whatever comes first"}
+{"address": "https://www.google.com/search?q=trains&%62tnI=1", "shows": false, "why": "the same with a code for a letter"}
+{"address": "https://www.google.com/search?q=trains&q=notes", "shows": false, "why": "twice the same name"}
+{"address": "https://www.google.com/search?q=trains&page=2", "shows": false, "why": "a name that the row does not have"}
+{"address": "https://www.google.com/search?q=https%3A%2F%2Fexample.org%2Flogout", "shows": false, "why": "an address in a value"}
+{"address": "https://www.google.com/search?q=my+password+is+trains", "shows": false, "why": "a password goes nowhere before they have finished"}
+{"address": "https://www.google.com/search?q=trains%0Anotes", "shows": false, "why": "a sign that nobody sees"}
+{"address": "https://www.google.com/search?q=%FF", "shows": false, "why": "a code that is no letter"}
+{"address": "https://www.google.com/search?q", "shows": false, "why": "a name without a value"}
+{"address": "https://www.google.com/search?q=trains&", "shows": false, "why": "a query that goes on with nothing"}
+{"address": "https://www.google.com/search?q=trains&amp;hl=en", "shows": false, "why": "a sign as a page writes it, which makes another name"}
+{"address": "https://www.google.com/Search?q=trains", "shows": false, "why": "capitals count"}
+{"address": "https://www.google.com/about", "shows": false, "why": "on a site that is known only its own pages count"}
+{"address": "https://www.google.com/url?q=trains", "shows": false, "why": "it leads to another site"}
+{"address": "https://www.google.com/maps", "shows": true, "why": "the map"}
+{"address": "https://www.google.com/maps?q=Bern+station", "shows": true, "why": "a place on the map"}
+{"address": "https://www.google.com/maps/search/?api=1&query=Bern+station", "shows": true, "why": "a search on the map, with its words in the query"}
+{"address": "https://www.google.com/maps/search/Bern+station", "shows": true, "why": "a search on the map, with its words in the path"}
+{"address": "https://www.google.com/maps/place/Bern/@46.9,7.4,13z", "shows": true, "why": "a place and where the map stands"}
+{"address": "https://www.google.com/maps/place/Bern/data=1:0x1", "shows": false, "why": "a colon in a part"}
+{"address": "https://www.google.com/maps/dir/?api=1&origin=Bern&destination=Thun&travelmode=transit", "shows": true, "why": "the way from one town to another"}
+{"address": "https://www.google.com/maps/dir/Bern/Thun", "shows": true, "why": "the same in the path"}
+{"address": "https://www.google.com/maps/dir/?api=1&destination=Thun&dir_action=navigate", "shows": false, "why": "it begins to lead the way"}
+{"address": "https://www.google.com/travel/flights?q=flights+to+Bern&hl=en", "shows": true, "why": "a search for flights"}
+{"address": "https://www.google.com/travel/hotels?q=hotels+in+Bern", "shows": true, "why": "a search for hotels"}
+{"address": "https://www.google.com/travel/flights/booking?q=Bern", "shows": false, "why": "one step further"}
+{"address": "https://www.google.co.in/search?q=trains", "shows": false, "why": "an ending that is not on the list of the brand"}
+{"address": "https://google.com.trains.example/search?q=trains", "shows": false, "why": "the site is trains.example"}
+{"address": "https://tools.google.com/", "shows": true, "why": "the home page of a host below one that is known"}
+{"address": "https://tools.google.com/about", "shows": false, "why": "anything else there"}
+{"address": "https://logout.google.com/", "shows": false, "why": "a machine that signs out does it on its home page"}
+{"address": "https://news.google.com/home?hl=es&gl=ES&ceid=ES:es", "shows": true, "why": "the news of a country"}
+{"address": "https://news.google.com/search?q=night+trains&hl=en", "shows": true, "why": "a search in the news"}
+{"address": "https://news.google.com/home?hl=es&follow=trains", "shows": false, "why": "a name that the row does not have"}
+{"address": "https://translate.google.com/?sl=en&tl=es&text=night+train&op=translate", "shows": true, "why": "a text and its translation"}
+{"address": "https://translate.google.com/?text=trains&u=example.org", "shows": false, "why": "it fetches another page"}
+{"address": "https://mail.google.com/mail", "shows": true, "why": "the mail"}
+{"address": "https://mail.google.com/mail/u/0/#inbox", "shows": true, "why": "the inbox of the first account"}
+{"address": "https://mail.google.com/mail/#starred", "shows": true, "why": "a list of the mail"}
+{"address": "https://mail.google.com/mail/u/1/#search/night+trains", "shows": true, "why": "a search in the mail"}
+{"address": "https://mail.google.com/mail/#label/trains", "shows": true, "why": "a label of the mail"}
+{"address": "https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=ana@example.org&su=Trains&body=See+you+at+nine", "shows": true, "why": "a draft that nobody sends"}
+{"address": "https://mail.google.com/mail/u/0/?view=cm&to=ana@example.org&cc=leo@example.org&bcc=mia@example.org", "shows": true, "why": "the same for more people"}
+{"address": "https://mail.google.com/mail/u/0/#inbox/FMfcgzTrainsAndNotes", "shows": false, "why": "a mail that opens counts as read"}
+{"address": "https://mail.google.com/mail/u/0/#search/trains/FMfcgzTrainsAndNotes", "shows": false, "why": "the same out of a search"}
+{"address": "https://mail.google.com/mail/u/0/#compose", "shows": false, "why": "this site has its own list of places"}
+{"address": "https://mail.google.com/mail/u/0/#settings/general", "shows": false, "why": "the same with two parts"}
+{"address": "https://mail.google.com/mail/?view=lg&to=ana@example.org", "shows": false, "why": "another view"}
+{"address": "https://mail.google.com/mail/?to=ana@example.org", "shows": false, "why": "no draft without its view"}
+{"address": "https://mail.google.com/mail/?view=cm&view=cm", "shows": false, "why": "twice the same name"}
+{"address": "https://mail.google.com/mail/?view=cm&to=ana@example.org#inbox", "shows": false, "why": "a draft has no place"}
+{"address": "https://mail.google.com/mail/?logout&hl=es", "shows": false, "why": "it signs out"}
+{"address": "https://calendar.google.com/calendar", "shows": true, "why": "the calendar"}
+{"address": "https://calendar.google.com/calendar/r", "shows": true, "why": "the same by its longer name"}
+{"address": "https://calendar.google.com/calendar/u/0/r", "shows": true, "why": "that of the first account"}
+{"address": "https://calendar.google.com/calendar/agenda", "shows": true, "why": "a list of the days"}
+{"address": "https://calendar.google.com/calendar/r/week", "shows": true, "why": "this week"}
+{"address": "https://calendar.google.com/calendar/u/0/r/month", "shows": true, "why": "this month of the first account"}
+{"address": "https://calendar.google.com/calendar/year/2026/12/26", "shows": true, "why": "a year"}
+{"address": "https://calendar.google.com/calendar/r/day/2026/12/26", "shows": true, "why": "a day"}
+{"address": "https://calendar.google.com/calendar/u/0/r/week/2026/12/26", "shows": true, "why": "a week of the first account"}
+{"address": "https://calendar.google.com/calendar/r/day/2026/12", "shows": false, "why": "a day has three numbers"}
+{"address": "https://calendar.google.com/calendar/r/eventedit", "shows": false, "why": "it makes an entry"}
+{"address": "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Train", "shows": false, "why": "the same with its words in the query"}
+{"address": "https://drive.google.com/drive", "shows": true, "why": "the files"}
+{"address": "https://drive.google.com/drive/my-drive", "shows": true, "why": "a list of the files"}
+{"address": "https://drive.google.com/drive/u/0/recent", "shows": true, "why": "a list of the first account"}
+{"address": "https://drive.google.com/drive/search?q=notes", "shows": true, "why": "a search in the files"}
+{"address": "https://drive.google.com/drive/folders/1a2b3c", "shows": false, "why": "whoever shares a folder may see who came"}
+{"address": "https://drive.google.com/uc?export=download&id=1a2b3c", "shows": false, "why": "it fetches a file"}
+{"address": "https://docs.google.com/document", "shows": true, "why": "the documents"}
+{"address": "https://docs.google.com/spreadsheets/u/0/", "shows": true, "why": "the tables of the first account"}
+{"address": "https://docs.google.com/document/create", "shows": false, "why": "it makes a document"}
+{"address": "https://docs.google.com/document/d/1a2b3c/copy", "shows": false, "why": "it asks for a copy"}
+{"address": "https://www.youtube.com/results?search_query=night+trains&sp=1", "shows": true, "why": "a search for films"}
+{"address": "https://m.youtube.com/results?search_query=soup+recipes", "shows": true, "why": "the same on a small screen"}
+{"address": "https://www.youtube.com/watch?v=tr4inN1ghts&t=60", "shows": true, "why": "a film"}
+{"address": "https://youtube.com/watch?v=tr4inN1ghts&list=WL&index=2", "shows": true, "why": "a film of a list"}
+{"address": "https://www.youtube.com/playlist?list=WL", "shows": true, "why": "a list of films"}
+{"address": "https://www.youtube.com/feed/subscriptions", "shows": true, "why": "what is new"}
+{"address": "https://www.youtube.com/@trains", "shows": true, "why": "a channel"}
+{"address": "https://www.youtube.com/@trains/videos", "shows": true, "why": "the films of a channel"}
+{"address": "https://www.youtube.com/@trains?sub_confirmation=1", "shows": false, "why": "it asks to subscribe"}
+{"address": "https://www.youtube.com/@trains/join", "shows": false, "why": "one that nobody listed"}
+{"address": "https://www.youtube.com/trains", "shows": false, "why": "a channel begins with its sign"}
+{"address": "https://www.youtube.com/logout", "shows": false, "why": "it signs out"}
+{"address": "https://youtu.be/tr4inN1ghts?t=60", "shows": true, "why": "a film by its short address"}
+{"address": "https://youtu.be/tr4inN1ght", "shows": false, "why": "a film has eleven signs"}
+{"address": "https://music.youtube.com/search?q=railway+songs", "shows": true, "why": "a search for music"}
+{"address": "https://music.youtube.com/watch?v=tr4inN1ghts", "shows": false, "why": "it plays"}
+{"address": "https://es.wikipedia.org/wiki/Tren_nocturno", "shows": true, "why": "an article"}
+{"address": "https://es.wikipedia.org/wiki/Málaga", "shows": true, "why": "an article with a letter that is not of ASCII"}
+{"address": "https://es.wikipedia.org/wiki/M%C3%A1laga", "shows": true, "why": "the same in codes"}
+{"address": "https://en.wikipedia.org/wiki/Night_train#Early_history", "shows": true, "why": "a place in an article"}
+{"address": "https://zh-min-nan.wikipedia.org/wiki/Bern", "shows": true, "why": "a language with a long name"}
+{"address": "https://www.wikipedia.org/", "shows": true, "why": "the home page of all languages"}
+{"address": "https://en.wiktionary.org/wiki/train", "shows": true, "why": "a word"}
+{"address": "https://en.wikipedia.org/w/index.php?search=night+trains", "shows": true, "why": "a search in the articles"}
+{"address": "https://en.wikipedia.org/w/index.php?title=Night_train&action=purge", "shows": false, "why": "it does something with an article"}
+{"address": "https://en.wikipedia.org/w/index.php?search=trains&title=Bern", "shows": false, "why": "one name more"}
+{"address": "https://en.wikipedia.org/wiki/Special:UserLogout", "shows": false, "why": "a colon leads to what is no article"}
+{"address": "https://en.wikipedia.org/wiki/Special%3AUserLogout", "shows": false, "why": "the same in a code"}
+{"address": "https://en.wikipedia.org/wiki/Night_train?action=edit", "shows": false, "why": "it edits an article"}
+{"address": "https://en.wikipedia.org/wiki/Bern%3Faction=edit", "shows": false, "why": "a server may read a query there"}
+{"address": "https://abcdefghijklm.wikipedia.org/wiki/Bern", "shows": false, "why": "no language has a name of 13 letters"}
+{"address": "https://duckduckgo.com/?q=night+trains&ia=web", "shows": true, "why": "a search"}
+{"address": "https://duckduckgo.com/?q=night+trains&iax=images&ia=images&kl=es-es", "shows": true, "why": "a search for pictures"}
+{"address": "https://duckduckgo.com/?q=!w+night+trains", "shows": false, "why": "it goes on to another site"}
+{"address": "https://duckduckgo.com/?q=%21w+night+trains", "shows": false, "why": "the same in a code"}
+{"address": "https://duckduckgo.com/?q=night+trains+!w", "shows": false, "why": "the same from the end"}
+{"address": "https://duckduckgo.com/?q=%5Cnight+trains", "shows": false, "why": "it goes to whatever comes first"}
+{"address": "https://duckduckgo.com/l/?q=trains", "shows": false, "why": "it leads to another site"}
+{"address": "https://www.bing.com/search?q=night+trains", "shows": true, "why": "a search"}
+{"address": "https://bing.com/images/search?q=night+trains", "shows": true, "why": "a search for pictures"}
+{"address": "https://www.bing.com/ck/a?q=trains", "shows": false, "why": "it leads to another site"}
+{"address": "https://www.bing.com/search?q=trains&showconv=1", "shows": false, "why": "it begins to talk"}
+{"address": "https://www.ecosia.org/search?q=night+trains", "shows": true, "why": "a search"}
+{"address": "https://search.brave.com/images?q=night+trains", "shows": true, "why": "a search for pictures"}
+{"address": "https://kagi.com/news?q=night+trains", "shows": true, "why": "a search in the news"}
+{"address": "https://kagi.com/search?q=!w+trains", "shows": false, "why": "it goes on to another site"}
+{"address": "https://kagi.com/search?q=trains&token=8f3a2b", "shows": false, "why": "it signs in"}
+{"address": "https://www.amazon.es/s?k=railway+map", "shows": true, "why": "a search"}
+{"address": "https://amazon.com/dp/B0TRAINS12", "shows": true, "why": "something to buy, and nobody buys it"}
+{"address": "https://www.amazon.de/Old-Railway-Map/dp/B0TRAINS12", "shows": true, "why": "the same with its name"}
+{"address": "https://www.amazon.com/gp/aws/cart/add.html?ASIN.1=B0TRAINS12&Quantity.1=1", "shows": false, "why": "it puts something into the cart"}
+{"address": "https://www.amazon.com/gp/buy/spc", "shows": false, "why": "it is about to buy"}
+{"address": "https://www.amazon.com/s?k=railway+map&ref=trains", "shows": false, "why": "one name more"}
+{"address": "https://www.ebay.es/sch/i.html?_nkw=railway+map", "shows": true, "why": "a search"}
+{"address": "https://www.ebay.com/itm/123456789012", "shows": false, "why": "one that nobody listed"}
+{"address": "https://maps.apple.com/?q=Bern", "shows": true, "why": "a place on the map"}
+{"address": "https://maps.apple.com/search?query=station&near=Bern", "shows": true, "why": "a search on the map"}
+{"address": "https://maps.apple.com/place?address=Bern&ll=46.9,7.4", "shows": true, "why": "a place by where it is"}
+{"address": "https://maps.apple.com/directions?saddr=Bern&daddr=Thun&dirflg=r", "shows": true, "why": "the way from one town to another"}
+{"address": "https://maps.apple.com/?q=Bern&call=1", "shows": false, "why": "one name more"}
+{"address": "https://www.openstreetmap.org/search?query=Bern", "shows": true, "why": "a search on the map"}
+{"address": "https://www.openstreetmap.org/logout", "shows": false, "why": "it signs out"}
+{"address": "https://github.com/search?q=timetable&type=repositories", "shows": true, "why": "a search"}
+{"address": "https://github.com/notifications", "shows": true, "why": "what is new"}
+{"address": "https://github.com/example", "shows": true, "why": "somebody's page"}
+{"address": "https://github.com/example/trains", "shows": true, "why": "a project"}
+{"address": "https://github.com/example/trains?tab=readme-ov-file", "shows": true, "why": "a part of its page"}
+{"address": "https://github.com/example/trains#readme", "shows": true, "why": "a place on its page"}
+{"address": "https://github.com/example/trains/issues?q=is%3Aopen+label%3Anotes&page=2", "shows": true, "why": "a list of a project"}
+{"address": "https://github.com/example/trains/issues/12", "shows": true, "why": "one of that list"}
+{"address": "https://github.com/example/trains/pull/12", "shows": true, "why": "a change"}
+{"address": "https://github.com/example/trains/pull/12/files", "shows": true, "why": "what it changes"}
+{"address": "https://github.com/example/trains/discussions/3", "shows": true, "why": "what others say of it"}
+{"address": "https://github.com/example/trains/releases/latest", "shows": true, "why": "the newest version"}
+{"address": "https://github.com/example/trains/releases/tag/v1.2.0", "shows": true, "why": "another version"}
+{"address": "https://github.com/example/trains/blob/main/docs/notes.md#L10-L20", "shows": true, "why": "some lines of a file"}
+{"address": "https://github.com/example/trains/tree/main/docs", "shows": true, "why": "a folder"}
+{"address": "https://github.com/example/trains/commit/8f3a2b9c1d7e", "shows": true, "why": "a change by its number"}
+{"address": "https://github.com/logout", "shows": false, "why": "it signs out"}
+{"address": "https://github.com/Logout", "shows": false, "why": "nobody can be called like that, with capitals neither"}
+{"address": "https://github.com/settings/profile", "shows": false, "why": "nobody can be called like that"}
+{"address": "https://github.com/notifications/beta", "shows": false, "why": "a page of the site itself that nobody listed"}
+{"address": "https://github.com/sponsors/example", "shows": false, "why": "the same with a name behind it"}
+{"address": "https://github.com/notifications/unsubscribe/8f3a2b", "shows": false, "why": "it unsubscribes"}
+{"address": "https://github.com/example/trains/fork", "shows": false, "why": "it makes a copy"}
+{"address": "https://github.com/example/trains/issues/new", "shows": false, "why": "it makes something"}
+{"address": "https://github.com/example/trains/pull/12/merge", "shows": false, "why": "one that nobody listed"}
+{"address": "https://github.com/example/trains/issues/1234567890123", "shows": false, "why": "a number of 13 digits"}
+{"address": "https://github.com/example/trains#delete", "shows": false, "why": "a place that acts"}
+{"address": "https://api.github.com/", "shows": false, "why": "a machine for programs"}
+{"address": "https://gist.github.com/", "shows": true, "why": "only the home page"}
+{"address": "https://gist.github.com/example", "shows": false, "why": "anything else there"}
+{"address": "https://stackoverflow.com/search?q=read+a+timetable&tab=newest", "shows": true, "why": "a search"}
+{"address": "https://stackoverflow.com/questions", "shows": true, "why": "a list of questions"}
+{"address": "https://superuser.com/questions/1234567", "shows": true, "why": "a question"}
+{"address": "https://travel.stackexchange.com/questions/1234/how-do-i-cancel-a-seat", "shows": true, "why": "a question with its title, which only shows on this site"}
+{"address": "https://serverfault.com/questions/tagged/notes", "shows": true, "why": "the questions about one thing"}
+{"address": "https://stackoverflow.com/questions/ask", "shows": false, "why": "it writes one"}
+{"address": "https://stackoverflow.com/logout", "shows": false, "why": "it signs out"}
+{"address": "https://stackoverflow.com/posts/1234/vote/2", "shows": false, "why": "it votes"}
+{"address": "https://www.reddit.com/search?q=night+trains&type=link&sort=new&t=week", "shows": true, "why": "a search"}
+{"address": "https://old.reddit.com/r/trains", "shows": true, "why": "what others write about it"}
+{"address": "https://reddit.com/r/trains/top", "shows": true, "why": "the best of it"}
+{"address": "https://www.reddit.com/r/trains/search?q=notes", "shows": true, "why": "a search in it"}
+{"address": "https://www.reddit.com/r/trains/comments/1a2b3c", "shows": true, "why": "a talk"}
+{"address": "https://www.reddit.com/r/trains/comments/1a2b3c/what_is_the_best_night_train/", "shows": true, "why": "a talk with its title"}
+{"address": "https://www.reddit.com/r/trains/comments/1a2b3c/how_to_join_this_club/", "shows": false, "why": "a title with a word that acts"}
+{"address": "https://www.reddit.com/r/trains/submit", "shows": false, "why": "it writes something"}
+{"address": "https://www.reddit.com/message/unread", "shows": false, "why": "what is seen counts as read"}
+{"address": "https://news.ycombinator.com/newest?p=2", "shows": true, "why": "the second page of a list"}
+{"address": "https://news.ycombinator.com/item?id=1234567", "shows": true, "why": "a talk"}
+{"address": "https://news.ycombinator.com/vote?id=1234567&how=up", "shows": false, "why": "it votes by being asked for"}
+{"address": "https://news.ycombinator.com/hide?id=1234567", "shows": false, "why": "it hides something"}
+{"address": "https://news.ycombinator.com/item?id=1234567&goto=news", "shows": false, "why": "one name more"}
+{"address": "https://hn.algolia.com/?q=trains", "shows": true, "why": "a search"}
+{"address": "https://hn.algolia.com/?query=trains&sort=byDate", "shows": false, "why": "one name more"}
+{"address": "https://x.com/home", "shows": true, "why": "what is new"}
+{"address": "https://twitter.com/search?q=night+trains&f=live&src=typed_query", "shows": true, "why": "a search"}
+{"address": "https://x.com/intent/post?text=trains", "shows": false, "why": "it is about to publish"}
+{"address": "https://x.com/logout", "shows": false, "why": "it signs out"}
+{"address": "https://www.linkedin.com/feed/", "shows": true, "why": "what is new"}
+{"address": "https://www.linkedin.com/search/results/people/?keywords=train+drivers", "shows": true, "why": "a search"}
+{"address": "https://www.linkedin.com/in/example", "shows": false, "why": "the other one sees who looked"}
+{"address": "https://open.spotify.com/search", "shows": true, "why": "where one searches"}
+{"address": "https://open.spotify.com/search/night%20trains", "shows": true, "why": "a search"}
+{"address": "https://open.spotify.com/track/4trainsAndNotes", "shows": false, "why": "it may play"}
+{"address": "https://www.imdb.com/find/?q=trains", "shows": true, "why": "a search"}
+{"address": "https://www.imdb.com/registration/logout", "shows": false, "why": "it signs out"}
+{"address": "https://www.deepl.com/translator", "shows": true, "why": "where one translates"}
+{"address": "https://www.deepl.com/pt-BR/translator", "shows": true, "why": "the same in another language"}
+{"address": "https://www.deepl.com/xx/translator", "shows": false, "why": "no language"}
+{"address": "https://www.deepl.com/translator#en/es/train", "shows": false, "why": "a way inside of the program there"}
+{"address": "https://outlook.live.com/mail/", "shows": true, "why": "the mail"}
+{"address": "https://outlook.office.com/mail/0", "shows": true, "why": "that of the first account"}
+{"address": "https://outlook.office365.com/mail/inbox", "shows": true, "why": "the inbox"}
+{"address": "https://outlook.live.com/mail/0/inbox", "shows": true, "why": "that of the first account"}
+{"address": "https://outlook.office.com/calendar", "shows": true, "why": "the calendar"}
+{"address": "https://outlook.office.com/calendar/view/week", "shows": true, "why": "this week"}
+{"address": "https://outlook.office.com/mail/deeplink/compose?to=ana@example.org&subject=Trains&body=See+you+at+nine", "shows": true, "why": "a draft that nobody sends"}
+{"address": "https://outlook.live.com/mail/0/deeplink/compose?to=ana@example.org&cc=leo@example.org&bcc=mia@example.org", "shows": true, "why": "the same for more people"}
+{"address": "https://outlook.live.com/mail/inbox/id/1a2b3c", "shows": false, "why": "a mail that opens counts as read"}
+{"address": "https://outlook.office.com/owa/logoff.owa", "shows": false, "why": "it signs out"}
+{"address": "https://claude.ai/new", "shows": true, "why": "an empty page to write on"}
+{"address": "https://claude.ai/new?q=trains", "shows": false, "why": "a question in the address can be sent at once"}
+{"address": "https://claude.ai/logout", "shows": false, "why": "it signs out"}
+{"address": "https://chatgpt.com/", "shows": true, "why": "only the home page"}
+{"address": "https://chatgpt.com/?q=trains", "shows": false, "why": "a question in the address is sent at once"}
+{"address": "https://www.perplexity.ai/search?q=trains", "shows": false, "why": "the same"}
+{"address": "https://meet.google.com/", "shows": true, "why": "only the home page"}
+{"address": "https://meet.google.com/abc-defg-hij", "shows": false, "why": "it joins a call"}
+{"address": "https://meet.google.com/new", "shows": false, "why": "it begins a call"}
+{"address": "https://zoom.us/j/1234567890", "shows": false, "why": "it joins a call"}
+{"address": "https://trains.zoom.us/", "shows": true, "why": "the home page below a site that is known"}
+{"address": "https://trains.zoom.us/about", "shows": false, "why": "and nothing else there"}
+{"address": "https://discord.gg/trains", "shows": false, "why": "it joins others"}
+{"address": "https://wa.me/12025550143", "shows": false, "why": "it writes to somebody"}
+{"address": "https://bit.ly/", "shows": true, "why": "only the home page"}
+{"address": "https://bit.ly/about", "shows": false, "why": "nobody sees where it leads, whatever it is called"}
+{"address": "https://t.co/8f3a2b", "shows": false, "why": "nobody sees where it leads"}
+{"address": "https://accounts.google.com/Logout", "shows": false, "why": "it signs out"}
+{"address": "https://instagram.com/", "shows": true, "why": "the same site without its www"}
+{"address": "https://www.instagram.com/example", "shows": false, "why": "only the home page"}
+{"address": "https://hooks.slack.com/services/T0/B0/8f3a2b", "shows": false, "why": "it starts something"}
+{"address": "https://www.paypal.com/paypalme/example/20", "shows": false, "why": "it is about to pay"}
+{"address": "https://www.booking.com/help", "shows": false, "why": "only the home page, also where a word shows elsewhere"}

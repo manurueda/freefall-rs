@@ -37,6 +37,10 @@
 //! nothing go, and "vale, voy" that they are at it. The box where a page asks whether a person
 //! is there is such a thing, and no line presses it, whatever they asked for (`person`).
 //!
+//! While they still talk nobody is asked anything. A line goes out then only when it needs no
+//! question and can be taken back (`early`). Any other one waits until they have finished
+//! (`Verdict::waits`), and passes here once more.
+//!
 //! `tests/fixtures` holds what the gate says about thousands of texts, lines
 //! and whole calls. Whoever changes a rule sees there everything it reaches.
 
@@ -49,6 +53,7 @@ mod combos;
 pub mod deny;
 mod dictated;
 mod draft;
+pub mod early;
 mod effect;
 mod fast_path;
 mod fields;

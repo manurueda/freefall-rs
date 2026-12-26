@@ -90,7 +90,7 @@ fn ends_in_quote(line: &str) -> bool {
 }
 
 /// As a model writes them.
-fn is_quote(letter: char) -> bool {
+pub fn is_quote(letter: char) -> bool {
     matches!(letter, '"' | '“' | '”' | '„')
 }
 

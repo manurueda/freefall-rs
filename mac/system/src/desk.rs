@@ -28,6 +28,11 @@ pub trait Desk: Send + Sync {
     /// The windows on the screens on every layer, the front one first: also
     /// the Dock, menus and banners.
     fn windows(&self) -> Vec<Window>;
+    /// The numbers of all windows, also of those on no screen: in the Dock, on another
+    /// desktop, behind another tab. One that comes back has the number that it had.
+    fn numbers(&self) -> Vec<u32> {
+        self.windows().into_iter().map(|window| window.id).collect()
+    }
     /// The number of the window that a click at that place reaches. It goes
     /// through some, such as one that only draws over the whole screen.
     fn hit(&self, at: Point) -> Option<u32>;
@@ -314,6 +319,15 @@ mod tests {
         assert_eq!(desk.app_at(Point::new(900.0, 900.0)), None);
         assert_eq!(desk.display_at(here).unwrap().id, 1);
         assert_eq!(desk.display_at(Point::new(-1.0, 0.0)), None);
+    }
+
+    #[test]
+    fn a_desk_that_knows_of_no_others_counts_the_windows_on_its_screens() {
+        let desk = FakeDesk::new();
+        let area = Rect::new(0.0, 0.0, 500.0, 500.0);
+        desk.open_window(1, 10, area);
+        desk.float_window(2, 20, area);
+        assert_eq!(desk.numbers(), [2, 1]);
     }
 
     /// As macOS lists them. The menu bar of a display goes with the first app

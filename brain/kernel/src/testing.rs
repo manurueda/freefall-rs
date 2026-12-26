@@ -1,5 +1,7 @@
 //! Scripted stand-ins for the ports, for the tests of the crates above.
 
+mod lookup;
+
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -14,6 +16,7 @@ use crate::decider::{Answer, DecideError, Decider, Judgment, Kind, Observation, 
 use crate::frame::Frame;
 use crate::model::{Conversation, Message, Model, ModelError, Role, Space, StreamTiming, Turn};
 use crate::speech::{Recognizer, Samples, SpeechError};
+pub use lookup::{Move, ScriptedLookup};
 
 /// One scripted reply: pieces of text, then maybe an error.
 #[derive(Debug, Clone, Default)]

@@ -50,6 +50,9 @@ const PAUSED: &str = "[Dardo note] Then the conversation was off for a while. Th
 /// of neither.
 const CORRECTION: &str = "[Dardo note] The user was still talking: what you were told last was only the start, and \
                           nothing has run for it. This is all of it.";
+/// The same when they talk on even now, and the model hears how far they are.
+const ONLY_A_START: &str = "[Dardo note] The user was still talking: what you were told last was only the start, and \
+                            nothing has run for it.";
 /// The model never answered to that.
 pub const LATE: &str = "[Dardo note] You did not answer to what you were told last, and nothing has run for it. This \
                         is all of it.";
@@ -294,6 +297,13 @@ impl History {
         self.drop_from(wrong);
     }
 
+    /// What comes now is not all of it either: the model begins with a part while they still talk.
+    pub fn is_not_all(&mut self) {
+        if self.misled == Some(CORRECTION) {
+            self.misled = Some(ONLY_A_START);
+        }
+    }
+
     /// The model did not answer to that. It waits until it can be told again.
     pub fn is_late(&mut self) {
         self.new = self.asked;
@@ -415,6 +425,39 @@ mod tests {
                 .next_message(true)
                 .ends_with("[assistant]\nHi\n\n[user]\nopen the mail")
         );
+    }
+
+    /// "This is all of it" would be wrong: only the first part comes, and they go on.
+    #[test]
+    fn while_they_still_talk_nobody_says_that_this_is_all_of_it() {
+        let mut history = History::default();
+        history.tell("hello");
+        history.is_not_all();
+        assert_eq!(history.next_message(false), "hello", "nothing was wrong");
+        history.wrote("Hi");
+        for goes_on in [true, false] {
+            history.suppose();
+            history.tell("open the");
+            history.next_message(false);
+            history.take_back();
+            if goes_on {
+                history.is_not_all();
+            }
+            history.tell("open the mail and");
+            let told = history.next_message(false);
+            assert_eq!(told.contains("This is all of it."), !goes_on, "{told}");
+            assert!(
+                told.starts_with(ONLY_A_START) && told.ends_with("\n\nopen the mail and"),
+                "{told}"
+            );
+            history.wrote("DONE");
+        }
+        // The model did not answer: all that it was told comes again.
+        history.tell("louder");
+        history.next_message(false);
+        history.is_late();
+        history.is_not_all();
+        assert!(history.next_message(false).starts_with(LATE));
     }
 
     #[test]

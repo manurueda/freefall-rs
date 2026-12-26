@@ -46,6 +46,10 @@ struct Draft {
 impl Runner {
     /// The same as `run`, for an order that is there to send what is written.
     pub fn run_to_send(&mut self, order: &Order, scope: &Scope, ticket: &Ticket) -> Result<Done, Refusal> {
+        self.begin(order, scope, true, ticket)
+    }
+
+    pub(super) fn send_off(&mut self, order: &Order, scope: &Scope, ticket: &Ticket) -> Result<Done, Refusal> {
         let brings_it = match order {
             Order::Act(Action::Type(_)) => true,
             Order::Use(it) => matches!(it.deed, Deed::Type(_)),
@@ -54,7 +58,7 @@ impl Runner {
         let before = (!brings_it).then(|| self.draft(order, scope, ticket)).flatten();
         let has_one = brings_it || before.is_some();
         let web = has_one.then(|| self.web_at_rest(order, scope)).flatten();
-        let done = self.run(order, scope, ticket)?;
+        let done = self.carry_out(order, scope, ticket)?;
         let draft = match brings_it {
             true => self.draft(order, scope, ticket),
             false => before,

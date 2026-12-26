@@ -103,6 +103,11 @@ pub fn is_media(key: &str) -> bool {
     MEDIA.contains(&key)
 }
 
+/// The same for keys that go down together, with a modifier or without.
+pub fn are_media(keys: &[Key]) -> bool {
+    keys.iter().any(|key| is_media(key)) && keys.iter().all(|key| is_media(key) || is_modifier(key))
+}
+
 /// A Mac takes a picture of its whole screen with them, whatever app is in front, and needs no more of the user. The
 /// other keys for a screenshot wait for their hand.
 pub fn is_screenshot(keys: &[Key]) -> bool {
@@ -241,6 +246,22 @@ mod tests {
         }
         assert!(ALIASES.iter().all(|(key, _)| KEYS.contains(key)));
         assert!(MODIFIERS.iter().chain(MEDIA).all(|key| KEYS.contains(key)));
+    }
+
+    #[test]
+    fn a_modifier_makes_no_key_for_the_sound_one_for_an_app() {
+        let are_media = |keys| are_media(&combo(keys, false).unwrap());
+        for keys in [
+            "volumeup",
+            "volumeup+volumeup",
+            "shift+option+brightnessdown",
+            "rightcmd+playpause",
+        ] {
+            assert!(are_media(keys), "{keys}");
+        }
+        for keys in ["shift", "cmd+c", "cmd+c+volumeup", "cmd+shift+3"] {
+            assert!(!are_media(keys), "{keys}");
+        }
     }
 
     #[test]

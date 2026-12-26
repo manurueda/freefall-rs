@@ -3,15 +3,10 @@
 
 use std::collections::{HashSet, VecDeque};
 use std::iter::{from_fn, successors};
-use std::path::Path;
 use std::sync::LazyLock;
 
 use dardo_lines::called::plain;
 use dardo_system::{Answer, Attribute, Facts, Handle, Unanswered};
-use objc2::rc::autoreleasepool;
-use objc2_foundation::ns_string;
-
-use crate::bundle;
 
 /// The most elements of a question to look at. An alert has ten of them, and one
 /// that shows what is in a folder has thousands.
@@ -20,13 +15,25 @@ pub(crate) const MOST: usize = 150;
 const APPKIT: &str = "/System/Library/Frameworks/AppKit.framework";
 
 /// What the Mac writes on the button that says no, in each of its languages.
+#[cfg(target_os = "macos")]
 static CANCEL: LazyLock<HashSet<String>> = LazyLock::new(|| {
+    use std::path::Path;
+
+    use objc2::rc::autoreleasepool;
+    use objc2_foundation::ns_string;
+
+    use crate::bundle;
+
     autoreleasepool(|_| {
         let languages = bundle::translations(Path::new(APPKIT), "Common").into_iter();
         let words = languages.filter_map(|words| bundle::text(&words, ns_string!("Cancel")));
         words.map(|word| plain(&word)).collect()
     })
 });
+
+/// Without AppKit nobody knows it in other languages, and the tests write English.
+#[cfg(not(target_os = "macos"))]
+static CANCEL: LazyLock<HashSet<String>> = LazyLock::new(|| HashSet::from([plain("Cancel")]));
 
 pub struct Question {
     pub element: Handle,
@@ -239,6 +246,7 @@ mod tests {
         assert_eq!(no(named(&sheet(&[cancel, later.clone()]))).as_deref(), Some("Cancel"));
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn or_the_one_that_the_mac_calls_so_in_any_of_its_languages() {
         for name in [

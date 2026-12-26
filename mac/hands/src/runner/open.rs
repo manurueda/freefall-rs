@@ -70,8 +70,10 @@ impl Runner {
         let asked = Instant::now();
         let mut done = Done::since(asked);
         let running = self.desk.apps();
+        self.keep_before(opening, ticket)?;
         let opened = answer(&self.workspace.open(opening, is_drive)?, ticket)?;
         let app = self.desk.process(opened.pid);
+        self.opens_in(app);
         let starts = opened.in_dock && !running.iter().any(|app| app.pid == opened.pid);
         // An app by itself may have no window. For what lies at a path there is one.
         let has_to_show = opened.in_dock && matches!(opening, Opening::Place(Place::Folder(_) | Place::File(_)));

@@ -8,7 +8,7 @@ use std::time::Duration;
 use dardo_system::{Answer, Desk, Facts, Handle};
 
 use super::focus::{self, Keys, Scope};
-use super::mac::{SHOWN, as_it_was};
+use super::shown::{SHOWN, as_it_was};
 use super::{Errand, Found, Look, Looker, behind, page, scan};
 use crate::budget::Budget;
 

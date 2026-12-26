@@ -1368,6 +1368,18 @@ held = "No se ha hecho nada: la app ha dejado de mandar la pantalla."
 # en: You went on elsewhere, so I did not type this.
 went_on = "Te has ido a otro sitio, así que no he escrito esto."
 
+[undone]
+# en: As it was.
+as_it_was = "Como estaba."
+# en: I left what you changed.
+yours_stays = "Lo que has tocado tú, lo dejo."
+# en: That has gone out already.
+went_out = "Eso ya ha salido."
+# en: Its app asks something first, so I left it.
+app_asks_first = "Su app pregunta algo antes, así que lo dejo."
+# en: I couldn't put all of it back.
+not_all_of_it = "No he podido dejarlo todo como estaba."
+
 [shortcuts]
 # en: Got it. Say **{says}** any time.
 got_it = "Hecho. Di **{says}** cuando quieras."

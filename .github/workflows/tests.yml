@@ -1,7 +1,8 @@
 # Every test that a Linux or a Windows can run, on GitHub's computers: for each
-# push to main or to try/, for each pull request, and by hand. Of mac/ only the
-# lints are here: its tests run on a Mac before a release (CONTRIBUTING.md). No
-# secret and no login: whoever thinks in a test plays a script.
+# push to main or to try/, for each pull request, and by hand. Of mac/ that is
+# what calls no macOS in system, eyes, hands, voice and update. Of the rest only
+# the lints are here: its tests run on a Mac before a release (CONTRIBUTING.md).
+# No secret and no login: whoever thinks in a test plays a script.
 name: Tests
 
 on:
@@ -83,9 +84,11 @@ jobs:
           version: 1.96.1
           cache: lints
       - name: Every crate is in a part of this file
+        # But those that are for a Mac as a whole. Whoever makes one of them plain
+        # takes its name out here.
         run: |
           for crate in $(cargo metadata --locked --no-deps --format-version 1 |
-            jq -r '.packages[] | select(.manifest_path | contains("/mac/") | not) | .name'); do
+            jq -r '.packages[] | select(.manifest_path | test("/mac/(app|program|stage|ui)/") | not) | .name'); do
             grep -q -E -- "-p $crate( |\"|$)" .github/workflows/tests.yml || { echo "::error::$crate is not"; missing=1; }
           done
           [ -z "${missing:-}" ]
@@ -117,14 +120,16 @@ jobs:
           - system: Linux
             part: gate
             crates: >-
+              -p dardo-system -p dardo-eyes -p dardo-hands -p dardo-voice -p dardo-update
               -p dardo-gate -p dardo-text -p dardo-lines -p dardo-kernel -p dardo-protocol -p dardo-picture
-              -p dardo-http -p dardo-language -p dardo-readme -p dardo-translate
+              -p dardo-http -p dardo-language -p dardo-readme -p dardo-translate -p dardo-undo
+              -p dardo-writer -p dardo-list -p dardo-director -p dardo-scouts
           # They need almost the same crates of ours, and here each is built once.
           - system: Linux
             part: brain
             crates: >-
               -p dardo-live -p dardo-realtime -p dardo-speech -p dardo-planner -p dardo-decide -p dardo-instant
-              -p dardo-models -p dardo-data -p dardo-server -p dardo
+              -p dardo-models -p dardo-data -p dardo-server -p dardo -p dardo-score
           # What people get there has no engine for speech models in it, so its
           # brain is tried without one too.
           - system: Linux

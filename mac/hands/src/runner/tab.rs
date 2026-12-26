@@ -11,6 +11,7 @@ use dardo_system::{App, Attribute, Handle, Process};
 
 use super::open::SHOWS_WITHIN;
 use super::send::LOOK;
+use super::undo::One;
 use super::{Runner, no_app};
 use crate::brake::Ticket;
 use crate::open_now::{Goal, Open, apps_by_use, goals, names, what_is_open};
@@ -62,6 +63,7 @@ impl Runner {
         let asked = Instant::now();
         let mut done = Done::since(asked);
         let process = self.desk.process(app.pid).ok_or_else(no_app)?;
+        self.keep(One::Shown(process), ticket)?;
         let is_taken = goal.show(in_front);
         if is_taken && in_front && !self.is_front(process) && ticket.holds() {
             self.call_forward(app).map_err(|refused| refused.since(asked))?;

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dardo_eyes::{Hold, Row, Scope, Shot, search, table, under};
+use dardo_eyes::{Hold, Row, Scope, Shot, search, table, under, under_with_link};
 use dardo_kernel::job::off_thread;
 use dardo_kernel::wire::Wire;
 use dardo_lines::Tables;
@@ -118,10 +118,15 @@ impl Screen {
         }
     }
 
-    /// What a click there would press, if the brain may see it.
-    pub async fn under(&self, scope: Scope, place: Point, picture: Mapping) -> Option<AxElement> {
+    /// What a click there would press, if the brain may see it. `leads`: of a link also
+    /// where it leads and which page it is on.
+    pub async fn under(&self, scope: Scope, place: Point, picture: Mapping, leads: bool) -> Option<AxElement> {
         let desk = self.desk.clone();
-        let found = off_thread(move || under(&*desk, scope, place, picture)).await;
+        let found = off_thread(move || match leads {
+            true => under_with_link(&*desk, scope, place, picture),
+            false => under(&*desk, scope, place, picture),
+        })
+        .await;
         found.filter(|_| self.hides.get().is_none())
     }
 }

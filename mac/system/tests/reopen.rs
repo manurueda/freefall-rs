@@ -1,6 +1,6 @@
 //! An app opens again once a program is gone. The shell is a real one, and
 //! what opens the app only writes that down.
-#![cfg(target_os = "macos")]
+#![cfg(unix)]
 
 use std::ffi::OsStr;
 use std::fs;

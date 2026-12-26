@@ -69,12 +69,12 @@ fn any_of(whole: &[&str], anywhere: &[&str], flags: Flags) -> Regex {
 
 /// A name to look for words in. An underscore is a space: `send_button` may be
 /// the only name an icon button has, and `national_id` the one of a field.
-fn as_read(name: &str) -> String {
+pub(crate) fn as_read(name: &str) -> String {
     normalize(name).replace('_', " ")
 }
 
 /// One of the words is there, with its accents or without them.
-fn has(words: &Regex, text: &str) -> bool {
+pub(crate) fn has(words: &Regex, text: &str) -> bool {
     in_any_reading(text, &without_marks(text), |t| words.is_match(t))
 }
 

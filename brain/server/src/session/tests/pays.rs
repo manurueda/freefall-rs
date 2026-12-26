@@ -289,14 +289,16 @@ async fn what_lies_between_does_not_make_it_forget_a_payment() {
 /// The app says that it was not pressed.
 #[tokio::test(flavor = "local", start_paused = true)]
 async fn what_was_not_pressed_is_no_first_payment() {
-    let world = till(json!({"pays": true}), "Pagar 41,20 €", ["click 10 10\n", PAYS]);
-    world.app.fails.borrow_mut().push_back("stale_target");
-    world.types("paga la factura", false).await;
-    clicks_yes(&world).await;
-    sleep(Duration::from_secs(2)).await;
-    assert_eq!(world.waits(), Some(("Pago 41,20 €".into(), true)));
-    clicks_yes(&world).await;
-    assert_eq!(world.app.lines(), ["click 10 10", PAID[0], PAID[1]]);
+    for why in ["stale_target", "only_after_the_end"] {
+        let world = till(json!({"pays": true}), "Pagar 41,20 €", ["click 10 10\n", PAYS]);
+        world.app.fails.borrow_mut().push_back(why);
+        world.types("paga la factura", false).await;
+        clicks_yes(&world).await;
+        sleep(Duration::from_secs(2)).await;
+        assert_eq!(world.waits(), Some(("Pago 41,20 €".into(), true)), "{why}");
+        clicks_yes(&world).await;
+        assert_eq!(world.app.lines(), ["click 10 10", PAID[0], PAID[1]], "{why}");
+    }
 }
 
 /// It says how long the seats are kept, and that is no other price.

@@ -89,6 +89,7 @@ impl Plan {
             "orders",
             "payments",
             "tokens",
+            "undo",
             "draw",
         ]);
         can.extend(self.drawings_seen.then_some("draw.visible"));
@@ -143,7 +144,7 @@ mod tests {
             (Some("Notes".into()), Some(Capture::App))
         );
         let can = greeting.capabilities.unwrap();
-        for what in ["cancel", "orders", "payments", "tokens"] {
+        for what in ["cancel", "orders", "payments", "tokens", "undo"] {
             assert!(can.contains(&what.to_owned()), "{what}");
         }
     }

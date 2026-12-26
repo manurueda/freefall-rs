@@ -10,10 +10,10 @@ publish.workspace = true
 # A desk without a Mac behind it, for the tests of the crates above this one.
 testing = []
 
-[dependencies]
+[target.'cfg(unix)'.dependencies]
+dardo-lines.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-dardo-lines.workspace = true
 block2.workspace = true
 dispatch2.workspace = true
 libc.workspace = true
@@ -24,9 +24,11 @@ objc2-core-foundation.workspace = true
 objc2-core-graphics.workspace = true
 objc2-foundation.workspace = true
 
-[target.'cfg(target_os = "macos")'.dev-dependencies]
+[target.'cfg(unix)'.dev-dependencies]
 dardo-system = { path = ".", features = ["testing"] }
 tempfile.workspace = true
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
 tokio.workspace = true
 
 [[test]]

@@ -1,5 +1,6 @@
 //! A desk without a Mac behind it. Tests put on it what they need.
 
+#[cfg(target_os = "macos")]
 mod this_mac;
 
 use std::any::Any;
@@ -13,6 +14,7 @@ use crate::desk::{App, Desk, MENU_BAR, WINDOW_SERVER, Window};
 use crate::element::{Answer, Attribute, Element, Handle, Unanswered};
 use crate::place::{Display, Point, Rect};
 use crate::process::Process;
+#[cfg(target_os = "macos")]
 pub use this_mac::{Closing, app_behind, later, on_this_mac};
 
 /// An element that holds what it was told, and remembers what was done to it.

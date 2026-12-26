@@ -2,6 +2,7 @@
 //! screen once more and hand it to the client.
 
 use std::cell::Cell;
+use std::iter;
 use std::rc::Rc;
 use std::slice;
 use std::sync::Arc;
@@ -121,13 +122,15 @@ impl Runner {
             Err(refusal) => return Err(undone(Miss::Refused(refusal))),
         };
         let keys = self.keys_at_stake(cmd, &checked).await;
-        let mut verdict = gate.finalize(cmd, checked).await;
+        let mut verdict = self.in_its_turn(cmd, checked, &step.planned, frame).await;
         if verdict.let_go && !self.are_back(keys).await {
             return Err(undone(Miss::Outdated(NotDone::StaleTarget.saying(LOST_THE_KEYS))));
         }
         loop {
             if verdict.action == Action::Deny {
                 return Err(match verdict.instead {
+                    // It is written again once they have finished, and is no repeat then.
+                    _ if verdict.waits.is_some() => undone(Miss::Denied(verdict.reason)),
                     Some(words) => undone(Miss::Answered(words)),
                     None if verdict.unasked => undone(Miss::Refused(refusal::unasked(&cmd.written, &verdict.reason))),
                     None if verdict.gone => undone(Miss::Gone),
@@ -141,7 +144,7 @@ impl Runner {
                     if verdict.sends {
                         gate.is_still_there();
                     }
-                    verdict = gate.finalize(cmd, checked).await;
+                    verdict = self.in_its_turn(cmd, checked, &step.planned, frame).await;
                     continue;
                 }
                 Err(miss) => return Err(undone(miss)),
@@ -188,9 +191,11 @@ impl Runner {
                     Some(NotDone::AxFocusFailed) if verdict.fast => {
                         let landing = step.planned.landing().await;
                         let again = gate.assess(cmd, Some(frame), &self.context(), &landing, false).await;
-                        verdict = gate.finalize(cmd, again).await;
+                        verdict = self.in_its_turn(cmd, again, &step.planned, frame).await;
                     }
                     Some(NotDone::StaleTarget) => return Err(undone(Miss::Outdated(why))),
+                    // The app could not read what was there, so it could not put that back.
+                    Some(NotDone::OnlyAfterTheEnd) => return Err(undone(Miss::Denied(why))),
                     Some(code @ (NotDone::Compacting | NotDone::Asking)) => {
                         let unread = match code {
                             NotDone::Asking => Unread::Asking,
@@ -292,6 +297,39 @@ impl Runner {
             moved: verdict.moved + 1,
             ..gate.assess(&cmd, Some(frame), &self.context(), &landing, false).await
         }))
+    }
+
+    /// What the gate says in the end. While they still talk it goes by what the line lands on now.
+    async fn in_its_turn(&self, cmd: &Command, checked: Verdict, planned: &Planned, frame: &Rc<Frame>) -> Verdict {
+        let gate = &self.parts.gate;
+        let lands_on = match gate.has_finished() {
+            true => vec![],
+            false => self.lands_on(cmd, planned, frame).await,
+        };
+        gate.finalize(cmd, Verdict { lands_on, ..checked }).await
+    }
+
+    /// All that the line lands on now: what was there when it was planned may be gone. Empty:
+    /// nobody can say, or it lands on nothing.
+    async fn lands_on(&self, cmd: &Command, planned: &Planned, frame: &Rc<Frame>) -> Vec<Arc<Element>> {
+        if let Some(target) = cmd.target() {
+            let there = self.there(&[target.element.area.center()], frame).await;
+            // The list may be older than the words that stand in the field by now.
+            return match there.is_empty() && cmd.typed().is_some() {
+                true => vec![],
+                false => iter::once(target.element.clone()).chain(there).collect(),
+            };
+        }
+        let places = match cmd.verb {
+            // They press nothing, so no place of theirs was planned.
+            Verb::Move(at) | Verb::Scroll { at, .. } => vec![at],
+            _ => planned.places.clone(),
+        };
+        let uses_the_keys = !cmd.keys().is_empty() || cmd.typed().is_some();
+        match uses_the_keys || !places.is_empty() {
+            true => self.there(&places, frame).await,
+            false => vec![],
+        }
     }
 
     /// What is at these places now, or has the keys when there are none.

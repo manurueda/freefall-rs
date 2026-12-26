@@ -10,6 +10,7 @@ mod pause;
 mod room;
 mod seam;
 mod services;
+mod takes_back;
 #[cfg(test)]
 mod testing;
 mod utterance;
@@ -24,6 +25,7 @@ pub use one_phrase::OnePhrase;
 pub use pause::{Pause, PauseWatch};
 pub use seam::join;
 pub use services::{ServerState, WhisperServer};
+pub use takes_back::{Said, takes_back};
 pub use utterance::{clean_transcript, ends_with_para_dardo, is_cancel, is_murmur, is_mute, is_stop, may_be_for_dardo};
 pub use vad::{SHORTEST_SILENCE, Vad, Voice};
 pub use wake::wake;

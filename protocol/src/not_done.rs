@@ -72,6 +72,9 @@ codes! {
     OffTargetApp = "off_target_app",
     OffTargetElement = "off_target_element",
     OffTargetWindow = "off_target_window",
+    /// It cannot be taken back, or nobody knows whether it can, and the user still
+    /// talks. Nothing was done. In what way it cannot comes after it, in one word.
+    OnlyAfterTheEnd = "only_after_the_end",
     /// Only the user does that, whatever they asked for: copy a password, tick "I'm not a robot".
     OnlyTheirs = "only_theirs",
     OpenFailed = "open_failed",

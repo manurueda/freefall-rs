@@ -2,8 +2,8 @@
 # commit names them, in lines that go to cargo as they are:
 #   Try on ubuntu-24.04: -p dardo-gate -p dardo-text
 #   Lint for the Mac: -p dardo-hands
-# The second is what clippy for a Mac says, from a Linux. The tests of mac/ need a
-# Mac, and there is none here.
+# The second is what clippy for a Mac says, from a Linux. Of mac/ the first tests
+# only what calls no macOS: there is no Mac here.
 name: Quick
 
 on:

@@ -1,5 +1,6 @@
 mod jobs;
 mod kept;
+mod meanwhile;
 mod noises;
 mod orders;
 mod past;
@@ -63,6 +64,17 @@ impl Call {
         speech: Rc<ScriptedRecognizer>,
         replies: impl IntoIterator<Item = R>,
     ) -> Call {
+        Call::made(past, tongue, speech, replies, None).await
+    }
+
+    /// `meanwhile`: it works while they talk.
+    async fn made<R: Into<Reply>>(
+        past: Past,
+        tongue: Tongue,
+        speech: Rc<ScriptedRecognizer>,
+        replies: impl IntoIterator<Item = R>,
+        meanwhile: Option<Meanwhile>,
+    ) -> Call {
         let world = World::new();
         world.desk.tongue.set(tongue);
         let model = ScriptedModel::new(replies);
@@ -75,6 +87,7 @@ impl Call {
             silence: Duration::from_millis(500),
             finder: world.finder(),
             past: past.clone(),
+            meanwhile,
         };
         let live = Live::start(parts).await.unwrap();
         Call {

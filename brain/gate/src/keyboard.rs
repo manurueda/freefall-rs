@@ -1,4 +1,4 @@
-//! What the lines that ran left on the keyboard and the mouse.
+//! What the lines that ran left behind for the ones after them.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -7,18 +7,28 @@ use dardo_lines::{Command, Element, Hold, Verb};
 
 use crate::dictated::Text;
 use crate::draft::Draft;
+use crate::early::Ran;
 use crate::keys::Held;
 use crate::rules::Rules;
 use crate::typed_line::TypedLine;
 use crate::verdict::Verdict;
 
-/// The keys and buttons the lines of a session hold down, and what they typed
-/// since the last Return. One per session, shared by the gates of its tasks.
+/// The keys and buttons the lines of a session hold down, what they typed
+/// since the last Return, and which of them ran before the user had finished.
+/// One per session, shared by the gates of its tasks.
 #[derive(Debug, Default)]
 pub struct Keyboard {
     held: RefCell<BTreeSet<Hold>>,
     typed: RefCell<TypedLine>,
     draft: RefCell<Draft>,
+    begun: RefCell<Begun>,
+}
+
+/// What ran before the end of one order.
+#[derive(Debug, Default)]
+struct Begun {
+    order: u32,
+    ran: Vec<Ran>,
 }
 
 impl Keyboard {
@@ -83,6 +93,26 @@ impl Keyboard {
     pub(crate) fn follow_typed(&self, cmd: &Command, on: Option<&Element>, held: &Held, sent: bool, text: &Text) {
         self.typed.borrow_mut().follow(cmd, held);
         self.draft.borrow_mut().follow(cmd, on, held, sent, text);
+    }
+
+    /// The line runs, and the user still talks: two that do no harm can be one that does.
+    /// What ran for another order counts no longer.
+    pub(crate) fn ran_early(&self, order: u32, ran: Ran) {
+        let mut begun = self.begun.borrow_mut();
+        if begun.order != order {
+            *begun = Begun { order, ran: vec![] };
+        }
+        begun.ran.push(ran);
+    }
+
+    /// What ran for this order before its end, one after the other. Whoever asks about another
+    /// one takes nothing from it.
+    pub fn early(&self, order: u32) -> Vec<Ran> {
+        let begun = self.begun.borrow();
+        match begun.order == order {
+            true => begun.ran.clone(),
+            false => vec![],
+        }
     }
 }
 

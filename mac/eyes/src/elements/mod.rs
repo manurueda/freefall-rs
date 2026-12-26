@@ -22,7 +22,7 @@ use self::context::{NAME, cut, dialog_text, is_dialog, name, own_name};
 use self::icons::icons;
 use self::on_top::on_top;
 use self::takes_text::takes_text;
-pub use self::under::{clicked, under};
+pub use self::under::{clicked, under, under_with_link};
 use self::walk::{is_only_named, is_usable, reported_role, state, walk, walk_through};
 use crate::budget::{Budget, after};
 use crate::closed::is_closed;

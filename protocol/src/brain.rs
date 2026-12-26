@@ -317,6 +317,13 @@ pub struct AxElement {
     /// With it there is no `value`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden: Option<Hidden>,
+    /// Only of a link, and only when the query said `leads`: the address that it leads
+    /// to, whole. It can hold a key, so no model and no log ever gets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    /// With `link`: the address of the page that it is on, for nobody else either.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
     pub x: i64,
     pub y: i64,
     pub w: i64,

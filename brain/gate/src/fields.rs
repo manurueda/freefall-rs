@@ -109,7 +109,7 @@ const ADDRESS_BAR_NAMES: &[&str] = &[
 /// ids, never a prefix: a vendor also ships chat apps. Browsers, mail, chat
 /// and terminal apps are never here. Those of Windows and Linux are in
 /// `QUIET_APPS`: a text of many lines there is a field like any other.
-const DOCUMENT_APPS: &[&str] = &[
+pub(crate) const DOCUMENT_APPS: &[&str] = &[
     "com.apple.notes",
     "com.apple.textedit",
     "com.apple.iwork.pages",
@@ -357,12 +357,12 @@ pub(crate) fn takes_answers(element: &Element) -> bool {
     is_mail_body(element) || takes_recipients(element) || return_may_send(element, true)
 }
 
-fn is_mail_body(element: &Element) -> bool {
+pub(crate) fn is_mail_body(element: &Element) -> bool {
     keeps_return(element) && MAIL_BODY.is_match(element.name())
 }
 
 /// Of a mail. A page has to say that it is one.
-fn takes_recipients(element: &Element) -> bool {
+pub(crate) fn takes_recipients(element: &Element) -> bool {
     let name = element.name();
     is_text_input(element) && (RECIPIENTS.is_match(name) || TO.is_match(name) && is_mail(element))
 }
@@ -423,7 +423,7 @@ pub(crate) fn in_a_quiet_app(elements: &[Arc<Element>]) -> bool {
 }
 
 /// Itself or what is around it: a chat, a prompt or a terminal.
-fn reads_like_a_chat(element: &Element) -> bool {
+pub(crate) fn reads_like_a_chat(element: &Element) -> bool {
     let around = [&element.ancestor, &element.dialog, &element.layer].map(String::as_str);
     // "terminal_output" is a terminal.
     let sends = |text: &str| CHAT_OR_TERMINAL.is_match(&text.replace('_', " "));

@@ -8,8 +8,10 @@
 pub mod answers;
 pub mod card;
 pub mod courtesies;
+pub mod ending;
 mod language;
 pub mod pattern;
+pub mod sentences;
 #[rustfmt::skip]
 mod tables;
 #[cfg(test)]

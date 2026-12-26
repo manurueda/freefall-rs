@@ -1,16 +1,19 @@
 //! Plays the voice of the agent as it comes. On a thread of its own: a speaker
 //! takes its time to start, and an answer can come faster than it is spoken.
 
+#[cfg(target_os = "macos")]
+mod this_mac;
+
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::thread;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use dardo_protocol::media::RATE;
 
 use crate::ring::Ring;
-use crate::speaker::Speaker;
+#[cfg(target_os = "macos")]
+pub use this_mac::Player;
 
 /// Half a second, or a little more: the thread wakes up twice in that time
 /// while there is more to play.
@@ -23,43 +26,9 @@ const LINGER: Duration = Duration::from_secs(1);
 /// The speaker takes sound in slices, which are shorter than this.
 const SLICE: Duration = Duration::from_millis(20);
 
-/// Nothing runs while nothing plays. Dropped, it is silent at once.
-pub struct Player {
-    orders: Sender<Order>,
-}
-
 enum Order {
     Play(Vec<i16>),
     Flush,
-}
-
-impl Player {
-    pub fn new() -> Player {
-        let (orders, todo) = channel();
-        let work = move || {
-            let ring = Arc::new(Ring::new(ROOM));
-            Playing::new(Speaker::new(ring.clone()), ring).work(&todo);
-        };
-        // Without a thread there is no voice, and everything else works.
-        let _ = thread::Builder::new().name("voice".into()).spawn(work);
-        Player { orders }
-    }
-
-    /// 24 kHz, one channel. It comes after what is still to be played.
-    pub fn play(&self, sound: &[i16]) {
-        let _ = self.orders.send(Order::Play(sound.into()));
-    }
-
-    /// The user speaks: what was not played yet is not heard any more.
-    pub fn flush(&self) {
-        let _ = self.orders.send(Order::Flush);
-    }
-}
-
-impl Default for Player {
-    fn default() -> Player {
-        Player::new()
-    }
 }
 
 /// Plays what is in the ring while it is on, and silence when that is empty.

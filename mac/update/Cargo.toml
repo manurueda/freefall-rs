@@ -10,7 +10,7 @@ publish.workspace = true
 # Newer versions without GitHub and without a Mac, for the tests of the crates above this one.
 testing = []
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(unix)'.dependencies]
 dardo-http.workspace = true
 dardo-kernel.workspace = true
 dardo-system.workspace = true
@@ -24,12 +24,14 @@ tempfile.workspace = true
 tokio.workspace = true
 url.workspace = true
 
-[target.'cfg(target_os = "macos")'.dev-dependencies]
+[target.'cfg(unix)'.dev-dependencies]
 dardo-http = { workspace = true, features = ["testing"] }
 dardo-system = { workspace = true, features = ["testing"] }
 dardo-update = { path = ".", features = ["testing"] }
-objc2.workspace = true
 tokio = { workspace = true, features = ["macros"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2.workspace = true
 
 [[test]]
 name = "mac"

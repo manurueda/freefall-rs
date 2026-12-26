@@ -3,7 +3,7 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
-use objc2::rc::autoreleasepool;
+use dardo_system::tidy_after;
 
 use crate::hurried;
 
@@ -22,7 +22,7 @@ impl<Q: Send + 'static, A: Send + 'static> Probe<Q, A> {
         // Without a thread no question is ever answered.
         let _ = hurried::spawn("keys", move || {
             for question in asked {
-                let answer = autoreleasepool(|_| answer(question));
+                let answer = tidy_after(|| answer(question));
                 if answered.send(answer).is_err() {
                     return;
                 }

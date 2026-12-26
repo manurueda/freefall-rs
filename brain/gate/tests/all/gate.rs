@@ -7,6 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use dardo_gate::early::Why;
 use dardo_gate::{
     Action, Ask, AskedFor, Asks, Confirm, Effect, Effects, Gate, Keyboard, Landing, May, Reply, Settings, Verdict,
 };
@@ -15,6 +16,7 @@ use dardo_kernel::testing::ScriptedDecider;
 use dardo_kernel::{Decider, Platform};
 use dardo_lines::testing::{element, line, line_on};
 use dardo_lines::{Area, Command, Element, Hold, itself};
+use dardo_protocol::NotDone;
 use dardo_protocol::brain::AxElement;
 use futures_util::future::{LocalBoxFuture, join_all};
 use serde_json::Value;
@@ -41,6 +43,16 @@ struct User {
     beside: RefCell<Vec<Option<String>>>,
     /// What their window shows, each time that somebody looks.
     windows: RefCell<VecDeque<Option<Vec<Element>>>>,
+    /// They have not said all that they want.
+    still_talks: Cell<bool>,
+    /// The number of what they ask for, and whether their app can put anything back. Nobody has to
+    /// know either once they have finished.
+    order: Cell<u32>,
+    takes_nothing_back: Cell<bool>,
+    /// The next text is one that grows while they dictate it.
+    grows: Cell<bool>,
+    /// The lines that wait for their end, each with what it lands on.
+    held_back: RefCell<Vec<(String, Option<String>)>>,
 }
 
 impl Confirm for User {
@@ -76,6 +88,31 @@ impl Confirm for User {
 
     fn app(&self) -> Option<String> {
         self.app.map(str::to_owned)
+    }
+
+    fn has_finished(&self) -> bool {
+        !self.still_talks.get()
+    }
+
+    fn order(&self) -> u32 {
+        assert!(self.still_talks.get(), "they have finished");
+        self.order.get()
+    }
+
+    fn takes_back(&self) -> bool {
+        assert!(self.still_talks.get(), "they have finished");
+        !self.takes_nothing_back.get()
+    }
+
+    fn grows(&self) -> bool {
+        assert!(self.still_talks.get(), "they have finished");
+        self.grows.get()
+    }
+
+    fn holds_back(&self, cmd: &Command, verdict: &Verdict) {
+        assert!(self.still_talks.get(), "they have finished");
+        let on = verdict.target.as_ref().map(|on| on.role.clone());
+        self.held_back.borrow_mut().push((cmd.written.clone(), on));
     }
 }
 
@@ -2836,5 +2873,320 @@ async fn only_a_plain_editor_of_a_pc_gets_many_lines_without_a_question() {
         });
         let asked = questions_after("write it down", &desk_on(platform), &[(text, Some(&field))]).await;
         assert_eq!(asked, [asks], "{text} in {app:?}");
+    }
+}
+
+/// A note with this in it.
+fn note(value: &str) -> Arc<Element> {
+    Arc::new(Element {
+        app: "com.apple.Notes".into(),
+        value: value.into(),
+        ..element("AXTextArea", "Note")
+    })
+}
+
+/// In front of somebody who has not finished yet.
+fn talking_desk() -> Desk {
+    let desk = desk();
+    desk.user.still_talks.set(true);
+    desk
+}
+
+/// A line in its turn, once somebody has looked what it lands on now. `#1` is that, too.
+async fn in_its_turn(desk: &Desk, text: &str, on: Option<&Arc<Element>>) -> Verdict {
+    let (gate, nothing) = (desk.gate(), Arc::default());
+    let cmd = line_on(text, on.unwrap_or(&nothing));
+    let assessed = gate.assess(&cmd, None, "Task: tidy up", &landing(on), true).await;
+    let lands_on = on.into_iter().cloned().collect();
+    gate.finalize(&cmd, Verdict { lands_on, ..assessed }).await
+}
+
+/// Why it waits, after a look at the code that it comes back with. `None`: it runs.
+fn why_it_waits(verdict: &Verdict) -> Option<Why> {
+    let action = if verdict.waits.is_some() {
+        Action::Deny
+    } else {
+        Action::Allow
+    };
+    assert_eq!(verdict.action, action, "{verdict:?}");
+    let code = verdict.waits.map(|why| NotDone::OnlyAfterTheEnd.saying(why.as_str()));
+    assert!(code.is_none_or(|code| code == verdict.reason), "{verdict:?}");
+    assert!(!verdict.unasked, "it is no refusal: {verdict:?}");
+    verdict.waits
+}
+
+/// A password that they have just said waits, and the record of what they say has to know.
+#[tokio::test]
+async fn of_a_line_that_waits_the_record_hears_what_it_is_about() {
+    let desk = talking_desk();
+    let field = Arc::new(element("AXSecureTextField", "Password"));
+    let typed = in_its_turn(&desk, "type \"maple 7\"", Some(&field)).await;
+    assert!(why_it_waits(&typed).is_some());
+    let said = in_its_turn(&desk, "say \"One moment.\"", None).await;
+    assert_eq!(why_it_waits(&said), None);
+    let held_back = desk.user.held_back.take();
+    let field = Some("AXSecureTextField".to_owned());
+    assert_eq!(held_back, [("type \"maple 7\"".to_owned(), field)]);
+}
+
+/// Word for word, and with nothing kept for later. The stand-in for the user minds when anybody
+/// asks more of them.
+#[tokio::test]
+async fn once_they_have_finished_everything_is_as_it_was() {
+    let (empty, delete) = (note(""), button("Delete"));
+    let message = Arc::new(element("AXTextArea", "Message"));
+    // One of each kind, and nobody says a word about it.
+    #[rustfmt::skip]
+    let plain = [
+        "move 5 5", "click 5 5", "double 5 5", "drag 5 5 90 90", "scroll 5 5 down", "type \"milk\"", "press escape",
+        "hold shift", "hold mouse", "release shift", "release all", "press #1", "focus #1", "type #1 \"milk\"",
+        "open \"Notes\"", "tab \"Timetable\"", "choose \"File > Save\"", "cancel", "copy 5 5 90 90", "wait 100",
+        "inspect 5 5 90 90", "say \"One moment.\"", "done \"Bought.\"", "note \"milk\"", "task add \"next\"",
+        "point 5 5", "circle 5 5 3", "erase @here", "clear", "report",
+    ];
+    let on_a_note = plain.map(|text| (text, Some(&empty), Action::Allow, ""));
+    let anywhere = plain.map(|text| (text, None, Action::Allow, ""));
+    let others = [
+        ("type \"sudo ls\"", Some(&empty), Action::Deny, "dangerous shell text"),
+        (
+            "press return",
+            Some(&message),
+            Action::Allow,
+            "the focused element is textarea \"Message\", where Return may send (confirmed by user)",
+        ),
+        (
+            "press cmd+w",
+            None,
+            Action::Allow,
+            "quits or closes: cmd+w (confirmed by user)",
+        ),
+        (
+            "press #1",
+            Some(&delete),
+            Action::Allow,
+            "target is button \"Delete\" (confirmed by user)",
+        ),
+    ];
+    for (text, on, action, reason) in on_a_note.into_iter().chain(anywhere).chain(others) {
+        let desk = desk();
+        desk.user.yes.set(true);
+        let verdict = in_its_turn(&desk, text, on).await;
+        assert_eq!(
+            (verdict.action, &*verdict.reason, verdict.waits),
+            (action, reason, None),
+            "{text}"
+        );
+        assert!(desk.keyboard.early(0).is_empty(), "{text}");
+    }
+}
+
+/// Nobody is asked, nobody hears of a line that waits, and after their end it runs as if it had
+/// never been there.
+#[tokio::test]
+async fn while_they_talk_only_what_can_be_taken_back_goes_out() {
+    let (empty, written, delete) = (note(""), note("bread"), button("Delete"));
+    for (text, on, goes) in [
+        ("open \"Notes\"", None, true),
+        ("tab \"Timetable\"", None, true),
+        ("say \"One moment.\"", None, true),
+        ("wait 100", None, true),
+        ("press #1", Some(&empty), true),
+        ("focus #1", Some(&empty), true),
+        ("type #1 \"milk\"", Some(&empty), true),
+        ("type \"milk\"", Some(&empty), true),
+        ("type \"milk\"", Some(&written), false),
+        ("type \"milk\"", None, false),
+        ("press #1", Some(&delete), false),
+        ("press return", None, false),
+        ("press escape", None, false),
+        ("press cmd+w", None, false),
+        ("click 40 40", None, false),
+    ] {
+        let desk = talking_desk();
+        let verdict = in_its_turn(&desk, text, on).await;
+        assert_eq!(why_it_waits(&verdict).is_none(), goes, "{text} on {on:?}");
+        let heard = if goes { vec![format!("allow {text}")] } else { vec![] };
+        assert_eq!(desk.heard(), heard, "{text}");
+        desk.user.still_talks.set(false);
+        desk.user.yes.set(true);
+        assert_eq!(why_it_waits(&in_its_turn(&desk, text, on).await), None, "{text}");
+    }
+    let sends = in_its_turn(&talking_desk(), "press return", None).await;
+    assert_eq!(sends.reason, "only_after_the_end: sends");
+}
+
+/// What they still say can change the answer. So a question comes after their end, and what never
+/// runs is refused then.
+#[tokio::test]
+async fn what_the_gate_asks_about_or_refuses_waits_like_the_rest() {
+    let (empty, robot) = (note(""), Arc::new(element("AXCheckBox", "No soy un robot")));
+    let risky = talking_desk();
+    // The judge sees something that no word says.
+    risky.decider.score.set(4.0);
+    let verdict = in_its_turn(&risky, "press #1", Some(&empty)).await;
+    assert_eq!(why_it_waits(&verdict), Some(Why::Unknown));
+    let desk = talking_desk();
+    for (text, on) in [("type \"sudo ls\"", &empty), ("press #1", &robot)] {
+        let verdict = in_its_turn(&desk, text, Some(on)).await;
+        assert!(why_it_waits(&verdict).is_some(), "{text}");
+    }
+    assert_eq!((risky.heard(), desk.heard()), (vec![], vec![]));
+    // The question and the refusals come now.
+    for desk in [&risky, &desk] {
+        desk.user.still_talks.set(false);
+    }
+    in_its_turn(&risky, "press #1", Some(&empty)).await;
+    assert_eq!(risky.asked().len(), 1);
+    assert_eq!(
+        in_its_turn(&desk, "type \"sudo ls\"", Some(&empty)).await.reason,
+        "dangerous shell text"
+    );
+    assert!(in_its_turn(&desk, "press #1", Some(&robot)).await.unasked);
+}
+
+/// They said not to do that, and the model has to look twice at it. That it wrote the line while
+/// they talked is no first look.
+#[tokio::test]
+async fn a_line_that_waited_is_not_looked_at_yet() {
+    let mut desk = talking_desk();
+    desk.settings.asks = Asks::AtOnce;
+    let words = AskedFor::in_words("write to Ana, but don't send it yet");
+    desk.user.asked_for.replace(words);
+    let send = button("Send");
+    for _ in 0..2 {
+        let waits = in_its_turn(&desk, "click 5 5", Some(&send)).await;
+        assert!(why_it_waits(&waits).is_some());
+    }
+    desk.user.still_talks.set(false);
+    let looks_twice = in_its_turn(&desk, "click 5 5", Some(&send)).await;
+    assert!(looks_twice.unasked, "{looks_twice:?}");
+    assert!(looks_twice.reason.ends_with("write the line again, and it runs"));
+}
+
+#[tokio::test]
+async fn where_nothing_is_put_back_only_what_changes_nothing_goes_out() {
+    let desk = talking_desk();
+    desk.user.takes_nothing_back.set(true);
+    let lines = ["say \"One moment.\"", "open \"Notes\"", "wait 100"];
+    let said = desk.run(&lines).await;
+    let waits: Vec<Option<Why>> = said.iter().map(why_it_waits).collect();
+    assert_eq!(waits, [None, Some(Why::Unknown), None]);
+}
+
+/// Each letter is a shortcut then, and one of these closes the window.
+#[tokio::test]
+async fn under_a_held_key_a_text_waits_and_what_is_said_does_not() {
+    for by_a_line in [true, false] {
+        let desk = desk();
+        if by_a_line {
+            desk.run(&["hold cmd"]).await;
+        } else {
+            desk.user.holds.replace(vec!["cmd".into()]);
+        }
+        desk.user.still_talks.set(true);
+        // The gate of today asks about the one with a "w" in it, and lets the other go.
+        for text in ["type \"two tickets\"", "type \"milk\""] {
+            let verdict = in_its_turn(&desk, text, Some(&note(""))).await;
+            assert!(why_it_waits(&verdict).is_some(), "{text}, by a line: {by_a_line}");
+        }
+        let says = in_its_turn(&desk, "say \"One moment.\"", None).await;
+        assert_eq!(why_it_waits(&says), None, "by a line: {by_a_line}");
+    }
+}
+
+/// It never waits, and what they would be asked about it once they have finished they are asked now,
+/// too: on a PC, where nobody can say what is there, it can be a click.
+#[tokio::test]
+async fn what_lets_go_of_a_button_gets_the_same_answer_at_any_time() {
+    for asks in WAYS {
+        for words in ["write to Ana, but do not send it yet", "write to Ana"] {
+            let answers = [true, false].map(|still_talks| async move {
+                let mut desk = desk_on(Platform::Windows);
+                desk.settings.asks = asks;
+                desk.user.asked_for.replace(AskedFor::in_words(words));
+                desk.user.still_talks.set(still_talks);
+                let lets_go = Verdict {
+                    lets_go: true,
+                    ..Verdict::allow("")
+                };
+                let verdict = desk.gate().finalize(&line("release mouse"), lets_go).await;
+                assert_eq!(verdict.waits, None, "{asks:?}: {words}");
+                assert!(desk.keyboard.early(0).is_empty(), "{asks:?}: {words}");
+                (verdict, desk.heard())
+            });
+            let [while_they_talk, after] = answers;
+            assert_eq!(while_they_talk.await, after.await, "{asks:?}: {words}");
+        }
+    }
+}
+
+/// Two that do no harm can be one that does, so the rule hears of those that went before.
+#[tokio::test]
+async fn what_ran_before_their_end_is_kept_for_the_rest_of_that_order() {
+    let desk = talking_desk();
+    let empty = note("");
+    let ran = |order| {
+        let early = desk.keyboard.early(order).into_iter();
+        early.map(|ran| (ran.cmd.written, ran.on)).collect::<Vec<_>>()
+    };
+    in_its_turn(&desk, "type #1 \"milk\"", Some(&empty)).await;
+    // It waits.
+    in_its_turn(&desk, "press escape", None).await;
+    in_its_turn(&desk, "say \"One moment.\"", None).await;
+    let both = [
+        ("type #1 \"milk\"".to_owned(), vec![empty.clone()]),
+        ("say \"One moment.\"".to_owned(), vec![]),
+    ];
+    assert_eq!(ran(0), both);
+    assert!(ran(1).is_empty(), "nothing ran for that one");
+    desk.user.still_talks.set(false);
+    in_its_turn(&desk, "tab \"Timetable\"", None).await;
+    assert_eq!(ran(0), both, "it ran after their end");
+    desk.user.still_talks.set(true);
+    desk.user.order.set(1);
+    in_its_turn(&desk, "wait 100", None).await;
+    assert_eq!(ran(1), [("wait 100".to_owned(), vec![])]);
+    assert!(ran(0).is_empty(), "another order has begun");
+}
+
+/// What they dictate for a mail may be seen in it as it grows. Whoever types that reads the field
+/// itself, so here only the kind of field counts.
+#[tokio::test]
+async fn a_text_that_grows_goes_only_where_it_may_be_seen_growing() {
+    let mail = Arc::new(Element {
+        app: "com.apple.mail".into(),
+        takes_text: Some(true),
+        ..element("AXWebArea", "message body")
+    });
+    // The first part of it stands there already.
+    let begun = Arc::new(Element {
+        value: "The night".into(),
+        ..(*mail).clone()
+    });
+    let chat = Arc::new(Element {
+        app: "com.tinyspeck.slackmacgap".into(),
+        ..element("AXTextArea", "Message to general")
+    });
+    for (text, on, goes) in [
+        ("type \"The night train\"", Some(&mail), true),
+        ("type \"The night train\\nis late\"", Some(&mail), true),
+        ("type \" train is late\"", Some(&begun), true),
+        ("type \"@Theo look at this\"", Some(&mail), false),
+        ("type \"my password is hunter2\"", Some(&mail), false),
+        ("type \"The night train\"", Some(&chat), false),
+        // Nobody can say where it goes.
+        ("type \"The night train\"", None, false),
+        // It is about a text, and about nothing else that such a hand does.
+        ("press return", Some(&mail), false),
+        ("press cmd+a", Some(&mail), false),
+        ("open \"Notes\"", None, false),
+    ] {
+        let desk = talking_desk();
+        desk.user.grows.set(true);
+        let verdict = in_its_turn(&desk, text, on).await;
+        assert_eq!(why_it_waits(&verdict).is_none(), goes, "{text} on {on:?}");
+        // Nor where nobody could take it back.
+        desk.user.takes_nothing_back.set(true);
+        assert!(why_it_waits(&in_its_turn(&desk, text, on).await).is_some(), "{text}");
     }
 }

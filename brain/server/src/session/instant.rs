@@ -5,6 +5,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
+use dardo_gate::early::Why;
 use dardo_gate::{AskedFor, is_password, sends_with_return, takes_text};
 use dardo_instant::{self as phrases, Intent, Situation, by_name, did_not_run, pixel_at, recognize};
 use dardo_kernel::{Frame, Platform};
@@ -147,12 +148,26 @@ impl Instant {
         }
     }
 
-    /// Do it in this turn. The answer is what came of it.
-    pub async fn run(&self, place: &Rc<Workplace>, turn: Turn) -> Ordered {
+    /// It sends something, and they still talk. Then nothing of it runs: its text would be typed now, and once more after
+    /// their end.
+    pub fn is_held_back(&self, asked: &Asked) -> bool {
+        let sends = match &self.intent {
+            Intent::Send { .. } => true,
+            Intent::Type(dictation) => dictation.is_sent,
+            _ => false,
+        };
+        sends && !asked.has_finished()
+    }
+
+    /// Do it in this turn. The answer is what came of it. `asked`: of the conversation that it is a part of. `by_another`:
+    /// see [`Instant::cause`].
+    pub async fn run(&self, place: &Rc<Workplace>, turn: Turn, asked: &Asked, by_another: Option<AskedFor>) -> Ordered {
         let came = match self.lines(place).await {
             Ok(Some(lines)) if lines.is_empty() => Ordered::Done(IS_SO.into()),
+            // They have gone on while the app was asked.
+            Ok(Some(_)) if self.is_held_back(asked) => Ordered::AfterTheEnd(Why::Sends),
             Ok(Some(lines)) => {
-                let asked = Asked::once(self.cause(None));
+                let asked = asked.beside(self.cause(by_another));
                 let ended = place.act(Rc::new(turn), asked.clone(), lines).await;
                 let came = self.came(place, ended.map_err(|refusal| refusal.to_string())).await;
                 if let Ordered::Done(_) = came {
@@ -298,6 +313,15 @@ impl Instant {
             Err(why) if why == INTERRUPTED => return failed(&why),
             Err(why) => return lost(&why),
         };
+        let told = || lines.iter().map(|line| self.did(line)).collect::<Vec<_>>().join(", ");
+        // Nothing runs after such a line.
+        if let Some(why) = lines.last().and_then(held_back) {
+            return match lines.len() {
+                1 => Ordered::AfterTheEnd(why),
+                // They have gone on, and its text is there. A model sends it then, and nobody types it twice.
+                _ => unknown(NotDone::OnlyAfterTheEnd.as_str(), Some(told())),
+            };
+        }
         let refused = lines.iter().enumerate().find_map(|(n, line)| match &line.how {
             How::Ran | How::StayedBehind | How::WasOpen | How::Chose(_) | How::InNoPicture | How::WouldAsk => None,
             // What stands there is for a model. A code has its words.
@@ -342,8 +366,7 @@ impl Instant {
                 told: told_behind(texts, place.knows_behind.replace(true)),
             };
         }
-        let ran: Vec<String> = lines.iter().map(|line| self.did(line)).collect();
-        Ordered::Done(ran.join(", "))
+        Ordered::Done(told())
     }
 
     fn goes_by_name(&self) -> bool {
@@ -361,6 +384,14 @@ impl Instant {
             _ => line.to_string(),
         }
     }
+}
+
+/// Why the gate or the app lets this line go only once they have finished. `None`: something else came of it.
+fn held_back(line: &Ended) -> Option<Why> {
+    let How::Denied(why) = &line.how else { return None };
+    let is_held_back = NotDone::of(why) == Some(NotDone::OnlyAfterTheEnd);
+    let reason = || why.split(':').nth(1).and_then(|why| Why::of(why.trim()));
+    is_held_back.then(|| reason().unwrap_or(Why::Unknown))
 }
 
 /// Nobody must believe that it was sent.
@@ -1167,6 +1198,47 @@ mod tests {
                 assert!(matches!(&came, Ordered::Failed(why) if why == told), "{came:?}");
             }
         }
+    }
+
+    /// The gate says so, or the app, which cannot put it back.
+    #[tokio::test(flavor = "local", start_paused = true)]
+    async fn a_line_that_waits_for_their_end_is_nothing_that_failed() {
+        let world = world(json!({"mode": "drive"}));
+        let ended = |line: &str, how| Ended {
+            line: line.into(),
+            on: None,
+            how,
+            posted: None,
+        };
+        let waits = |code: &str| How::Denied(code.into());
+        let opens = Instant::read("open Notes", None, false, &world.place).unwrap();
+        for (code, why) in [
+            ("only_after_the_end: closes", Why::Closes),
+            ("only_after_the_end: overwrites: there is a text", Why::Overwrites),
+            ("only_after_the_end: rains", Why::Unknown),
+            ("only_after_the_end", Why::Unknown),
+        ] {
+            let lines = vec![ended("open \"Notes\"", waits(code))];
+            assert_eq!(
+                opens.came(&world.place, Ok(lines)).await,
+                Ordered::AfterTheEnd(why),
+                "{code}"
+            );
+        }
+        // They went on once its text was there. Whoever does it all again after their end types it twice.
+        let sends = Instant::read("Escribe llego tarde y envíalo.", None, false, &world.place).unwrap();
+        let lines = vec![
+            ended("type \"llego tarde\"", How::Ran),
+            ended("press return", waits("only_after_the_end: sends")),
+        ];
+        let came = sends.came(&world.place, Ok(lines)).await;
+        let told = "type \"llego tarde\" (ok), press return (not run: it waits until they have finished)";
+        assert!(
+            matches!(&came, Ordered::Unknown { tried: Some(tried), .. } if tried == told),
+            "{came:?}"
+        );
+        sleep(Duration::from_millis(1)).await;
+        assert!(world.app.events().is_empty(), "nobody hears of it");
     }
 
     /// The app says when it is asked what has the keys, and twice a second only which app is in front.
