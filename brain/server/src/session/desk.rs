@@ -298,7 +298,7 @@ impl Desk for LiveDesk {
     }
 
     fn is_unfinished(&self, words: &str) -> bool {
-        is_unfinished(words)
+        is_unfinished(words, self.place.tongue().other())
     }
 
     fn take_turn(&self) -> Option<Box<dyn ActingTurn>> {

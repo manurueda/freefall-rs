@@ -47,7 +47,8 @@ const LONGEST: usize = 8;
 const NOT_THESE: &str = "que|qué|algo|alguien|o|that|something|anything|somebody|someone|or";
 /// They will say it once, for what they do now.
 const ONCE: &str = "ya|ahora|listo|lista|esto|eso|now|go|ready|this|it|so";
-/// The same in the other languages that Dardo hears.
+/// The same in the other languages that Dardo hears, and only in a sentence of theirs: the Italian for "ready" is the
+/// Spanish for "soon".
 const ONCE_THERE: &str = "maintenant|pret|jetzt|los|fertig|ora|adesso|pronto|agora|nu|klaar|teraz|gotowe|τωρα|ετοιμο|\
                           الان|جاهز|今|지금|现在|現在|好了|xong";
 /// They go with the verb after them: "cuando digo correo no abre Gmail", "when I
@@ -69,7 +70,8 @@ pub fn taught(said: &str, tongue: Tongue) -> Option<SpokenShortcut> {
         None => {
             tongue.other()?;
             let request = without_courtesies_before(strip(said)).words;
-            let is_sure = |(says, means): &(&str, &str)| may_be_said(&words(says)) && is_to_do(means);
+            let is_sure =
+                |(says, means): &(&str, &str)| may_be_said(&words(says), &[ONCE, ONCE_THERE]) && is_to_do(means);
             as_shown(request, tongue.texts()).filter(is_sure)?
         }
     };
@@ -197,7 +199,7 @@ fn after_when_i_say(said: &str) -> Option<&str> {
 /// What they will say, and what it stands for.
 fn surely(rest: &str) -> Option<(&str, &str)> {
     if let Some((says, means)) = in_quotes(rest) {
-        return (may_be_said(&words(says)) && is_to_do(means)).then_some((says, means));
+        return (may_be_said(&words(says), &[ONCE]) && is_to_do(means)).then_some((says, means));
     }
     let words = words(rest);
     let is_between = |at: &usize| may_end(&words, *at) && is_to_do(&rest[words[*at].at..]);
@@ -206,7 +208,7 @@ fn surely(rest: &str) -> Option<(&str, &str)> {
     // "Cuando diga nota copia esto abre Notas": who knows. "Pulsa enter" is one.
     let begins_later = |later: usize| later + 1 < words.len() && is_an_order(&words[later..]);
     let is_clear = is_marked(&words[at - 1]) || !ends.any(begins_later);
-    (is_clear && may_be_said(&words[..at])).then(|| rest.split_at(words[at].at))
+    (is_clear && may_be_said(&words[..at], &[ONCE])).then(|| rest.split_at(words[at].at))
 }
 
 fn up_to_a_mark(rest: &str) -> Option<(&str, &str)> {
@@ -255,8 +257,9 @@ fn is_to_do(order: &str) -> bool {
     !is_more && (has_all && is_an_order(&words) || recognize(order, &ANYWHERE).is_some())
 }
 
-fn may_be_said(words: &[Word]) -> bool {
-    let is_once = words.len() == 1 && is_any(&words[0], &[ONCE, ONCE_THERE]);
+/// `once`: what they would say only once, in the languages that their sentence may be in.
+fn may_be_said(words: &[Word], once: &[&str]) -> bool {
+    let is_once = words.len() == 1 && is_any(&words[0], once);
     !is_once && !words.iter().any(|word| is(word, NOT_THESE))
 }
 

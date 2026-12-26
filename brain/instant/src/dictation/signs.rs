@@ -1,10 +1,15 @@
 //! What tells a text from what to write about, where and for whom.
 
+use dardo_text::Language;
 use dardo_text::courtesies::HESITATIONS;
-use dardo_text::text::lower;
+use dardo_text::text::{lower, strip};
 
 use super::vocabulary::*;
-use crate::said::{Ends, Word, begins, has, is, is_any, is_whole, parts};
+use crate::said::{Ends, Word, begins, has, is, is_any, is_whole, parts, words};
+
+/// In the languages of [`GOES_ON_IN`]. A French one stands apart from its word, and the one of Greek looks like a
+/// semicolon.
+const QUESTION_MARKS: [char; 3] = ['?', '؟', ';'];
 
 fn ends_with(words: &[Word], ways: &[&str]) -> bool {
     (1..=2.min(words.len())).any(|count| is_whole(&words[words.len() - count..], ways))
@@ -288,11 +293,34 @@ pub fn is_unfinished(words: &[Word]) -> bool {
         return false;
     };
     let is_after = |one_of: &str| before.last().is_some_and(|word| is(word, one_of));
-    let is_alone = before.last().is_some_and(|word| word.ends != Ends::Nothing);
     let is_an_hour = is(end, "una") && is_after("la");
-    let is_a_stop = is(end, "para") && (is_alone || before.is_empty());
+    let is_a_stop = is(end, "para") && (is_set_apart(before) || before.is_empty());
     let needs_another = is_any(end, &GOES_ON) && !is_an_hour && !is_a_stop || is(end, "él") && !is_after(BEFORE_HIM);
-    is_any(end, &HESITATIONS) || is_alone && is(end, HESITATES_ALONE) || needs_another && !end.asks
+    hesitates(end, before) || needs_another && !end.asks
+}
+
+/// The same for whoever speaks this one. `None`: there are no words of it here, so those of English and Spanish have
+/// to do.
+pub fn is_unfinished_in(language: Language, said: &str) -> Option<bool> {
+    let (_, goes_on) = GOES_ON_IN.iter().find(|(one, _)| *one == language)?;
+    let words = words(said);
+    let (end, before) = words.split_last()?;
+    let as_said = lower(end.bare);
+    let needs_another = goes_on.split('|').any(|one| one == end.key || one == as_said);
+    let asks = strip(said).ends_with(QUESTION_MARKS);
+    // "Quero um" and "não, este" are all of it: to them these are "one" and "this one".
+    let is_a_word = language == Language::Portuguese && is(end, "um|este");
+    Some(hesitates(end, before) && !is_a_word || needs_another && !asks)
+}
+
+/// They hum, whatever they speak: "we need the, um", "schreib Anna, äh". `before`: the words before that one.
+fn hesitates(end: &Word, before: &[Word]) -> bool {
+    is_any(end, &HESITATIONS) || is_set_apart(before) && is(end, HESITATES_ALONE)
+}
+
+/// There is a mark between these words and the next one.
+fn is_set_apart(before: &[Word]) -> bool {
+    before.last().is_some_and(|word| word.ends != Ends::Nothing)
 }
 
 /// "Apaga el", "mute me", "subráyalo": an order, unless somebody does it.

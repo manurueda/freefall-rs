@@ -2,7 +2,7 @@
 //! say so out loud, or write the same sentence here.
 
 use dardo_app::View;
-use dardo_instant::{already_means, example, is_taken, named, put, sentence, why_taken, written};
+use dardo_instant::{already_means, example, is_taken, meaning, named, put, sentence, why_taken, written};
 use dardo_kernel::config::SpokenShortcut;
 use dardo_language::{Written, texts};
 use dardo_text::tongue::Tongue;
@@ -77,7 +77,9 @@ enum Wrong {
 
 fn read(draft: &Draft, all: &[SpokenShortcut], tongue: Tongue) -> Result<SpokenShortcut, Wrong> {
     let new = written(&draft.text).ok_or(Wrong::Unclear)?;
-    if is_taken(&new.says, tongue) {
+    // One that they have goes on doing what stands here, also where its words are an order by now.
+    let is_theirs = meaning(&new.says, all).is_some();
+    if !is_theirs && is_taken(&new.says, tongue) {
         return Err(Wrong::Taken(new.says));
     }
     let is_other = |there: &&SpokenShortcut| there.means != new.means && draft.of.as_ref() != Some(&there.says);
@@ -242,6 +244,27 @@ mod tests {
             seen.does(|page, own| page.write(ADD, "cuando", own));
             assert_eq!(seen.wrong(), None);
         }
+    }
+
+    /// They had "clic" before it was an order. Nobody gets a new one like it.
+    #[test]
+    fn one_whose_words_became_an_order_later_can_still_change() {
+        let taken = |says: &str| format!("“{says}” already does something else, so pick another word.");
+        let mut seen = Seen::with(&[("clic", "press cmd+shift+4")]);
+        seen.does(|page, own| page.open("“Clic”", own));
+        seen.enters("When I say “clic”, open Notes");
+        assert_eq!((seen.rows(), seen.wrong()), (vec!["“Clic” Open Notes".into()], None));
+        // Written anew, as with any other.
+        seen.enters("When I say “clic”, open Mail");
+        assert_eq!(seen.wrong().unwrap(), "“Clic” already means “open Notes”.");
+        seen.does(|page, own| page.press("Change it", own));
+        assert_eq!(seen.rows(), ["“Clic” Open Mail"]);
+        seen.enters("When I say “pincha”, open Mail");
+        assert_eq!(seen.wrong().unwrap(), taken("Pincha"));
+        // This one does nothing here, whoever wrote it into the settings.
+        let mut seen = Seen::with(&[("para", "open Mail")]);
+        seen.enters("When I say “para”, open Notes");
+        assert_eq!(seen.wrong().unwrap(), taken("Para"));
     }
 
     #[test]
