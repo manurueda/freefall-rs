@@ -50,7 +50,8 @@ impl Lesson {
         let new = self.new;
         let tongue = place.tongue().then(self.tongue);
         let (own, texts) = (&place.config.shortcuts, tongue.texts());
-        if is_taken(&new.says, tongue) {
+        // Theirs can be older than an order with that name, and it still works.
+        if means(&new.says, place).is_none() && is_taken(&new.says, tongue) {
             return Ordered::Failed(why_taken(&new.says, texts));
         }
         let before = named(&new.says, &own.list()).cloned();
@@ -225,6 +226,14 @@ mod tests {
             assert_eq!(ended(&world)[0], if changed { "done" } else { "stopped" }, "{answer}");
             assert!(!world.place.floor.is_busy(), "{answer}");
         }
+    }
+
+    #[tokio::test(flavor = "local", start_paused = true)]
+    async fn one_that_is_older_than_the_order_of_that_name_changes_too() {
+        let world = world(Some(one("clic", "abre Calendar")));
+        says(&world, "Cuando diga clic, abre Notas.", false).await;
+        says(&world, "sí", false).await;
+        assert_eq!(world.place.config.shortcuts.list(), [one("clic", "abre Notas")]);
     }
 
     #[tokio::test(flavor = "local", start_paused = true)]

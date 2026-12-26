@@ -51,9 +51,9 @@ fn numbers(text: &str) -> Vec<String> {
     }
 }
 
-/// Its numbers without a clock.
+/// Its numbers without a clock: "4:59", "59 s". Minutes stay, as one can buy those.
 fn counts(text: &str) -> Vec<String> {
-    static CLOCK: LazyLock<Regex> = LazyLock::new(|| build(r"\d+(?::\d+)+"));
+    static CLOCK: LazyLock<Regex> = LazyLock::new(|| build(r"\d+(?::\d+)+|\d+ ?(?:s|sec|seg)\b"));
     static NUMBER: LazyLock<Regex> = LazyLock::new(|| build(r"\d+(?:[.,]\d+)*"));
     let text = CLOCK.replace_all(text, " ");
     NUMBER
@@ -93,6 +93,8 @@ mod tests {
             ("2 x 20 € (4:59)", "2 x 20 € (1:07)", true, true),
             ("(4:59) 2 x 20 €", "(1:07) 2 x 20 €", true, true),
             ("Pagar 41,20 € 59 s", "Pagar 41,20 € 12 s", true, true),
+            ("Pagar (59 s) 41,20 €", "Pagar (12 s) 41,20 €", true, true),
+            ("Comprar 100 min", "Comprar 300 min", true, false),
             ("Pagar 41,20 €", "Cancelar", false, false),
             ("Pagar 41 EUR", "Pagar 41 USD", false, false),
             // A price alone may be the one of something else.
