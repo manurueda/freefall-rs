@@ -141,6 +141,16 @@ impl Element {
         self.app == itself::BUNDLE
     }
 
+    /// Nothing about it has changed. Whether it is in a page only the list of a window says, and nobody who is asked what
+    /// lies at one place.
+    pub fn is_as_it_was(&self, then: &Element) -> bool {
+        let then = Element {
+            is_in_a_page: self.is_in_a_page,
+            ..then.clone()
+        };
+        *self == then
+    }
+
     /// Of a switch, when its app says it.
     pub fn is_on(&self) -> Option<bool> {
         match (self.role.as_str(), self.value.as_str()) {
@@ -375,5 +385,25 @@ mod tests {
             };
             assert_eq!(Element::read(told).unwrap().is_in_a_page, is_in_a_page, "{in_page:?}");
         }
+    }
+
+    /// They said yes to a field of a page, and nothing was done there.
+    #[test]
+    fn it_is_as_it_was_whoever_was_asked() {
+        let at_its_place = Element {
+            role: "AXTextField".into(),
+            label: "Search".into(),
+            ..Element::default()
+        };
+        let in_the_list = Element {
+            is_in_a_page: true,
+            ..at_its_place.clone()
+        };
+        let another = Element {
+            label: "Number".into(),
+            ..at_its_place.clone()
+        };
+        assert!(at_its_place.is_as_it_was(&in_the_list) && in_the_list.is_as_it_was(&at_its_place));
+        assert!(!another.is_as_it_was(&in_the_list) && !another.is_as_it_was(&at_its_place));
     }
 }

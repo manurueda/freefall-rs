@@ -498,7 +498,7 @@ impl Runner {
         };
         let there = self.parts.hands.under(at, frame).await;
         there.zip(verdict.target.as_ref()).is_some_and(|(now, then)| {
-            now == *then || verdict.pays && is_still(then, &now) && costs_the_same(then, &now)
+            now.is_as_it_was(then) || verdict.pays && is_still(then, &now) && costs_the_same(then, &now)
         })
     }
 
