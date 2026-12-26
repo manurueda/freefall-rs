@@ -11,6 +11,7 @@ use dardo_kernel::{Decider, Frame, Platform};
 use dardo_lines::apps::is_terminal_by_name;
 use dardo_lines::{Command, Element, Hold, Verb};
 use dardo_protocol::Payment;
+use dardo_text::tongue::Tongue;
 use futures_util::future::{LocalBoxFuture, ready};
 
 use crate::asked_for::{AskedFor, Objection};
@@ -74,6 +75,8 @@ pub struct Ask {
     ///
     /// [`says_to_pay`]: crate::says_to_pay
     pub pays: Option<String>,
+    /// What `summary` and `pays` are told in.
+    pub told_in: Tongue,
     /// What the page says of that money. It is there whenever `pays` is.
     pub payment: Option<Payment>,
     /// Nothing when nobody knows it. A command that they read there can do anything.
@@ -713,6 +716,7 @@ impl Gate {
             held: self.keyboard.held(),
             by_itself,
             pays: pays_again,
+            told_in: tongue,
             payment: costs.then(payment),
             does: does.filter(|_| runs.is_none()).cloned().unwrap_or_default(),
             on: verdict.target.clone(),

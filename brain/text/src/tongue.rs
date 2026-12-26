@@ -192,6 +192,16 @@ impl Tongue {
         Tongue { speaks, ..self }
     }
 
+    /// For what stands beside a text that somebody else has written, in this language: all in
+    /// that one. `None`: nobody says.
+    pub fn beside(self, language: Option<&str>) -> Tongue {
+        match language {
+            Some(code) if code != self.texts().writing.code => Tongue::first_of(&[code.to_owned()]),
+            // They read that one, and may speak another: what they can say stays in theirs.
+            _ => self,
+        }
+    }
+
     /// They said or wrote this. It stays the same where that does not tell.
     pub fn hears(&mut self, words: &str) {
         *self = self.then(Tongue::of(words));
@@ -242,16 +252,25 @@ impl Tongue {
         texts(self.read.or(self.own).or_else(written))
     }
 
+    /// What they are told to say is in this one. `None`: nobody knows theirs, or Dardo hears none
+    /// of them.
+    pub fn speaks(self) -> Option<Language> {
+        match self.speaks {
+            Speaks::Other(language) => Some(language),
+            Speaks::Spanish | Speaks::OnlySpanish => Some(Language::Spanish),
+            Speaks::English | Speaks::OnlyEnglish => Some(Language::English),
+            Speaks::Neither | Speaks::Unknown => None,
+        }
+    }
+
     /// What they can say to it, in words of theirs.
     pub fn to_say(self) -> &'static ToSay {
         let is_traditional = self.own.is_some_and(|own| own.code() == TRADITIONAL_CHINESE);
-        to_say(match self.speaks {
-            Speaks::Other(Language::Chinese) if is_traditional => return &IN_TRADITIONAL_CHINESE,
-            Speaks::Other(language) => language,
-            Speaks::Spanish | Speaks::OnlySpanish => Language::Spanish,
-            // Who speaks neither has to say words of another one than theirs.
-            Speaks::Neither | Speaks::Unknown | Speaks::English | Speaks::OnlyEnglish => Language::English,
-        })
+        match self.speaks() {
+            Some(Language::Chinese) if is_traditional => &IN_TRADITIONAL_CHINESE,
+            // Who speaks none of those has to say words of another one than theirs.
+            language => to_say(language.unwrap_or(Language::English)),
+        }
     }
 }
 
@@ -556,6 +575,36 @@ mod tests {
                 assert_eq!(told(tongue), code, "{chosen:?} after {before:?}");
                 assert_eq!(tongue.to_say().pays, chosen.to_say().pays);
             }
+        }
+    }
+
+    /// The question of another program, or one from before their last words.
+    #[test]
+    fn what_stands_beside_a_text_is_all_in_the_language_of_that() {
+        let german = Tongue::reading(Some("en"), &codes(&["de-DE", "en-DE"]));
+        let unheard = of_a_computer_in(&["fr-FR"]).unheard();
+        for (theirs, code, told_in, pays) in [
+            (Tongue::SPANISH, Some("es"), "es", "sí, paga"),
+            (Tongue::SPANISH, Some("en"), "en", "yes, pay"),
+            (Tongue::ENGLISH, Some("es"), "es", "sí, paga"),
+            // They read English, and say it in German.
+            (german, Some("en"), "en", "ja, bezahlen"),
+            (german, Some("es"), "es", "sí, paga"),
+            // Nobody could write down what they say in French.
+            (unheard, Some("fr"), "fr", "yes, pay"),
+            (Tongue::SPANISH, Some("es-MX"), "es-419", "sí, paga"),
+            (Tongue::ENGLISH, Some("zh-Hant"), "zh-Hant", "好的，確認付款"),
+            (german, None, "en", "ja, bezahlen"),
+            (Tongue::SPANISH, None, "es", "sí, paga"),
+            // Nobody has written it.
+            (Tongue::SPANISH, Some("tlh"), "en", "yes, pay"),
+        ] {
+            let beside = theirs.beside(code);
+            assert_eq!(
+                (told(beside), beside.to_say().pays),
+                (told_in, pays),
+                "{theirs:?}, {code:?}"
+            );
         }
     }
 

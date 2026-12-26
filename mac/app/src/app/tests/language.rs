@@ -83,6 +83,96 @@ async fn an_order_says_what_they_speak_too() {
     assert_eq!(buttons().await, Some(["Déjalo", "Ya está"]));
 }
 
+/// Another program has asked for it in its own, or they have gone on in another one since.
+#[tokio::test(flavor = "local", start_paused = true)]
+async fn what_stands_beside_a_question_is_in_the_language_of_that() {
+    let world = World::ready().await;
+    let asks = async |said: &str, language: Option<&str>, kind: Option<&str>| {
+        words(&world, "user", said).await;
+        let mut question = json!({"confirm_id": "q1", "summary": "Safari", "language": language, "countdown_s": 60.0});
+        kind.into_iter().for_each(|kind| question[kind] = json!(true));
+        world.say("confirm.request", question).await;
+        world.scene()
+    };
+    let (english, spanish) = ("Open the notes of the meeting", "Abre las notas de la reunión");
+    for (said, language, kind, buttons) in [
+        (spanish, Some("en"), None, ["No", "Yes"]),
+        (english, Some("es"), None, ["No", "Sí"]),
+        // Nobody says it.
+        (spanish, None, None, ["No", "Sí"]),
+        (english, None, None, ["No", "Yes"]),
+        (spanish, Some("en"), Some("theirs"), ["Leave it", "Done"]),
+        (spanish, Some("en"), Some("pays"), ["cancel", "yes, pay"]),
+        (english, Some("es"), Some("pays"), ["cancela", "sí, paga"]),
+    ] {
+        let scene = asks(said, language, kind).await;
+        assert_eq!(scene.answers, Some(buttons), "{said}: {language:?}, {kind:?}");
+        world.touch(Touch::No).await;
+    }
+    for (said, language, how) in [
+        (spanish, "en", "Press Esc to cancel"),
+        (english, "es", "Pulsa Esc para cancelar"),
+    ] {
+        let scene = asks(said, Some(language), Some("by_itself")).await;
+        assert_eq!(scene.notice.unwrap().1, how);
+    }
+}
+
+/// They have gone on in the other one by then.
+#[tokio::test(flavor = "local", start_paused = true)]
+async fn what_comes_of_a_payment_is_in_the_language_of_its_card() {
+    for (language, said, why, says) in [
+        (
+            "en",
+            "Abre las notas de la reunión",
+            "The card was declined.",
+            "It was not paid. The card was declined.",
+        ),
+        (
+            "es",
+            "Open the notes of the meeting",
+            "La tarjeta no tiene saldo.",
+            "No se ha pagado. La tarjeta no tiene saldo.",
+        ),
+    ] {
+        let world = World::ready().await;
+        let question =
+            json!({"confirm_id": "q1", "summary": "41,20 €", "language": language, "countdown_s": 60.0, "pays": true});
+        world.say("confirm.request", question).await;
+        world.touch(Touch::Yes).await;
+        world.say("payment.began", json!({"confirm_id": "q1"})).await;
+        words(&world, "user", said).await;
+        let ended = json!({"confirm_id": "q1", "ended": "not paid", "why": why});
+        world.say("payment.ended", ended).await;
+        assert_eq!(world.scene().pill, says);
+    }
+}
+
+/// Nobody knows whether it was paid. That stands on its card, and before the notice, which is in the
+/// language of their windows. The hands let go in a thread of their own, so the clock goes on.
+#[tokio::test(flavor = "local")]
+async fn who_loses_the_brain_while_it_pays_reads_that_in_the_language_of_each() {
+    for said in ["Abre las notas de la reunión", "Open the notes of the meeting"] {
+        let world = World::ready().await;
+        world.change(|settings| settings.speaks = true).await;
+        let question =
+            json!({"confirm_id": "q1", "summary": "41,20 €", "language": "es", "countdown_s": 60.0, "pays": true});
+        world.say("confirm.request", question).await;
+        world.touch(Touch::Yes).await;
+        world.say("payment.began", json!({"confirm_id": "q1"})).await;
+        words(&world, "user", said).await;
+        world.sound.read.take();
+        world.brain().refuse("It ran out of memory.");
+        world.until(|view| view.problem.is_some()).await;
+        assert_eq!(world.sound.read.take(), ["No sé si se ha pagado."], "{said}");
+        let notice = world.scene().bubble.unwrap();
+        assert!(
+            notice.starts_with("I can't tell whether it was paid. Dardo stopped."),
+            "{notice}"
+        );
+    }
+}
+
 /// They chose a speech model that has never learned theirs.
 #[tokio::test(flavor = "local", start_paused = true)]
 async fn nobody_is_told_to_say_what_it_cannot_write_down() {

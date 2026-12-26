@@ -213,32 +213,31 @@ fn asked_about(summary: &str, does: &[&str], by_itself: bool) -> World {
 /// They saw a wrong one among three messages and wanted them gone, and all three went out.
 #[test]
 fn a_word_for_something_else_is_no_yes() {
-    const SPANISH: &str = "Escribe sí o no.";
-    const ENGLISH: &str = "Type yes or no.";
     for (summary, does, others, yeses) in [
         (
             "3 messages. Shall I send them?",
             "sends",
-            [("Bórralos", SPANISH), ("Delete them", ENGLISH)],
+            ["Bórralos", "Delete them"],
             &["Envíalos", "Send them", "sí", "y", "vale"][..],
         ),
         (
             "Send the message to Ana?",
             "sends",
-            [("Bórralo", SPANISH), ("Ciérralo", SPANISH)],
+            ["Bórralo", "Ciérralo"],
             &["Envíalo", "Send it", "sí", "y", "vale"],
         ),
         (
             "Delete 14 photos?",
             "deletes",
-            [("Envíalas", SPANISH), ("Send them", ENGLISH)],
+            ["Envíalas", "Send them"],
             &["Bórralas", "Delete them", "sí"],
         ),
     ] {
-        for (words, told) in others {
+        for words in others {
             let mut world = asked_about(summary, &[does], false);
             world.client.answer(words).unwrap();
-            assert_eq!(world.client.words(), [told], "{summary} {words}");
+            // In the language of the question, whatever they answer in.
+            assert_eq!(world.client.words(), ["Type yes or no."], "{summary} {words}");
             assert!(world.brain.heard().is_empty(), "{summary} {words}");
             let stands = line(&world).unwrap();
             assert!(stands.starts_with(summary), "it still waits: {stands}");
@@ -436,6 +435,42 @@ fn whoever_speaks_another_language_reads_what_to_type_in_that_one() {
             world.client.answer(typed).unwrap();
             assert_eq!(answers(&mut world), [approved], "{typed}");
         }
+    }
+}
+
+/// Another program has asked for it in its own, or they have gone on in another one since.
+#[test]
+fn what_stands_beside_a_question_is_in_the_language_of_that() {
+    let mut world = world(Mode::Drive, None).at_work();
+    let (english, spanish) = ("Send it to Ana", "Envíaselo a Ana");
+    for (writes, language, kind, stands, then) in [
+        (spanish, "en", None, "Safari yes or no:", "Type yes or no."),
+        (english, "es", None, "Safari sí o no:", "Escribe sí o no."),
+        (spanish, "en", Some("pays"), "Safari or no:", "To pay, say “yes, pay”"),
+        (
+            spanish,
+            "en",
+            Some("theirs"),
+            "Safari. Then type “done”, or “leave it”:",
+            "Type done or leave it.",
+        ),
+        // Whatever they type stops that.
+        (
+            english,
+            "es",
+            Some("by_itself"),
+            "Safari en 5 s. Escribe no para pararlo.",
+            "",
+        ),
+    ] {
+        world.client.ask(writes).unwrap();
+        let mut question = json!({"confirm_id": "c", "summary": "Safari", "language": language, "countdown_s": 4});
+        kind.into_iter().for_each(|kind| question[kind] = json!(true));
+        world.brain.say("confirm.request", question);
+        world.client.pump(Duration::ZERO).unwrap();
+        assert_eq!(line(&world).unwrap(), stands);
+        world.client.answer("Safari?").unwrap();
+        assert_eq!(world.client.words().concat(), then);
     }
 }
 

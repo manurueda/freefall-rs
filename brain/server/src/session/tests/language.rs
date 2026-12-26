@@ -20,6 +20,7 @@ async fn its_next_question_is_in_the_language_that_they_choose_meanwhile() {
         *app_says.lock() = Tongue::reading(Some("es"), &["en-US".into()]);
         world.types("OK", spoken).await;
         assert_eq!(world.waits(), Some(("¿Cierro Safari?".into(), false)), "{spoken}");
+        assert_eq!(world.app.values("confirm.request", "language"), ["en", "es"]);
         assert_eq!(world.states(), [ACTIVE], "it is the same task");
     }
 }
