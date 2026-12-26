@@ -3,7 +3,8 @@
 [language]
 name = "English (UK)"
 belongs_to = "en"
-also = ["en-HK", "en-IE", "en-IN", "en-KE", "en-MT", "en-NG", "en-SG", "en-ZA"]
+# Who chose Hindi in Latin letters is not shown the other ones: this is what India reads in Latin letters.
+also = ["en-HK", "en-IE", "en-IN", "en-KE", "en-MT", "en-NG", "en-SG", "en-ZA", "hi-Latn"]
 date = "{day} {month}"
 date_with_year = "{day} {month} {year}"
 short_date = "{day} {month}"
