@@ -105,6 +105,9 @@ pub struct Answers {
     pub fillers: &'static str,
     /// Money goes out by it, and by nothing else in the row. No name of who or what is here.
     pub pays: &'static str,
+    /// It says what goes out, and is a yes to messages and to a line that sends. When nothing waits it is a request.
+    /// Nothing is here that is for who talks, as "schick mir das".
+    pub sends: &'static str,
     /// A yes to this and to all that they are asked from now on. "Ja, alles" is not here, which
     /// answers one question, nor "accept all", which is on a button.
     pub yes_to_all: &'static str,
@@ -163,6 +166,8 @@ pub static ANSWERS: [Answers; 12] = [
         fillers: "tout de suite|c'est bon",
         pays: "paie|paye|payez|payer|paie-le|paye-le|paie ça|paye ça|achète|achète-le|achète ça|fais le paiement|\
                effectue le paiement|confirme le paiement|confirme l'achat|confirme la commande|passe la commande",
+        sends: "envoie|envoie-le|envoie-la|envoie-les|envoie tout|envoie-les tous|envoie-les toutes|envoyez-le|\
+                envoyez-la|envoyez-les|tu peux l'envoyer|tu peux les envoyer",
         yes_to_all: "oui à tout|oui à tous|oui à toutes|oui pour tout|je dis oui à tout|d'accord pour tout|\
                      d'accord avec tout|je suis d'accord avec tout",
         ask_no_more: "ne me demande plus|ne me demandez plus|ne me demande plus rien|ne me le demande plus|\
@@ -237,6 +242,9 @@ pub static ANSWERS: [Answers; 12] = [
         pays: "bezahl|bezahle|bezahlen|zahle|bezahl es|bezahl das|bezahle es|bezahle das|zahl es|zahl das|kauf es|\
                kauf das|kaufe es|kaufe das|bestell es|bestell das|mach die zahlung|bestätige die zahlung|\
                bestätige den kauf|bestätige die bestellung",
+        sends: "schick es|schick sie|schick ihn|schick es ab|schick sie ab|schick ihn ab|schick alle ab|\
+                schicke es ab|schicke sie ab|sende es|sende sie|abschicken|absenden|du kannst es abschicken|\
+                du kannst sie abschicken",
         yes_to_all: "ja zu allem|ja zu allen|ja für alles|ja auf alles|ja bei allem|zu allem ja|\
                      ich sag ja zu allem|ich sage ja zu allem|mit allem einverstanden|\
                      ich bin mit allem einverstanden|einverstanden mit allem",
@@ -308,6 +316,8 @@ pub static ANSWERS: [Answers; 12] = [
         fillers: "subito",
         pays: "paga|pagalo|pagala|paga pure|compra|compralo|comprala|fai il pagamento|conferma il pagamento|\
                procedi con il pagamento|conferma l'acquisto|conferma l'ordine",
+        sends: "invia|invialo|inviala|inviali|inviale|invia tutto|invia pure|mandalo|mandala|mandali|mandale|\
+                manda pure|puoi inviarlo|puoi inviarla|puoi inviarli|puoi inviarle",
         yes_to_all: "sì a tutto|sia tutto|sì per tutto|sì a tutti|sì a tutte|dico sì a tutto|dico sia tutto|\
                      d'accordo su tutto|sono d'accordo su tutto|d'accordo con tutto",
         ask_no_more: "non chiedermelo più|non chiedermelo|non chiedermelo ogni volta|non me lo chiedere più|\
@@ -366,7 +376,8 @@ pub static ANSWERS: [Answers; 12] = [
         yes: "sim|claro|claro que sim|com certeza|certamente|está bem|está bom|tá bom|tá bem|certo|isso mesmo|exato|\
               exatamente|correto|de acordo|combinado|pode|pode sim|faz isso|faça isso|confirmo|confirma|\
               confirme|confirmado|aceito|aceita|concordo",
-        go_on: "continua|continue|pode continuar|siga|vai em frente|vá em frente|prossiga|avança|avance",
+        go_on: "continua|continue|pode continuar|siga|segue|segue em frente|vai em frente|vá em frente|prossiga|\
+                avança|avance",
         no: "não|ainda não|agora não|por enquanto não|claro que não|melhor não|é melhor não|nunca|jamais|\
              de jeito nenhum|nem pensar|espera|espere|espera aí|espera um pouco|espere um pouco|um momento|um minuto|\
              um segundo|um instante|só um momento|só um minuto|só um segundo|depois|mais tarde|deixa|\
@@ -379,6 +390,8 @@ pub static ANSWERS: [Answers; 12] = [
         fillers: "agora mesmo|tudo bem",
         pays: "paga|pague|pagar|compra|compre|comprar|faz o pagamento|faça o pagamento|confirma o pagamento|\
                confirme o pagamento|confirma a compra|confirme a compra",
+        sends: "envia|envie|envia-o|envia-a|envia-os|envia-as|envie-o|envie-a|envie-os|envie-as|envia todas|\
+                envia todos|manda|mande|manda todas|manda todos|pode enviar|pode mandar|podes enviar|podes mandar",
         yes_to_all: "sim para tudo|sim pra tudo|sim a tudo|sina tudo|sim em tudo|sim para todos|sim para todas|\
                      sim a todos|sim a todas|digo sim para tudo|digo sim a tudo|digo que sim a tudo|\
                      concordo com tudo|de acordo com tudo",
@@ -466,6 +479,9 @@ pub static ANSWERS: [Answers; 12] = [
         fillers: "meteen",
         pays: "betaal|betaal het|betaal dat|betaal maar|betalen|koop het|koop dat|koop maar|bevestig de betaling|\
                bevestig de aankoop|plaats de bestelling",
+        sends: "verstuur|verstuur het|verstuur ze|verstuur hem|verstuur maar|verstuur ze allemaal|stuur het|\
+                stuur ze|stuur hem|stuur maar|stuur ze allemaal|verzend|verzend het|verzend ze|\
+                je mag het versturen|je mag ze versturen",
         yes_to_all: "ja op alles|ja tegen alles|ja voor alles|ja op allemaal|op alles ja|overal ja op|\
                      ik zeg ja op alles|ik zeg ja tegen alles|akkoord met alles|ik ga akkoord met alles",
         ask_no_more: "vraag het niet meer|vraag het me niet meer|vraag het mij niet meer|vraag me niet meer|\
@@ -537,6 +553,8 @@ pub static ANSWERS: [Answers; 12] = [
         before: "więc|i|a|teraz|już",
         fillers: "od razu",
         pays: "zapłać|zapłać to|zapłać za to|kup|kup to|potwierdź płatność|potwierdź zakup|złóż zamówienie",
+        sends: "wyślij|wyślij to|wyślij ją|wyślij go|wyślij je|wyślij wszystkie|wyślij je wszystkie|możesz wysłać|\
+                możesz ją wysłać|możesz je wysłać",
         yes_to_all: "tak na wszystko|tak do wszystkiego|tak dla wszystkiego|na wszystko tak|\
                      mówię tak na wszystko|zgoda na wszystko|zgadzam się na wszystko|zgadzam się ze wszystkim",
         ask_no_more: "nie pytaj mnie więcej|nie pytaj więcej|nie pytaj mnie już|nie pytaj już|nie pytaj mnie|\
@@ -606,6 +624,8 @@ pub static ANSWERS: [Answers; 12] = [
         fillers: "αμέσως",
         // "Πλήρωσε" alone is "they paid", too.
         pays: "πλήρωσέ το|αγόρασέ το|κάνε την πληρωμή|κάνε την αγορά|επιβεβαίωσε την πληρωμή|επιβεβαίωσε την αγορά",
+        sends: "στείλε το|στείλ' το|στείλτο|στείλε τα|στείλ' τα|στείλτα|στείλε τα όλα|στείλ' τα όλα|\
+                μπορείς να το στείλεις|μπορείς να τα στείλεις",
         yes_to_all: "ναι σε όλα|ναι σε όλους|ναι σε όλες|ναι για όλα|όλα ναι|σε όλα ναι|λέω ναι σε όλα|\
                      συμφωνώ σε όλα|συμφωνώ με όλα",
         ask_no_more: "μη με ξαναρωτήσεις|μην με ξαναρωτήσεις|μη με ξαναρωτάς|μην με ξαναρωτάς|μη με ρωτάς|\
@@ -669,6 +689,7 @@ pub static ANSWERS: [Answers; 12] = [
         before: "طيب|إذن|يعني|الآن",
         fillers: "فورا|حالا",
         pays: "ادفع|ادفعه|ادفعها|اشتره|اشترها|أكد الدفع|أكد الشراء|أكد الطلب|قم بالدفع|أتمم الدفع",
+        sends: "أرسلها|أرسله|أرسلهم|أرسليها|أرسليه|ابعثها|ابعثه|ابعثهم|أرسلها كلها|يمكنك إرسالها|يمكنك إرساله",
         yes_to_all: "نعم للكل|نعم لكل شيء|نعم على كل شيء|نعم على الكل|نعم للجميع|موافق على الكل|\
                      موافق على كل شيء|موافقة على كل شيء|أوافق على كل شيء|أوافق على الكل|أيوه للكل|أيوة للكل",
         ask_no_more: "لا تسألني|لا تسألني مرة أخرى|لا تسألني مرة ثانية|لا تسألني مجددا|لا تسألني ثانية|\
@@ -743,6 +764,8 @@ pub static ANSWERS: [Answers; 12] = [
         fillers: "いいです|今すぐ",
         pays: "払って|払ってください|支払って|支払ってください|支払いをして|支払いをしてください|購入して|\
                購入してください|買って|買ってください|注文して|注文してください|決済して|決済してください",
+        sends: "送って|送ってください|送信して|送信してください|送っていいよ|送っていいです|全部送って|\
+                全部送ってください",
         yes_to_all: "全部ok|全部okです|全部オッケー|全部オッケーです|全部オーケー|全部オーケーです|すべてok|\
                      すべてokです|全てok|全てokです|全部はい|全部それでいい|全部それでいいです|\
                      全部それでいいよ|全部やっていい|全部やっていいよ|全部やっていいです|全部やっていいですよ|\
@@ -810,6 +833,8 @@ pub static ANSWERS: [Answers; 12] = [
         fillers: "바로",
         pays: "결제해|결제해 줘|결제해 주세요|결제하세요|지불해|지불해 줘|지불해 주세요|구매해|구매해 줘|\
                구매해 주세요|주문해|주문해 줘|주문해 주세요",
+        sends: "보내|보내 줘|보내 주세요|보내도 돼|보내도 돼요|다 보내 줘|전부 보내 줘|전송해|전송해 줘|\
+                전송해 주세요",
         yes_to_all: "전부 해도 돼|전부 해도 돼요|전부 다 해도 돼|전부 다 해도 돼요|다 해도 돼|다 해도 돼요|\
                      모두 해도 돼|모두 해도 돼요|전부 그렇게 해도 돼|전부 그렇게 해도 돼요|전부 해도 되요|\
                      전부 다 해도 되요|전부에도 돼|전부에도 돼요|전부에도 되요|전부에도 죄|전부 해도 됩니다|\
@@ -908,6 +933,7 @@ pub static ANSWERS: [Answers; 12] = [
         fillers: "立刻|立即",
         pays: "付款|付款吧|付钱|付錢|付钱吧|付錢吧|支付|支付吧|购买|購買|买吧|買吧|确认付款|確認付款|确认支付|\
                確認支付|确认购买|確認購買|下单|下單|下单吧|下單吧",
+        sends: "发送|發送|发送吧|發送吧|发吧|發吧|发出去|發出去|都发吧|都發吧|全部发送|全部發送|可以发送|可以發送",
         yes_to_all: "全部都可以|全都可以|全部可以|全部都行|全都行|全部都同意|都同意|我都同意|所有的都可以|\
                      所有都可以|后面都可以|後面都可以|后面的都可以|後面的都可以|接下来都可以|接下来的都可以|\
                      全部ok|全部都ok|全都ok",
@@ -985,6 +1011,7 @@ pub static ANSWERS: [Answers; 12] = [
         fillers: "được rồi|ngay|ngay bây giờ|đi|luôn",
         pays: "thanh toán|thanh toán đi|cứ thanh toán đi|trả tiền|trả tiền đi|mua đi|mua nó|mua nó đi|\
                xác nhận thanh toán|đặt hàng|đặt hàng đi",
+        sends: "gửi đi|gửi luôn|gửi luôn đi|cứ gửi đi|gửi hết|gửi hết đi|gửi tất cả|gửi tất cả đi|gởi đi",
         yes_to_all: "đồng ý hết|tôi đồng ý hết|đồng ý hết đi|đồng ý hết tất cả|đồng ý tất cả|tôi đồng ý tất cả|\
                      đồng ý với tất cả|tôi đồng ý với tất cả|được hết|ok hết|cho phép hết",
         ask_no_more: "đừng hỏi nữa|đừng hỏi tôi nữa|đừng hỏi mình nữa|đừng hỏi|đừng hỏi tôi|đừng hỏi mình|\
@@ -1032,13 +1059,14 @@ mod tests {
     use crate::unicode::{lower_without_marks, nfkc};
 
     /// What means the same in a row: a yes to what waits is a yes, and what stops is a no.
-    fn meanings(row: &Answers) -> [(&'static str, Vec<&'static str>); 8] {
+    fn meanings(row: &Answers) -> [(&'static str, Vec<&'static str>); 9] {
         [
             ("yes", vec![row.yes, row.go_on]),
             ("no", vec![row.stop, row.cancel, row.no]),
             ("mute", vec![row.mute]),
             ("thanks", vec![row.thanks]),
             ("pay", vec![row.pays]),
+            ("send", vec![row.sends]),
             ("ask no more", vec![row.yes_to_all, row.ask_no_more]),
             ("ask first", vec![row.ask_first]),
             ("done", vec![row.done]),

@@ -11,7 +11,8 @@
 //! words that name what is pressed (`question`), and what pays always is. When
 //! something cannot be known, it is one, too. Writing into a text field never is,
 //! whatever the field is called: sending it is. So a button like "Reply" asks only
-//! when something is written (`draft`).
+//! when something is written (`draft`), and in the window for a new post only the one
+//! that posts it does (`only_helps_to_write`).
 //!
 //! The user says what becomes of a question (`Asks`): it waits for a yes, or they
 //! are only told, and the line runs unless they say no. "Yes to all" and "don't ask me

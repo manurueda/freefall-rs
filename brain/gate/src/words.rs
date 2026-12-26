@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::sync::LazyLock;
 
-use dardo_lines::buttons::{Does, does, words_for};
+use dardo_lines::buttons::{Does, Language, Name, does, plain, words_for};
 use dardo_text::pattern::Flags;
 use dardo_text::unicode::without_marks;
 use regex::{Captures, Regex};
@@ -60,6 +60,8 @@ static PASSWORDS: LazyLock<Regex> = LazyLock::new(|| compile(dardo_kernel::redac
 static SENDS: LazyLock<Regex> = LazyLock::new(|| any_of(tables::SENDS, tables::SENDS_ANYWHERE, IGNORE_CASE));
 static PAGES: LazyLock<Regex> =
     LazyLock::new(|| compile(&format!(r"\A(?:{})\Z", tables::PAGES.join("|")), IGNORE_CASE));
+static SENDS_LATER: LazyLock<Regex> =
+    LazyLock::new(|| compile(&format!(r"\A(?:{})\Z", tables::SENDS_LATER.join("|")), IGNORE_CASE));
 
 /// Before a sum. The wide one is that of Japanese pages, here and below.
 pub(crate) const PLUS: [char; 2] = ['+', '＋'];
@@ -201,6 +203,27 @@ pub(crate) fn answers(name: &str) -> bool {
 pub(crate) fn sends(name: &str) -> bool {
     let text = as_read(name);
     has(&SENDS, &text) || answers(&text)
+}
+
+/// In the window in which something is written, a button of this name sends it, or may: Post,
+/// "Share now", "Add reply", and what only says yes or that it is done. "Everyone can reply"
+/// says who can answer it later.
+pub(crate) fn may_send_it(name: &str) -> bool {
+    static CAN_ANSWER: LazyLock<Regex> =
+        LazyLock::new(|| any_of(tables::CAN_ANSWER, tables::CAN_ANSWER_ANYWHERE, IGNORE_CASE));
+    static POSTS: LazyLock<Regex> = LazyLock::new(|| any_of(tables::POSTS, tables::POSTS_ANYWHERE, IGNORE_CASE));
+    let text = as_read(name);
+    let text = CAN_ANSWER.replace_all(&text, " ");
+    let is_called = |names: &[&str], part: &str| {
+        let part = plain(part);
+        let mut names = names.iter().filter_map(|name| Name::new(name, Language::English, None));
+        names.any(|name| name.means(&part))
+    };
+    let is_sent_by = |word: &str| does(word) == Does::Sends || is_called(tables::SENDS_THERE, word);
+    let has_a_word = text.split_whitespace().any(is_sent_by) || has(&ANSWERS, &text) || has(&POSTS, &text);
+    // To agree is to confirm, too.
+    let says_little = agrees(name) || is_called(tables::ENDS_IT, &text) || SENDS_LATER.is_match(&text);
+    says_little || is_sent_by(&text) || has_a_word || effects(&text).contains(&Effect::Sends)
 }
 
 /// The name of a page of the settings that has a word that asks: "Login Items".
@@ -661,6 +684,49 @@ mod tests {
             ("Notes", false, false),
         ] {
             assert_eq!((answers(name), sends(name)), (answer, send), "{name}");
+        }
+    }
+
+    /// A post that goes out without a question is worse than a question too many.
+    #[test]
+    fn a_button_that_may_send_what_is_written_says_so_in_every_language() {
+        for name in [
+            "Post | Post all | Share | Share now | Send | Save and send | Submit | Reply | Reply to Ana | Comment as Ana",
+            "Publicar | Publicar ahora | Postear | Compartir ahora | Responder | Comentar | Tuitear | Publier | Poster",
+            "Partager maintenant | Posten | Jetzt posten | Jetzt teilen | Antworten | Pubblica ora | Posta | Condividi",
+            "Rispondi | Postar | Compartilhar | Plaatsen | Nu plaatsen | Delen | Beantwoorden | Opublikuj wpis",
+            "Udostępnij | Δημοσίευση | Κοινή χρήση | نشر | مشاركة | 投稿する | ポストする | シェア | 返信 | 게시 | 공유하기",
+            "发布 | 发帖 | 分享 | Đăng | Chia sẻ | Trả lời | post_button",
+            // The word stands behind another one, or it is somebody's name that looks like "can".
+            "Add reply | Leave a reply | Save reply | Add a comment | Reply to Can | Añadir respuesta | Dejar un comentario",
+            "Ajouter une réponse | Kommentar hinzufügen | Aggiungi risposta | Adicionar comentário | Reactie toevoegen",
+            "Antwoord toevoegen | Dodaj odpowiedź | Dodaj komentarz | コメントを追加 | 댓글 추가 | 답글 추가 | 添加评论",
+            // These say yes, or that all of it is done.
+            "OK | Yes | Done | Confirm | Aceptar | Listo | Fertig | Continue | Weiter | 続ける | Save | Guardar | Update",
+            // The post that everybody reads is another one then.
+            "Save changes | Save edits | Guardar cambios | Änderungen speichern | Wijzigingen opslaan | Zapisz zmiany",
+            // It goes out later, by itself.
+            "Schedule | Programar | Planen | Zaplanuj | 予約投稿 | 예약 | 定时发布 | Schedule post",
+            "Publikuj | Zamieść | Mettre en ligne | 公開する | 書き込む | 등록 | 올리기 | 발행 | 发表 | 張貼",
+        ] {
+            for name in name.split(" | ") {
+                assert!(may_send_it(name), "{name}");
+            }
+        }
+        for name in [
+            "Add photos or video | Emoji | Everyone can reply | Next | Save draft | Discard changes | Turn off comments",
+            "Añadir fotos o vídeo | Cualquiera puede responder | Siguiente | Ajouter une photo | Entwurf speichern | 임시저장",
+            "Foto hinzufügen | Aggiungi foto | Adicionar fotos | Foto toevoegen | Dodaj zdjęcie | Προσθήκη φωτογραφίας",
+            "إضافة صورة | 写真を追加 | 사진 추가 | 添加照片 | Thêm ảnh | Bold | Attach",
+            // They say who can answer it later.
+            "Who can reply? | People you follow can reply | Todos pueden responder | Tout le monde peut répondre",
+            "Jeder kann antworten | Alle können antworten | Tutti possono rispondere | Qualquer pessoa pode responder",
+            "Iedereen kan antwoorden | Każdy może odpowiedzieć | يمكن للجميع الرد | 全員が返信できます",
+            "모든 사람이 댓글을 달 수 있습니다 | 所有人都可以回复 | Mọi người đều có thể trả lời",
+        ] {
+            for name in name.split(" | ") {
+                assert!(!may_send_it(name), "{name}");
+            }
         }
     }
 

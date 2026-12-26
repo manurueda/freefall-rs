@@ -683,6 +683,12 @@ mod tests {
                 let read = in_english(way);
                 assert!(read.iter().all(goes_on), "“{way}” is {read:?} in {:?}", row.language);
             }
+            // A yes to what sends, and the order for it when nothing waits.
+            for way in row.sends.split('|') {
+                let sends = |read: &String| SENDS.iter().any(|order| read.ends_with(order));
+                let read = in_english(way);
+                assert!(read.iter().all(sends), "“{way}” is {read:?} in {:?}", row.language);
+            }
         }
         for (order, way) in every_way() {
             let answers = is_stop(&way) || is_mute(&way) || is_yes_or_no(&way);

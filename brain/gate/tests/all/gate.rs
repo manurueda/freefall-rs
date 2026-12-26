@@ -949,6 +949,46 @@ async fn at_once_the_model_looks_twice_at_what_they_said_not_to_do() {
     }
 }
 
+/// Each click in the window for a new post was a question, for the word in its title. After "but don't post it"
+/// one on the photos used up the second look, and nothing held the button that posts it.
+#[tokio::test]
+async fn in_a_window_for_writing_only_what_sends_it_is_a_question() {
+    let in_window = |name: &str| {
+        Arc::new(Element {
+            dialog: "Compose new post What’s happening?".into(),
+            ..element("AXButton", name)
+        })
+    };
+    let around = ["Add photos or video", "Emoji", "Everyone can reply", "Add a poll"].map(in_window);
+    let (photos, post) = (in_window("Add photos or video"), in_window("Post"));
+    for asks in [Asks::First, Asks::Announces, Asks::AtOnce] {
+        let mut desk = quiet_desk();
+        desk.settings.asks = asks;
+        let lines = around.each_ref().map(|on| ("click 5 5", Some(on)));
+        let words = "make a new post with this photo";
+        assert_eq!(
+            becomes(&desk, AskedFor::in_words(words), &lines).await,
+            ["runs"; 4],
+            "{asks:?}"
+        );
+        let sends = [("click 5 5", Some(&post))];
+        let became = becomes(&desk, AskedFor::in_words(words), &sends).await;
+        assert_eq!(became, [unasked(asks)], "{asks:?}");
+        // The words judge alone when nobody else does.
+        for on in &around {
+            let verdict = judged(&desk.gate_alone(), "", "click 5 5", Some(on)).await;
+            assert_eq!(verdict.action, Action::Allow, "{on:?}");
+            assert_eq!(desk.heard(), ["allow click 5 5"], "{on:?}");
+        }
+    }
+    let mut desk = quiet_desk();
+    desk.settings.asks = Asks::AtOnce;
+    let lines = [&photos, &post, &post].map(|on| ("click 5 5", Some(on)));
+    let words = "make a new post with this photo, but don't post it";
+    let became = becomes(&desk, AskedFor::in_words(words), &lines).await;
+    assert_eq!(became, ["runs", "looks twice", "told"]);
+}
+
 /// "Sí a todo" and "don't ask me again" are for the rest of what they asked for. Of money they
 /// hear all the same, of what they said not to do, of Dardo itself and of whatever another
 /// program wants.
@@ -1165,16 +1205,54 @@ async fn a_text_goes_out_when_they_say_so_or_who_gets_it() {
         ("responde que llego tarde", "runs"),
         ("Escríbele a Pablo que llego tarde", "runs"),
         ("escribe a Marc que llego tarde", "runs"),
+        ("escribe a Ana por WhatsApp que llego tarde", "runs"),
         ("text Ana that I'm late", "runs"),
         ("write to Ana that I'm late", "runs"),
         ("type hello and send it", "runs"),
         ("escribe un correo a Ana", "told"),
+        ("escribe en WhatsApp a Ana que llego tarde", "told"),
         ("write a reply to Ana", "told"),
+        ("write Ana that I'm late", "told"),
         ("abre el chat y saluda", "told"),
     ] {
         let desk = quiet_desk();
         let became = becomes(&desk, AskedFor::in_words(words), &lines).await;
         assert_eq!(became, ["runs", goes], "{words}");
+        // In "Ask me" they hear of what they did not ask for, and of all of it when it may send nothing by itself.
+        let asks = if goes == "runs" { "runs" } else { "asked" };
+        for (may_send, goes) in [(true, asks), (false, "asked")] {
+            let mut desk = quiet_desk();
+            (desk.settings.asks, desk.settings.may.sends) = (Asks::First, may_send);
+            let became = becomes(&desk, AskedFor::in_words(words), &lines).await;
+            assert_eq!(became, ["runs", goes], "{words}, may send: {may_send}");
+        }
+    }
+}
+
+/// "Escribe a Ana que llego tarde, pero no lo envíes." – "Está escrito, y sin enviar." – "Vale, gracias." By that
+/// it went out, and nobody was asked.
+#[tokio::test]
+async fn thanks_for_what_they_were_only_told_send_and_delete_nothing() {
+    let (chat, mails) = (
+        Arc::new(element("AXTextArea", "Message")),
+        Arc::new(element("AXTable", "Messages")),
+    );
+    let (sends, deletes) = (("press return", Some(&chat)), ("press delete", Some(&mails)));
+    for (told, says, line, is_asked_for) in [
+        ("Está escrito, y sin enviar.", "Vale, gracias.", sends, false),
+        ("There are 12 mails from Ana.", "OK, thanks!", deletes, false),
+        ("Ist geschrieben.", "Ok, danke.", sends, false),
+        ("Shall I send it?", "Yes, thank you.", sends, true),
+        ("¿Lo envío?", "Vale, gracias.", sends, true),
+        ("I'm going to delete the three.", "OK.", deletes, true),
+    ] {
+        for asks in [Asks::First, Asks::Announces] {
+            let mut desk = quiet_desk();
+            desk.settings.asks = asks;
+            let became = becomes(&desk, AskedFor::in_words(says).to(told), &[line]).await;
+            let becomes_of = if is_asked_for { "runs" } else { unasked(asks) };
+            assert_eq!(became, [becomes_of], "{told} {says} {asks:?}");
+        }
     }
 }
 
