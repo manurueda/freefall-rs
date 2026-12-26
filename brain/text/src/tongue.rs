@@ -50,8 +50,8 @@ pub struct Tongue {
     spanish: Option<Written>,
     /// They like another language best, and are told all in it, whatever they say.
     own: Option<Written>,
-    /// They chose to read this one of ours, and speak what comes first on their computer: only
-    /// what they can say is in that.
+    /// They chose to read this English, and speak what comes first on their computer: only what
+    /// they can say is in that.
     read: Option<Written>,
 }
 
@@ -139,10 +139,10 @@ impl Tongue {
         let Some(read) = read else {
             return theirs;
         };
-        let is_ours = matches!(Language::of(read), Some(Language::English | Language::Spanish));
         match theirs.speaks {
-            // Many read English windows, and that does not say that they speak it.
-            Speaks::Other(_) | Speaks::Neither if is_ours => Tongue {
+            // Many read English windows, and that does not say that they speak it. Of any other
+            // one it does: who chooses Spanish on a German computer says "sí".
+            Speaks::Other(_) | Speaks::Neither if Language::of(read) == Some(Language::English) => Tongue {
                 read: Written::of(read),
                 ..theirs
             },
@@ -249,12 +249,8 @@ impl Tongue {
             Speaks::Other(Language::Chinese) if is_traditional => return &IN_TRADITIONAL_CHINESE,
             Speaks::Other(language) => language,
             Speaks::Spanish | Speaks::OnlySpanish => Language::Spanish,
-            // They have to say words of another one than theirs: of the one that they read.
-            Speaks::Neither => {
-                let read = self.read.and_then(|read| Language::of(read.code()));
-                read.unwrap_or(Language::English)
-            }
-            Speaks::Unknown | Speaks::English | Speaks::OnlyEnglish => Language::English,
+            // Who speaks neither has to say words of another one than theirs.
+            Speaks::Neither | Speaks::Unknown | Speaks::English | Speaks::OnlyEnglish => Language::English,
         })
     }
 }
@@ -486,13 +482,13 @@ mod tests {
 
     /// English windows on the computer of somebody who speaks German.
     #[test]
-    fn who_reads_ours_and_speaks_another_is_told_what_to_say_in_that_one() {
+    fn who_reads_english_and_speaks_another_is_told_what_to_say_in_that_one() {
         for (languages, read, other, pays) in [
             (&["de-DE", "en-DE"][..], "en", Some("de"), "ja, bezahlen"),
             (&["de-DE", "en-DE"], "en-GB", Some("de"), "ja, bezahlen"),
             (
                 &["fr-FR", "en-US", "es-ES"],
-                "es",
+                "en",
                 Some("fr"),
                 "oui, effectue le paiement",
             ),
@@ -500,7 +496,6 @@ mod tests {
             (&["zh-Hant-TW", "en-TW"], "en", Some("zh"), "好的，確認付款"),
             // Dardo does not hear it.
             (&["hi-IN", "en-IN"], "en", None, "yes, pay"),
-            (&["sv-SE", "en-SE"], "es", None, "sí, paga"),
         ] {
             let mut tongue = Tongue::reading(Some(read), &codes(languages));
             for words in ["", "Öffne den Kalender.", "Abre el correo.", "Open the mail."] {
@@ -511,28 +506,36 @@ mod tests {
             let speaks = tongue.other().map(Language::code);
             assert_eq!((speaks, tongue.to_say().pays), (other, pays), "{languages:?}");
             assert_eq!([tongue.typed(), tongue.unheard()].map(told), [read; 2], "{languages:?}");
-            let of_that_one = of_a_computer_in(&[read]).to_say();
-            assert_eq!(tongue.unheard().to_say().pays, of_that_one.pays, "{languages:?}");
+            assert_eq!(tongue.unheard().to_say().pays, "yes, pay", "{languages:?}");
             assert_eq!(Tongue::reading(None, &codes(languages)), of_a_computer_in(languages));
         }
     }
 
-    /// Nobody knows then that they speak another one than they read.
+    /// Also what they can say: nobody knows then that they speak another one than they read.
     #[test]
     fn who_chose_any_other_to_read_is_told_all_in_it_as_if_it_came_first() {
         let reading = |read: &str, languages: &[&str]| Tongue::reading(Some(read), &codes(languages));
         for (theirs, read, told_in) in [
-            ("en-US", "es", [SPANISH, ENGLISH, SPANISH, ENGLISH]),
-            ("es-ES", "en", [ENGLISH, ENGLISH, SPANISH, ENGLISH]),
-            ("en-US", "fr", ["fr"; 4]),
+            (&["en-US"][..], "es", [SPANISH, ENGLISH, SPANISH, ENGLISH]),
+            (&["es-ES"], "en", [ENGLISH, ENGLISH, SPANISH, ENGLISH]),
+            (&["en-US"], "fr", ["fr"; 4]),
+            // Spanish on a computer in another one, which Dardo hears or does not.
+            (&["de-DE"], "es", [SPANISH; 4]),
+            (&["fr-FR", "en-US"], "es", [SPANISH, ENGLISH, SPANISH, ENGLISH]),
+            (&["sv-SE"], "es", [SPANISH; 4]),
         ] {
-            let mut tongue = reading(read, &[theirs]);
+            let mut tongue = reading(read, theirs);
             let said = ["", "Open the mail.", "Abre el correo.", "Send it."];
             for (words, code) in said.into_iter().zip(told_in) {
                 tongue.hears(words);
-                assert_eq!(told(tongue), code, "{read}: {words}");
+                let says = of_a_computer_in(&[code]).to_say().pays;
+                assert_eq!(
+                    (told(tongue), tongue.to_say().pays),
+                    (code, says),
+                    "{theirs:?}, {read}: {words}"
+                );
             }
-            assert_eq!(Tongue::reading(None, &codes(&[theirs])), of_a_computer_in(&[theirs]));
+            assert_eq!(Tongue::reading(None, &codes(theirs)), of_a_computer_in(theirs));
         }
         assert_eq!(reading("fr", &["en-US"]).other(), Some(Language::French));
         assert_eq!(reading("es", &[]), of_a_computer_in(&["es"]));
