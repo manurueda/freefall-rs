@@ -23,6 +23,7 @@ use crate::keys::{Held, MODIFIER_KEYS, reported_name};
 use crate::payment::paid_by;
 use crate::reply::Reply;
 use crate::rules::Rules;
+use crate::said_no::{NOBODY_ANSWERED, NOT_CONFIRMED, STOPPED};
 use crate::shop::is_the_same_shop;
 use crate::still::is_still;
 use crate::typed_line::is_a_sentence;
@@ -350,14 +351,14 @@ impl Gate {
             verdict.moved = then.moved;
             let (action, answer) = match (reply, question.by_itself) {
                 (Reply::Yes | Reply::YesToAll(_), false) => (Action::Allow, " (confirmed by user)"),
-                (Reply::No, false) => (Action::Deny, " (not confirmed)"),
+                (Reply::No, false) => (Action::Deny, NOT_CONFIRMED),
                 (Reply::Yes | Reply::YesToAll(_), true) => (Action::Allow, " (not stopped by the user)"),
-                (Reply::No, true) => (Action::Deny, " (stopped by the user)"),
+                (Reply::No, true) => (Action::Deny, STOPPED),
                 (Reply::Else(words), _) => {
                     verdict.instead = Some(words);
                     (Action::Deny, " (the user said something else)")
                 }
-                (Reply::Nothing, _) => (Action::Deny, " (nobody answered)"),
+                (Reply::Nothing, _) => (Action::Deny, NOBODY_ANSWERED),
                 // The page has gone on, and nobody can say that they paid nothing.
                 (Reply::Gone, _) if self.user.asked_for().may_be_paid() => return verdict.unasked(GONE_ON),
                 (Reply::Gone, _) => {

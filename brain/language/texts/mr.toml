@@ -1434,8 +1434,8 @@ gone = "Claude Code ला तुमचा मेसेज मिळाला �
 
 # en: It is open.
 is_open = "ते उघडले आहे."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "ते उघडले आहे, पण तुमच्या विंडोच्या मागे आहे. ते पाहण्यासाठी Dardo च्या मेनूमध्ये “माझ्या विंडोच्या मागे काम करा” बंद करा."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "ते उघडले आहे, पण तुमच्या विंडोच्या मागे आहे. ते पाहण्यासाठी Dardo च्या मेनूमध्ये “{switch}” बंद करा."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "मी तुमच्या क्लिपबोर्डमध्ये एक चित्र कॉपी केले आहे. तुम्ही आधी जे कॉपी केले होते, त्याच्या जागी आता ते आहे."

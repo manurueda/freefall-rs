@@ -1434,8 +1434,8 @@ gone = "మీ మెసేజ్ ఇప్పుడు Claude Codeకు చే
 
 # en: It is open.
 is_open = "అది తెరిచి ఉంది."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "అది తెరిచి ఉంది, కానీ మీ విండోల వెనుక. దాన్ని చూడటానికి, Dardo మెనూలో “నా విండోల వెనుక పని చేయాలి”ని ఆఫ్ చేయండి."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "అది తెరిచి ఉంది, కానీ మీ విండోల వెనుక. దాన్ని చూడటానికి, Dardo మెనూలో “{switch}”ని ఆఫ్ చేయండి."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "ఒక ఇమేజ్‌ను మీ క్లిప్‌బోర్డ్‌కు కాపీ చేశాను. మీరు ఇంతకు ముందు కాపీ చేసినది ఇప్పుడు అందులో లేదు."

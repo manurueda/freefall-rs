@@ -1397,8 +1397,8 @@ gone = "Claude Code ได้รับข้อความของคุณแ
 
 # en: It is open.
 is_open = "เปิดแล้ว"
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "เปิดแล้ว แต่อยู่หลังหน้าต่างของคุณ ถ้าอยากเห็น ให้ปิดใช้ “ทำงานหลังหน้าต่างของฉัน” ในเมนูของ Dardo"
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "เปิดแล้ว แต่อยู่หลังหน้าต่างของคุณ ถ้าอยากเห็น ให้ปิดใช้ “{switch}” ในเมนูของ Dardo"
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "คัดลอกภาพลงในคลิปบอร์ดของคุณแล้ว ภาพนี้แทนที่สิ่งที่คุณคัดลอกไว้ก่อนหน้า"

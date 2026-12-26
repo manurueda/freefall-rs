@@ -1450,8 +1450,8 @@ gone = "Το Claude Code έχει τώρα το μήνυμά σας."
 
 # en: It is open.
 is_open = "Η εφαρμογή είναι ανοιχτή."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Η εφαρμογή είναι ανοιχτή, αλλά πίσω από τα παράθυρά σας. Για να τη δείτε, απενεργοποιήστε το «Δουλεύει πίσω από τα παράθυρά μου» στο μενού του Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Η εφαρμογή είναι ανοιχτή, αλλά πίσω από τα παράθυρά σας. Για να τη δείτε, απενεργοποιήστε το «{switch}» στο μενού του Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Αντέγραψα μια εικόνα στο πρόχειρό σας. Πήρε τη θέση αυτού που είχατε αντιγράψει πριν."

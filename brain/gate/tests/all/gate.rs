@@ -9,10 +9,12 @@ use std::time::Duration;
 
 use dardo_gate::{
     Action, Ask, AskedFor, Asks, Confirm, Effect, Effects, Gate, Keyboard, Landing, May, Reply, Settings, Verdict,
+    who_said_no,
 };
 use dardo_kernel::config::RiskCheck;
 use dardo_kernel::testing::ScriptedDecider;
 use dardo_kernel::{Decider, Platform};
+use dardo_language::ENGLISH;
 use dardo_lines::testing::{element, line, line_on};
 use dardo_lines::{Area, Command, Element, Hold, itself};
 use dardo_protocol::brain::AxElement;
@@ -1428,8 +1430,11 @@ async fn who_wants_to_be_asked_is_asked_about_a_text_too() {
 #[tokio::test]
 async fn it_is_told_what_they_said_instead_and_that_nobody_answered() {
     let mut desk = desk();
-    for asks in [Asks::First, Asks::Announces] {
+    for (asks, who) in [(Asks::First, "you said no"), (Asks::Announces, "you stopped it")] {
         desk.settings.asks = asks;
+        desk.user.says.replace(Some(Reply::No));
+        let said = desk.run(&["press cmd+q"]).await.remove(0);
+        assert_eq!(who_said_no(&said.reason, &ENGLISH.orders.why), Some(who), "{said:?}");
         for (says, ends, instead) in [
             (Reply::Else("how much?".into()), "something else)", Some("how much?")),
             (Reply::Nothing, "(nobody answered)", None),

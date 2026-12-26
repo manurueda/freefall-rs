@@ -1434,8 +1434,8 @@ gone = "A Claude Code megkapta az üzenetét."
 
 # en: It is open.
 is_open = "Megnyitva."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Megnyitva, de az ablakai mögött. Ha látni szeretné, kapcsolja ki a Dardo menüjében: „Munka az ablakaim mögött”."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Megnyitva, de az ablakai mögött. Ha látni szeretné, kapcsolja ki a Dardo menüjében: „{switch}”."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Egy képet másoltam a vágólapjára. Ez került annak a helyére, amit korábban másolt."

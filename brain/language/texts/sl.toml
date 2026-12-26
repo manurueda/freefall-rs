@@ -1504,8 +1504,8 @@ gone = "Claude Code zdaj ima vaše sporočilo."
 
 # en: It is open.
 is_open = "Odprto je."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Odprto je, a za vašimi okni. Če želite to videti, v meniju aplikacije Dardo izklopite »Delo za mojimi okni«."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Odprto je, a za vašimi okni. Če želite to videti, v meniju aplikacije Dardo izklopite »{switch}«."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "V vaše odložišče sem kopiral sliko. Nadomestila je, kar je bilo prej v njem."

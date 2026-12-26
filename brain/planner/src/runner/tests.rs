@@ -67,8 +67,8 @@ async fn a_line_says_that_what_it_opened_stays_behind() {
     assert!(log.iter().all(Ended::ran));
     let told = log[0].to_string();
     assert!(told.starts_with("open \"Notes\" (ok, but it stays behind"), "{told}");
-    let menu = "turns \"Work behind my windows\" off in the menu";
-    assert!(told.contains(menu) && told.contains("tell them that once"), "{told}");
+    let menu = "turns off, in the menu of Dardo, that it works behind their windows: tell them that once";
+    assert!(told.contains(menu), "{told}");
     assert_eq!(log[1].to_string(), "press return (ok)");
 }
 
@@ -172,6 +172,28 @@ async fn a_no_from_the_user_stops_everything_after_it() {
     assert!(log[0].starts_with("click 10 55 (denied: "), "{log:?}");
     assert_eq!(*world.user.asked.borrow(), ["Send it?"]);
     assert_eq!(*world.hands.calls.borrow(), ["withdraw click 10 55"]);
+}
+
+/// Right after their own "No" they read that a step had not worked.
+#[tokio::test(start_paused = true)]
+async fn a_run_that_they_said_no_to_stops_for_that_reason() {
+    for (asks, line, why) in [
+        (Asks::First, "press cmd+q", " (not confirmed)"),
+        (Asks::Announces, "press cmd+q", " (stopped by the user)"),
+        // The gate says it by itself, and asks nobody.
+        (Asks::First, "type \"sudo ls\"", "command failed or denied"),
+    ] {
+        let world = World {
+            asks,
+            ..World::new(settings())
+        };
+        world.user.says_no.set(true);
+        let (runner, lines) = (world.runner(), [line.to_owned()]);
+        let log = LocalSet::new().run_until(runner.act(&lines)).await.unwrap();
+        assert!(log[0].denied(), "{log:?}");
+        let stopped = runner.halt.stopped().unwrap();
+        assert!(stopped.ends_with(why), "{line}: {stopped}");
+    }
 }
 
 #[tokio::test(start_paused = true)]

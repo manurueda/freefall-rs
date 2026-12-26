@@ -12,7 +12,7 @@ use dardo_kernel::clock::seconds;
 use dardo_kernel::job::unless;
 use dardo_kernel::model::Space;
 use dardo_kernel::{Config, Decider, SessionClock};
-use dardo_language::Texts;
+use dardo_language::{Texts, Written};
 use dardo_lines::keys::{is_media, is_screenshot};
 use dardo_lines::{Command, Effect, Grammar, Verb, quote};
 use dardo_live::Failure;
@@ -124,6 +124,13 @@ impl Workplace {
     /// What they are told in that.
     pub fn texts(&self) -> &'static Texts {
         self.tongue().texts()
+    }
+
+    /// For what stands in the windows of the app: they look for it by the name that it has there.
+    /// Where nobody says what those are in, it is called as they speak.
+    pub fn windows(&self) -> &'static Texts {
+        let shown = *self.config.shown.lock();
+        shown.map_or_else(|| self.texts(), Written::texts)
     }
 
     pub fn show(&self, label: Label) {

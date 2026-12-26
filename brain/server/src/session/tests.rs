@@ -282,6 +282,33 @@ async fn a_no_that_is_said_with_the_keys_held_is_heard_at_once() {
     assert!(world.app.lines().is_empty());
 }
 
+/// The card said that a step had not worked.
+#[tokio::test(flavor = "local", start_paused = true)]
+async fn who_ends_a_job_with_a_no_reads_that_they_said_it() {
+    for (words, answer, told) in [
+        ("tidy up", Some("no"), "You said no."),
+        ("ordena el correo", Some("no"), "Dijiste que no."),
+        ("tidy up", None, "You were asked, and did not answer."),
+    ] {
+        let lines = ScriptedModel::new(["press cmd+q\n"]);
+        let world = World::with(json!({"mode": "background"}), lines, judged_by_words());
+        world.types(words, false).await;
+        assert!(world.waits().is_some(), "{words}");
+        match answer {
+            Some(no) => world.types(no, false).await,
+            // It waits for two minutes.
+            None => sleep(Duration::from_secs(150)).await,
+        }
+        assert_eq!(world.states(), [ACTIVE, STOPPED], "{words}");
+        assert_eq!(world.app.values("error", "message"), [told]);
+        assert!(world.app.lines().is_empty());
+    }
+    let (world, _) = announcing("background", ["press cmd+q\n"]);
+    world.types("tidy up", false).await;
+    world.types("no", false).await;
+    assert_eq!(world.app.values("error", "message"), ["You stopped it."]);
+}
+
 #[tokio::test(flavor = "local", start_paused = true)]
 async fn a_yes_with_the_keys_held_is_for_what_was_asked_when_they_began() {
     let lines = ScriptedModel::new(["press cmd+delete\npress cmd+q\ndone \"tidy\"\n"]);

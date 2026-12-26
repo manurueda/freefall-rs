@@ -1434,8 +1434,8 @@ gone = "Claude Code har din besked nu."
 
 # en: It is open.
 is_open = "Appen er åben."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Appen er åben, men bag dine vinduer. Slå “Arbejd bag mine vinduer” fra i Dardos menu for at se den."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Appen er åben, men bag dine vinduer. Slå “{switch}” fra i Dardos menu for at se den."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Jeg har kopieret et billede til din udklipsholder. Det erstattede det, du havde kopieret før."

@@ -1399,8 +1399,8 @@ gone = "Claude Code 已經收到你的訊息了。"
 
 # en: It is open.
 is_open = "已經打開了。"
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "已經打開了，不過在你的視窗後面。想看到它，就在 Dardo 的選單裡關掉「在我的視窗後面工作」。"
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "已經打開了，不過在你的視窗後面。想看到它，就在 Dardo 的選單裡關掉「{switch}」。"
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "我拷貝了一張圖片到剪貼板，它取代了你之前拷貝的內容。"

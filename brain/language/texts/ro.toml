@@ -1469,8 +1469,8 @@ gone = "Mesajul dvs. a ajuns la Claude Code."
 
 # en: It is open.
 is_open = "Este deschis."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Este deschis, dar în spatele ferestrelor dumneavoastră. Ca să îl vedeți, dezactivați „Lucrează în spatele ferestrelor mele” în meniul lui Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Este deschis, dar în spatele ferestrelor dumneavoastră. Ca să îl vedeți, dezactivați „{switch}” în meniul lui Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Am copiat o imagine în clipboard. A înlocuit ce copiaserăți înainte."

@@ -425,6 +425,7 @@ impl App {
             self.keep(remembered);
         }
         *self.mind.tongue.lock() = self.tongue;
+        *self.mind.shown.lock() = self.view.shown_in;
         let remembered = self.view.settings.memory.then(|| self.memory.kept());
         self.mind.choose(&self.view.settings, remembered);
         let plan = self.plan();

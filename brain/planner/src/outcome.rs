@@ -1,9 +1,10 @@
 //! How a run ended, and what the user reads about it.
 
+use dardo_gate::who_said_no;
 use dardo_kernel::ModelError;
 use dardo_kernel::model::Cause;
 use dardo_language::Texts;
-use dardo_text::text::on_one_line;
+use dardo_text::text::{capital, on_one_line};
 
 use crate::obstacles::Obstacle;
 
@@ -97,7 +98,10 @@ impl Outcome {
             // The actions can hold what the model typed, so they are not shown.
             Outcome::Stuck(_) => says.same_thing.into(),
             Outcome::Blocked(by) => by.told(says).into(),
-            Outcome::Stopped(_) => says.a_step_failed.into(),
+            Outcome::Stopped(why) => match who_said_no(why, &texts.orders.why) {
+                Some(who) => texts.counts.all(&capital(who)),
+                None => says.a_step_failed.into(),
+            },
             Outcome::Unseen(_) => says.sees_nothing.into(),
             Outcome::Failed(error) => error.told(texts),
         };
@@ -107,7 +111,7 @@ impl Outcome {
 
 #[cfg(test)]
 mod tests {
-    use dardo_language::ENGLISH;
+    use dardo_language::{ENGLISH, Written};
 
     use super::*;
 
@@ -130,6 +134,16 @@ mod tests {
                 Outcome::Stopped("command failed or denied".into()),
                 "A step did not work, so I stopped.",
             ),
+            // They were asked, and know what they said.
+            (Outcome::Stopped("closes: cmd+q (not confirmed)".into()), "You said no."),
+            (
+                Outcome::Stopped("closes: cmd+q (stopped by the user)".into()),
+                "You stopped it.",
+            ),
+            (
+                Outcome::Stopped("closes: cmd+q (nobody answered)".into()),
+                "You were asked, and did not answer.",
+            ),
             (
                 Outcome::Unseen("a password field".into()),
                 "I no longer see the screen, so I stopped.",
@@ -149,6 +163,21 @@ mod tests {
             assert_eq!(outcome.problem(ENGLISH).as_deref(), Some(text));
         }
         assert_eq!(Outcome::Done { summary: None }.problem(ENGLISH), None);
+    }
+
+    /// Elsewhere it stands behind a colon, and begins small there.
+    #[test]
+    fn who_said_no_reads_it_as_a_sentence_of_their_language() {
+        for (code, told) in [
+            ("es", "Dijiste que no."),
+            ("ja", "あなたが「いいえ」と答えました。"),
+            ("hi", "आपने मना किया।"),
+            ("th", "คุณตอบว่าไม่"),
+        ] {
+            let stopped = Outcome::Stopped("closes: cmd+q (not confirmed)".into());
+            let texts = Written::of(code).unwrap().texts();
+            assert_eq!(stopped.problem(texts).as_deref(), Some(told));
+        }
     }
 
     #[test]

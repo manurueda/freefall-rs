@@ -1435,8 +1435,8 @@ gone = "Claude Code କୁ ଆପଣଙ୍କ ମେସେଜ୍ ମିଳିଗ
 
 # en: It is open.
 is_open = "ଏହା ଖୋଲିଗଲା।"
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "ଏହା ଖୋଲିଗଲା, କିନ୍ତୁ ଆପଣଙ୍କ ୱିଣ୍ଡୋ ପଛରେ ଅଛି। ଏହାକୁ ଦେଖିବା ପାଇଁ Dardo ର ମେନୁରେ “ମୋ ୱିଣ୍ଡୋ ପଛରେ କାମ କରନ୍ତୁ” ବନ୍ଦ କରନ୍ତୁ।"
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "ଏହା ଖୋଲିଗଲା, କିନ୍ତୁ ଆପଣଙ୍କ ୱିଣ୍ଡୋ ପଛରେ ଅଛି। ଏହାକୁ ଦେଖିବା ପାଇଁ Dardo ର ମେନୁରେ “{switch}” ବନ୍ଦ କରନ୍ତୁ।"
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "ମୁଁ ଆପଣଙ୍କ କ୍ଲିପବୋର୍ଡକୁ ଗୋଟିଏ ଛବି କପି କଲି। ଆପଣ ଆଗରୁ ଯାହା କପି କରିଥିଲେ, ତା’ ଜାଗାରେ ଏବେ ଏହି ଛବି ଅଛି।"

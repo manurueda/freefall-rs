@@ -1027,9 +1027,10 @@ not_gone = "It has not gone yet: Claude Code still has it in the box."
 no_reaction = "I have answered, but Claude Code has not reacted yet."
 gone = "Claude Code has your message now."
 
-# An app opened, and it is behind their windows. The switch is the one in the menu ("works_behind").
+# An app opened, and it is behind their windows. "switch" is the name of the one in the menu ("works_behind"), in the
+# language of their windows, which can be another one than this.
 is_open = "It is open."
-is_open_behind = "It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo."
+is_open_behind = "It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo."
 
 copied_a_picture = "I copied a picture to your clipboard. It replaced what you had copied before."
 

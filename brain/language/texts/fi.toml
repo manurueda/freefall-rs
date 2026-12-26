@@ -1434,8 +1434,8 @@ gone = "Claude Code sai viestisi."
 
 # en: It is open.
 is_open = "Se on auki."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Se on auki, mutta ikkunoidesi takana. Jos haluat nähdä sen, laita ”Työskentele ikkunoideni takana” pois päältä Dardon valikosta."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Se on auki, mutta ikkunoidesi takana. Jos haluat nähdä sen, laita ”{switch}” pois päältä Dardon valikosta."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Kopioin kuvan leikepöydällesi. Se korvasi sen, mitä olit kopioinut aiemmin."

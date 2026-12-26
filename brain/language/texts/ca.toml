@@ -1450,8 +1450,8 @@ gone = "El Claude Code ja té el teu missatge."
 
 # en: It is open.
 is_open = "Està obert."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Està obert, però darrere les teves finestres. Per veure-ho, desactiva «Treballa darrere les meves finestres» al menú del Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Està obert, però darrere les teves finestres. Per veure-ho, desactiva «{switch}» al menú del Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "He copiat una imatge al teu porta-retalls. Ha substituït el que hi havies copiat abans."

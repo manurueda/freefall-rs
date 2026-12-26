@@ -478,8 +478,8 @@ not_gone = "Todavía no ha salido: sigue en el cuadro de texto de Claude Code."
 # en: I have answered, but Claude Code has not reacted yet.
 no_reaction = "Ya contesté, pero Claude Code todavía no reacciona."
 
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Está abierto, pero detrás de tus ventanas. Para verlo, desactiva “Trabajar detrás de mis ventanas” en el menú de Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Está abierto, pero detrás de tus ventanas. Para verlo, desactiva “{switch}” en el menú de Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Copié una imagen en el portapapeles. Reemplaza lo que tenías copiado."

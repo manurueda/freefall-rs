@@ -144,6 +144,25 @@ async fn a_brain_that_runs_knows_the_language_that_they_choose() {
     assert_eq!(world.brain().sessions(), 1);
 }
 
+/// It calls a switch as it stands in their menu, whatever they speak.
+#[tokio::test(flavor = "local", start_paused = true)]
+async fn a_brain_that_runs_knows_what_the_windows_are_in() {
+    let world = speaks_spanish().await;
+    let started = world.brains.started();
+    let shown = || *started[0].shown.lock();
+    assert_eq!(
+        (shown(), started[0].tongue.lock().texts().writing.code),
+        (ENGLISH, "es")
+    );
+    for code in ["es", "de", "en"] {
+        world
+            .change(move |settings| settings.shown_in = Some(code.into()))
+            .await;
+        assert_eq!(shown(), Written::of(code), "{code}");
+    }
+    assert_eq!(world.brains.started().len(), 1);
+}
+
 /// They refuse a shortcut that is an order in the language that they speak.
 #[tokio::test(flavor = "local", start_paused = true)]
 async fn the_windows_know_what_they_speak() {

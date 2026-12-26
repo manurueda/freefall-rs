@@ -1397,8 +1397,8 @@ gone = "Claude Code đã nhận được tin nhắn của bạn."
 
 # en: It is open.
 is_open = "Đã mở rồi."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Đã mở rồi, nhưng nằm phía sau các cửa sổ của bạn. Muốn nhìn thấy, hãy tắt “Làm việc phía sau các cửa sổ của tôi” trong menu của Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Đã mở rồi, nhưng nằm phía sau các cửa sổ của bạn. Muốn nhìn thấy, hãy tắt “{switch}” trong menu của Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Tôi đã sao chép một ảnh vào bảng nhớ tạm. Ảnh này thay cho những gì bạn đã sao chép trước đó."

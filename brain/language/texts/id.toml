@@ -1398,8 +1398,8 @@ gone = "Claude Code sudah menerima pesan Anda."
 
 # en: It is open.
 is_open = "Sudah terbuka."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Sudah terbuka, tetapi di belakang jendela Anda. Untuk melihatnya, matikan “Bekerja di belakang jendela saya” di menu Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Sudah terbuka, tetapi di belakang jendela Anda. Untuk melihatnya, matikan “{switch}” di menu Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Saya menyalin gambar ke papan klip Anda. Gambar itu menggantikan yang Anda salin sebelumnya."
