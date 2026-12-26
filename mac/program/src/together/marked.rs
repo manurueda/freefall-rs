@@ -2,21 +2,22 @@
 //! are nowhere else go through all of Dardo, and then nobody finds them: in nothing that goes out, and in nothing that is
 //! kept.
 
-use std::fs;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use std::{fs, slice};
 
 use dardo_app::testing::FakeMac;
 use dardo_app::{Mac as _, Settings};
 use dardo_eyes::testing::Screen;
+use dardo_eyes::{Seen, Sight};
 use dardo_kernel::Job;
 use dardo_kernel::testing::Reply;
 use dardo_picture::Picture;
 use dardo_protocol::Mode;
-use dardo_system::testing::FakeElement;
-use dardo_system::{Attribute, Point, Rect};
+use dardo_system::testing::{FakeDesk, FakeElement};
+use dardo_system::{Attribute, Display, Point, Rect};
 use tokio::time::sleep;
 
 use super::world::World;
@@ -94,12 +95,17 @@ fn opens_the_form(mac: &FakeMac, [card, password, code]: [&str; 3], with_the_key
     desk.say_who_types(Ok(Some(EDITOR)));
 }
 
-/// What the camera shows, through the eyes that Dardo has on a Mac.
-async fn film(mac: Rc<FakeMac>, marked: &'static [Rect]) {
-    let light = |place: Point| match marked.iter().any(|area| area.contains(place)) {
+/// How bright it is at a place when one of them stands in each of these.
+fn light(marked: &[Rect]) -> impl Fn(Point) -> u8 + Copy {
+    move |place: Point| match marked.iter().any(|area| area.contains(place)) {
         true => MARK,
         false => REST,
-    };
+    }
+}
+
+/// What the camera shows, through the eyes that Dardo has on a Mac.
+async fn film(mac: Rc<FakeMac>, marked: &'static [Rect]) {
+    let light = light(marked);
     let (mut watches, mut eyes) = (0, None);
     loop {
         if let Some(sight) = mac.looks_at() {
@@ -261,6 +267,67 @@ async fn a_form_behind_another_app_is_black_and_what_lies_over_it_is_not() {
             assert_eq!(shows(&frame.jpeg), (false, true), "{was_in_front}");
             assert!(is_whole(&frame.jpeg, SMALL), "{was_in_front}");
         }
+    }
+}
+
+/// Somebody looks through a short page to its end. One so long nobody does.
+#[test]
+fn a_form_in_a_tab_that_comes_back_is_black_at_once_and_leaves_nothing_black_over_the_others() {
+    const BROWSER: i32 = 62;
+    let element = |role| FakeElement::new(role).of(BROWSER);
+    let page = |inside: &[Arc<FakeElement>]| element("AXWebArea").placed(SCREEN).around(inside);
+    let texts = |many| {
+        (0..many)
+            .map(|_| element("AXStaticText").placed(SCREEN))
+            .collect::<Vec<_>>()
+    };
+    let form = page(&[element("AXTextField")
+        .titled("Card number")
+        .holding(CARD)
+        .placed(NUMBER)]);
+    let window = element("AXWindow").placed(SCREEN);
+    let app = element("AXApplication").around(slice::from_ref(&window));
+    let desk = Arc::new(FakeDesk::new());
+    desk.have_displays(&[Display {
+        id: 1,
+        area: SCREEN,
+        scale: 1.0,
+    }]);
+    desk.open_app(BROWSER, "Browser", "org.example.browser");
+    desk.open_window(1, BROWSER, SCREEN);
+    desk.describe(
+        BROWSER,
+        app.with("AXWindows", Attribute::Elements(vec![window.clone()])),
+    );
+    desk.say_who_types(Ok(Some(BROWSER)));
+
+    let mut now = Instant::now();
+    let (mut screen, mut seen) = Screen::new(Sight::Screen(None), 400, desk, now);
+    // All the pictures that leave in two seconds with this tab in front.
+    let mut leaves = |tab: &Arc<FakeElement>, marked: &[Rect]| {
+        let _ = window.clone().around(slice::from_ref(tab));
+        for _ in 0..40 {
+            now += Duration::from_millis(50);
+            screen.shows(light(marked), now);
+        }
+        let mut pictures = vec![];
+        while let Ok(news) = seen.try_recv() {
+            if let Seen::Shot(shot) = news {
+                pictures.push(shot.jpeg);
+            }
+        }
+        pictures
+    };
+    leaves(&form, &[NUMBER]);
+    for (what, other) in [("a short page", page(&texts(3))), ("a long one", page(&texts(1600)))] {
+        let between = leaves(&other, &[]);
+        assert!(is_whole(between.last().unwrap(), NUMBER), "{what}");
+        let back = leaves(&form, &[NUMBER]);
+        let shown: Vec<_> = back.iter().map(|jpeg| shows(jpeg)).collect();
+        assert!(
+            !shown.is_empty() && shown.iter().all(|shown| *shown == (false, true)),
+            "after {what}: {shown:?}"
+        );
     }
 }
 

@@ -300,6 +300,7 @@ record_stopped = "macOS stopped it: {says}"
 # Accessibility is called as macOS calls it in its settings.
 needs_accessibility = "Allow Accessibility to share the screen"
 something_asks = "Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”."
+app_is_busy = "The app in front is busy, and Dardo waits: a field in it is for nobody to see."
 in_a_password_field = "Screen paused: a password field is focused"
 page_unknown = "Dardo can't check this page for password fields. Click into the page to continue."
 page_too_large = "This page is too large to check for password fields. Click into a field to continue."

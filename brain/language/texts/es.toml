@@ -364,6 +364,8 @@ record_stopped = "macOS lo ha parado: {says}"
 needs_accessibility = "Permite Accesibilidad para compartir la pantalla"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Algo pide una contraseña, así que Dardo no mira la pantalla. Ciérralo para seguir, o di «escape»."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "La app de delante está ocupada y Dardo espera: tiene un campo que nadie debe ver."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Pantalla en pausa: estás en un campo de contraseña"
 # en: Dardo can't check this page for password fields. Click into the page to continue.

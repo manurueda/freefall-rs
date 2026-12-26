@@ -9,7 +9,7 @@ use dardo_system::{Answer, Desk, Facts, Handle};
 
 use super::focus::{self, Keys, Scope};
 use super::mac::{SHOWN, as_it_was};
-use super::{Errand, Found, Look, Looker, behind, page, scan};
+use super::{Errand, Found, Look, Looker, behind, busy, page, scan};
 use crate::budget::Budget;
 
 /// What somebody is to look for, and nobody has yet.
@@ -22,10 +22,11 @@ pub(crate) struct Played {
 
 impl Looker for Played {
     fn look(&mut self, scope: Scope) -> Look {
-        let open = scope.app().map(|app| SHOWN.open(app));
+        let keys = PlayedKeys(self.desk.clone());
+        let (focus, open) = busy::with_open(focus::find(scope, &keys), scope, &keys, &SHOWN);
         Look {
-            focus: focus::find(scope, &PlayedKeys(self.desk.clone())),
-            open: open.and_then(Result::ok).unwrap_or_default(),
+            focus,
+            open,
             took: Duration::ZERO,
         }
     }
@@ -40,10 +41,13 @@ pub(crate) fn run(errand: Errand, desk: &dyn Desk) -> Vec<Found> {
     match errand {
         Errand::Scan { front, behind } => {
             let look = |app: &Handle| scan::scan(app, budget(scan::ELEMENTS), &SHOWN);
-            let front = front.map(|app| Found::Fields(app, look(&desk.elements(app))));
+            let front = front.map(|app| {
+                let (with_dots, is_new) = look(&desk.elements(app));
+                Found::Fields { app, with_dots, is_new }
+            });
             let behind = behind
                 .into_iter()
-                .map(|app| behind::look(&desk.elements(app), desk, &SHOWN, look));
+                .map(|app| behind::look(&desk.elements(app), desk, &SHOWN, |app| look(app).0));
             front.into_iter().chain(behind).collect()
         }
         Errand::Check(page) => {

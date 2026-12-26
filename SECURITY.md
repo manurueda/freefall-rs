@@ -38,9 +38,11 @@ What counts, above all:
   are black, too, but no picture waits for that: a window that has just come up there
   can be read for about a second. After that they are looked through when something
   changes there, one app each second, so that a page that scrolls or changes by itself
-  can be read for some seconds. An app that is built with Electron says nothing of its
-  fields before it was in front once. On Windows and Linux only the field that has the
-  keyboard is sure to be black in a picture of the whole screen.
+  can be read for some seconds. In the app in front, a page that has just opened with
+  something in such a field can be read for up to half a second. An app that is built
+  with Electron says nothing of its fields before it was in front once. On Windows and
+  Linux only the field that has the keyboard is sure to be black in a picture of the
+  whole screen.
   A field that an app draws by itself, without telling the system, looks like any
   other, and so does a number in the text of a page. Share one app instead of the
   screen when that matters. While no app says which field has the keyboard, Return

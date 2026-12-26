@@ -203,7 +203,8 @@ They are under **Privacy** in the settings. What they keep never leaves your Mac
 
 The fields for a password are black in the pictures and read by nobody, also while a page shows what is in
 them. So are those for the number, the date and the code of a card, and those for a code that was sent to
-you. That is so in the app in front, and in the windows that you see behind it.
+you. That is so in the app in front, and in the windows that you see behind it. In the app in front, a page
+that has just opened with something in such a field can be read for up to half a second.
 
 **Behind the one in front it takes a moment**, because no picture waits for those windows. One that has
 just come up there can be read for about a second, and a page that scrolls or changes there by itself for
@@ -221,7 +222,8 @@ any other, and so does a number that stands in the text of a page.
 
 “Report this” opens a page of GitHub that everybody can read once you send it. It says what was
 tried and what came of it, the app, its version and that of your macOS. What you asked for and what
-was typed is not in it, and names in quotes and addresses are left out.
+was typed is not in it, and names in quotes and addresses are left out. Dardo says in its own words
+what went wrong, and a name can stand there: read it before you send it.
 
 ## What waits for your yes
 
