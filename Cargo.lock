@@ -485,7 +485,7 @@ dependencies = [
 
 [[package]]
 name = "dardo"
-version = "0.4.89"
+version = "0.5.0"
 dependencies = [
  "dardo-data",
  "dardo-decide",
@@ -721,7 +721,7 @@ dependencies = [
 
 [[package]]
 name = "dardo-linux"
-version = "0.4.89"
+version = "0.5.0"
 dependencies = [
  "dardo",
  "dardo-console",
@@ -758,7 +758,7 @@ dependencies = [
 
 [[package]]
 name = "dardo-mac"
-version = "0.4.89"
+version = "0.5.0"
 dependencies = [
  "dardo",
  "dardo-app",
@@ -1055,7 +1055,7 @@ dependencies = [
 
 [[package]]
 name = "dardo-windows"
-version = "0.4.89"
+version = "0.5.0"
 dependencies = [
  "dardo-console",
  "dardo-lines",

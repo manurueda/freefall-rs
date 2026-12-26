@@ -249,7 +249,12 @@ impl Tongue {
             Speaks::Other(Language::Chinese) if is_traditional => return &IN_TRADITIONAL_CHINESE,
             Speaks::Other(language) => language,
             Speaks::Spanish | Speaks::OnlySpanish => Language::Spanish,
-            _ => Language::English,
+            // They have to say words of another one than theirs: of the one that they read.
+            Speaks::Neither => {
+                let read = self.read.and_then(|read| Language::of(read.code()));
+                read.unwrap_or(Language::English)
+            }
+            Speaks::Unknown | Speaks::English | Speaks::OnlyEnglish => Language::English,
         })
     }
 }
@@ -495,6 +500,7 @@ mod tests {
             (&["zh-Hant-TW", "en-TW"], "en", Some("zh"), "好的，確認付款"),
             // Dardo does not hear it.
             (&["hi-IN", "en-IN"], "en", None, "yes, pay"),
+            (&["sv-SE", "en-SE"], "es", None, "sí, paga"),
         ] {
             let mut tongue = Tongue::reading(Some(read), &codes(languages));
             for words in ["", "Öffne den Kalender.", "Abre el correo.", "Open the mail."] {
@@ -505,6 +511,8 @@ mod tests {
             let speaks = tongue.other().map(Language::code);
             assert_eq!((speaks, tongue.to_say().pays), (other, pays), "{languages:?}");
             assert_eq!([tongue.typed(), tongue.unheard()].map(told), [read; 2], "{languages:?}");
+            let of_that_one = of_a_computer_in(&[read]).to_say();
+            assert_eq!(tongue.unheard().to_say().pays, of_that_one.pays, "{languages:?}");
             assert_eq!(Tongue::reading(None, &codes(languages)), of_a_computer_in(languages));
         }
     }

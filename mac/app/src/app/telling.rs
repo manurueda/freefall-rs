@@ -382,7 +382,7 @@ impl App {
             let mut notice = broken.notice(&self.shown().notices);
             // First what is about their money.
             if let Some(unknown) = unknown {
-                notice.full = format!("{unknown} {}", notice.full);
+                notice.full = self.shown().writing.sentences(unknown, &notice.full);
             }
             self.give_up(&notice);
         }

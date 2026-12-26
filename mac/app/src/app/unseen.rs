@@ -102,7 +102,8 @@ impl App {
 
     /// On the card of what did not work.
     fn tell_unseen(&mut self, came: Came, has_failed: bool) {
-        let shown = &self.shown().unseen;
+        let texts = self.shown();
+        let shown = &texts.unseen;
         let asked = |texts| asked_for(self.open.as_ref(), came, texts);
         // The diary is for who makes the app.
         let english = asked(&ENGLISH.unseen);
@@ -113,7 +114,7 @@ impl App {
             Came::None { .. } => shown.none_came,
             Came::Unreadable => shown.cannot_be_read,
         };
-        let what = format!("{why} {}", shown.still_works);
+        let what = texts.writing.sentences(why, shown.still_works);
         self.evidence.fails(&what, &tried);
         self.reads(&what);
         self.show.failed(what.clone(), tried);

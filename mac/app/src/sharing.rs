@@ -75,7 +75,7 @@ impl Sharing {
         let of_the_user = self.of_the_user(settings, texts);
         // Nobody asks GitHub before they have agreed.
         match self.updates && settings.agreed.is_some() {
-            true => format!("{of_the_user} {}", texts.sharing.updates),
+            true => texts.writing.sentences(&of_the_user, texts.sharing.updates),
             false => of_the_user,
         }
     }

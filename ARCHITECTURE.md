@@ -207,6 +207,8 @@ When the user says several things, or something happens meanwhile, `live.rs` in
   More than that is a new request, and the line does not run. To money "sí" is
   nothing: it takes "sí, paga" (`says_to_pay` in `brain/gate`). Whoever says less gets
   the question once more with what to say in front, under the same number.
+- "Escape" alone is a no to a line that waits, and nothing is pressed. Where none waits it
+  is the key (`says_escape` in `brain/gate`).
 - To what only they can do, "ya está" and "sí" say that it is done, and "déjalo" that it
   stays as it is. "Vale, voy" is said before one does it: it goes on waiting. Their mouse
   and their keys stop nothing meanwhile. While they talk about it nothing runs, for there
