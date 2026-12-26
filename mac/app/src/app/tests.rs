@@ -2490,6 +2490,33 @@ async fn they_know_when_it_cannot_see() {
     assert_eq!(world.scene().bubble.as_deref(), Some(ENGLISH.unseen.app_ended));
 }
 
+/// The bubble has said it once, and that can be a while ago.
+#[tokio::test(flavor = "local", start_paused = true)]
+async fn who_hears_that_nothing_was_done_hears_what_helps_too() {
+    let world = World::ready().await;
+    let fails = async |why: &str| {
+        world.say("error", json!({"code": "instant", "message": why})).await;
+        world.scene().bubble.unwrap()
+    };
+    let both = |texts: &Texts| format!("{} {}", texts.not_done.held, texts.unseen.page_unknown);
+    world.mac.see(Seen::Held(Hold::PageUnknown));
+    settle().await;
+    assert_eq!(fails(ENGLISH.not_done.held).await, both(ENGLISH));
+    let another = "“Open Trains” did not run: no app, folder or file by that name";
+    assert_eq!(fails(another).await, another);
+    // In Live the brain says the same, and it is no error there.
+    world.say("say", json!({"text": ENGLISH.not_done.held})).await;
+    assert_eq!(world.scene().bubble, Some(both(ENGLISH)));
+
+    // They speak another language than the one of the windows.
+    let spanish = Written::of("es").unwrap().texts();
+    world.wish(Wish::Ask("Baja un poco.".into())).await;
+    assert_eq!(fails(spanish.not_done.held).await, both(spanish));
+
+    world.see().await;
+    assert_eq!(fails(spanish.not_done.held).await, spanish.not_done.held);
+}
+
 #[tokio::test(flavor = "local")]
 async fn why_a_line_was_refused_is_for_them() {
     let world = World::ready().await;

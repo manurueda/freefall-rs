@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dardo_eyes::Hold;
 use dardo_hands::{Takeover, Twice};
+use dardo_language::Written;
 use dardo_lines::Verb;
 use dardo_protocol::brain::{LiveTranscript, Paid, Speaker, numbered};
 use dardo_protocol::{ErrorEvent, NackScope, TaskUpdated};
@@ -74,7 +75,8 @@ impl App {
                 }
             }
             Told::Says(text) => {
-                stage.say(&text, now());
+                let text = self.with_what_helps(text);
+                self.show.stage.say(&text, now());
                 self.reads(&text);
             }
             Told::Error(error) => self.failed(error),
@@ -305,7 +307,7 @@ impl App {
         }
     }
 
-    fn failed(&mut self, error: ErrorEvent) {
+    fn failed(&mut self, mut error: ErrorEvent) {
         let said = std::mem::take(&mut self.said);
         if error.speech_fallback == Some(true) {
             if !said.is_empty() {
@@ -313,6 +315,7 @@ impl App {
             }
             self.misheard();
         }
+        error.message = self.with_what_helps(error.message);
         let notice = Notice::of(&error, self.tongue.texts());
         if self.rehearses() {
             self.view.rehearsal = Some(Rehearsal::Failed(notice.full.clone()));
@@ -348,7 +351,23 @@ impl App {
         self.errands.start(Errand::Words, once(words));
     }
 
+    /// What the brain has `said`, and what helps when that is that it gets no picture: only the
+    /// app knows why. Its words tell that and no code does, for what needs no picture can fail
+    /// meanwhile, too.
+    fn with_what_helps(&self, said: String) -> String {
+        let is_held = || Written::all().any(|language| language.texts().not_done.held == said);
+        let Some(why) = self.hides.filter(|_| is_held()) else {
+            return said;
+        };
+        let texts = self.tongue.texts();
+        texts.writing.sentences(&said, advice(why, &texts.unseen))
+    }
+
     fn sees(&mut self, sees: Sees) {
+        self.hides = match sees {
+            Sees::Hidden(why) => Some(why),
+            _ => None,
+        };
         self.follow_picture(&sees);
         match sees {
             Sees::Screen => {}

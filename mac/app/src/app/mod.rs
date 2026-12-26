@@ -35,6 +35,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use dardo_data::{AppCheck, Lack, Recordings};
+use dardo_eyes::Hold;
 use dardo_language::{Failed, Texts};
 use dardo_protocol::NackScope;
 use dardo_protocol::brain::Limits;
@@ -131,6 +132,8 @@ struct App {
     awaited: Option<Awaited>,
     /// They were told in these words that none comes, and none has come since.
     unseen: Option<String>,
+    /// Why no picture leaves now.
+    hides: Option<Hold>,
     asked: Option<Asked>,
     live: Live,
     /// They turned it on, and do not know yet whether it hears them.
@@ -302,6 +305,7 @@ impl App {
             some_apps_only,
             awaited: None,
             unseen: None,
+            hides: None,
             asked: None,
             live: Live::default(),
             greets: false,
