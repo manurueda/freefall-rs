@@ -151,7 +151,11 @@ impl Desk for LiveDesk {
                 ..
             } => {
                 let wants = means.as_deref().unwrap_or(&words);
-                self.asked.hear(wants, complete, goes_on);
+                let hears = || self.asked.hear(wants, complete, goes_on);
+                match complete && !goes_on {
+                    true => self.place.payments.begin(&self.asked, hears),
+                    false => hears(),
+                }
                 if complete {
                     // The conversation may keep it to itself.
                     if self.planning.overhears(wants) {
@@ -310,6 +314,7 @@ impl Desk for LiveDesk {
     fn delegate(&self, job: &str) -> Result<Delegated, String> {
         let wanted = Wanted {
             asked: Some(self.asked.cause().asked),
+            open: Some(self.asked.leaves_open()),
             trace: self.spoken.trace(),
             ..Wanted::new(job, Origin::Model)
         };
@@ -317,7 +322,7 @@ impl Desk for LiveDesk {
         let started = started.map_err(|refusal| refusal.to_string())?;
         let (planning, asked, spoken) = (self.planning.clone(), self.asked.clone(), self.spoken.clone());
         let adds: Adds = Box::new(move |more| planning.adds(started.task, more, asked.cause().asked, spoken.trace()));
-        let place = self.place.clone();
+        let (place, planning, asked) = (self.place.clone(), self.planning.clone(), self.asked.clone());
         let working = Working::on(started.task, place.clone(), "Live ended");
         Ok(Delegated {
             task: started.task,
@@ -329,6 +334,9 @@ impl Desk for LiveDesk {
                     // Nobody can take it up again before that.
                     place.floor.is_free().await;
                 }
+                // The model hears now how it ended, whatever they have said since, and can go on with what is left of it.
+                place.payments.known_to(&asked);
+                planning.leaves_to(&asked, |it| it == started.task);
                 how_it_ended(&place.board, started.task)
             }),
         })
@@ -422,6 +430,7 @@ impl Desk for LiveDesk {
         let paying = self.asked.paying().ok_or(NOTHING_TO_PAY)?;
         paying.is_paid(why_not)?;
         self.asked.is_answered(why_not.is_none());
+        self.place.payments.left_by(&self.asked);
         if why_not.is_none() {
             return Ok("ok".into());
         }

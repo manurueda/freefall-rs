@@ -143,6 +143,7 @@ impl Instant {
         };
         Cause {
             blind: !self.intent.needs_the_screen(),
+            needs_no_model: true,
             ..cause
         }
     }
@@ -154,7 +155,8 @@ impl Instant {
             Ok(Some(lines)) => {
                 let asked = Asked::once(self.cause(None));
                 let ended = place.act(Rc::new(turn), asked.clone(), lines).await;
-                let came = self.came(place, ended.map_err(|refusal| refusal.to_string())).await;
+                let ended = ended.map_err(|refusal| refusal.to_string());
+                let came = self.came(place, &asked, ended).await;
                 if let Ordered::Done(_) = came {
                     asked.is_done();
                 }
@@ -282,8 +284,8 @@ impl Instant {
         did_not_run(&self.title, why, place.texts())
     }
 
-    /// What came of it, by how its lines `ended`.
-    pub async fn came(&self, place: &Workplace, ended: Result<Vec<Ended>, String>) -> Ordered {
+    /// What came of it, by how its lines `ended`, which ran for what they `asked`.
+    pub async fn came(&self, place: &Workplace, asked: &Asked, ended: Result<Vec<Ended>, String>) -> Ordered {
         let texts = place.texts();
         let says = &texts.not_done;
         let failed = |why: &str| Ordered::Failed(self.did_not_run(place, why));
@@ -306,6 +308,11 @@ impl Instant {
             }
             How::Answered(_) => Some(failed(says.answered)),
             How::Gone => Some(Ordered::Failed(texts.asks.nothing_paid.into())),
+            // It went away while they were asked. Somebody has to look whether the one before it is paid.
+            How::Skipped(_) if self.goes_by_name() && asked.was_pressed() => Some(Ordered::Unknown {
+                why: texts.payment.paid_or_not.into(),
+                tried: Some(self.did(line)),
+            }),
             How::Denied(why) | How::Skipped(why) => Some(failed(why)),
             How::Failed(why) => Some(match NotDone::of(why) {
                 // Somebody can look what lies there, or whether it came up after all.
@@ -1049,7 +1056,7 @@ mod tests {
                 how: How::Denied(why.into()),
                 posted: None,
             };
-            let came = order.came(&world.place, Ok(vec![ended])).await;
+            let came = order.came(&world.place, &Asked::default(), Ok(vec![ended])).await;
             let told = format!("“press enter” did not run: {told}");
             assert_eq!(came, Ordered::Failed(told));
         }
@@ -1220,7 +1227,7 @@ mod tests {
                     how,
                     posted: None,
                 };
-                let came = order.came(&world.place, Ok(vec![ended])).await;
+                let came = order.came(&world.place, &Asked::default(), Ok(vec![ended])).await;
                 assert!(matches!(&came, Ordered::Failed(why) if why == told), "{came:?}");
             }
         }
@@ -1310,7 +1317,7 @@ mod tests {
             ran(vec![]),
             Err(INTERRUPTED.into()),
         ] {
-            let came = order.came(&world.place, ended).await;
+            let came = order.came(&world.place, &Asked::default(), ended).await;
             assert!(matches!(came, Ordered::Failed(_)), "{came:?}");
         }
         sleep(Duration::from_millis(1)).await;

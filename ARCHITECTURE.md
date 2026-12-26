@@ -491,6 +491,8 @@ Safe:
 - Money is always told, whatever the settings say: it waits for a yes that names it, or
   counts down for three seconds at least when the user lets it pay what they asked for.
   As long as nobody knows what came of the first payment, the next one waits for a yes.
+  That holds from one request of a session to the next, whoever carries them out, until
+  they have asked for something else and it was done (`open.rs` in `brain/server`).
 - What it costs and who gets it is what the button, its dialog or the total in the window
   says, never what a model says. When that is not exactly what goes out there is no sum,
   and they read all that the button says. "Paid" is what the page says, never that a click

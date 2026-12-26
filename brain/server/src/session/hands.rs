@@ -195,11 +195,14 @@ impl Hands for RunHands {
 
     fn may_be_paid_by<'a>(&'a self, button: &'a Element, pays: bool) -> LocalBoxFuture<'a, bool> {
         Box::pin(async move {
-            if !self.asked.was_pressed() {
+            if !self.asked.can_be_tried_again() {
                 return false;
             }
             self.asked.comes_back_to(button);
-            if pays && let Some(listed) = self.in_front().await {
+            if pays
+                && self.asked.was_pressed()
+                && let Some(listed) = self.in_front().await
+            {
                 self.asked.goes_on_to(button, &listed);
             }
             self.asked.may_be_paid_by(button)
@@ -240,6 +243,10 @@ impl Hands for RunHands {
         self.client.wire.show(Label::Working);
         if acts_on_an_app(cmd) {
             self.trace.goes_out();
+            // Who scrolls only reads on.
+            if !matches!(cmd.verb, Verb::Scroll { .. }) {
+                self.asked.acts();
+            }
         }
         if may_bring_another_page(cmd, line.on, self.terms.platform) {
             self.asked.moves_on();
