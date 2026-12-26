@@ -271,8 +271,8 @@ impl Talk {
     /// The line that waits hears what the user said, and the model does, too.
     fn answer_a_line(&mut self, words: &str) {
         let waited = self.waited.take();
-        // What the model asked itself comes first, unless the line is its own.
-        let is_for_it = !self.asks || self.calls.work() == Work::Acting;
+        // What the model asked itself comes first, unless the line is its own. "Escape" is for the card that they see.
+        let is_for_it = !self.asks || self.calls.work() == Work::Acting || says_escape(words);
         if is_for_it || self.desk.question().is_some_and(|line| line.by_itself) {
             self.desk.answer(words, waited.as_ref().filter(|_| is_for_it));
         }
@@ -609,6 +609,7 @@ mod tests {
             ("yes", false, true, None),
             ("no", false, false, None),
             ("no", false, true, Some(Reply::No)),
+            ("escape", false, false, Some(Reply::No)),
             ("yes", true, false, Some(Reply::Yes)),
         ] {
             Scene::play(facts(), false, async |scene| {
