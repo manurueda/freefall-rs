@@ -44,6 +44,8 @@ pub(crate) struct Plan {
     is_closed: bool,
     /// Something of it did not work, and nobody goes on with it.
     is_given_up: bool,
+    /// They were asked about it: messages, in the middle of something else.
+    was_asked_about: bool,
 }
 
 /// One of the parts.
@@ -70,6 +72,7 @@ impl Plan {
             life: Some(Life::open(now)),
             is_closed: false,
             is_given_up: false,
+            was_asked_about: false,
         };
         plan.stay(now);
         plan
@@ -85,6 +88,12 @@ impl Plan {
     /// not what they ask for now.
     pub fn is_at_hand(&self) -> bool {
         !self.has_asked || self.life.is_some()
+    }
+
+    /// What was there before it goes on after it: they have said nothing since, or what they said
+    /// is their answer to these messages.
+    pub fn came_between(&self) -> bool {
+        !self.has_asked || self.was_asked_about && !self.is_through()
     }
 
     /// They have closed it, and somebody can go on with it after another one.
@@ -103,6 +112,8 @@ impl Plan {
         }
         // What one has seen of a list stays.
         self.is_short &= is_short(&steps);
+        // Another one can take its place before anything of it is done.
+        self.was_asked_about &= ends(&steps) == self.ends();
         (self.steps, self.done) = (steps, done);
         (self.has_asked, self.is_given_up) = (false, false);
         if !self.is_closed {
@@ -158,6 +169,12 @@ impl Plan {
         self.is_closed = false;
         self.life = self.life(now).or(Some(Life::open(now)));
         self.stay(now);
+    }
+
+    /// They are asked about it now, and may have closed it when something else was on it.
+    pub fn asks(&mut self, now: Instant) {
+        self.was_asked_about = true;
+        self.open(now);
     }
 
     /// `None`: there is nothing to see of it.

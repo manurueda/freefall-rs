@@ -214,7 +214,7 @@ impl Scene {
         };
         let there = self.plan.as_ref();
         // One with nothing done can be what they ask for now, once more. That they see.
-        let goes_on = done > 0 || there.is_some_and(Plan::is_at_hand);
+        let goes_on = done > 0 || there.is_some_and(Plan::came_between);
         let was_closed = self.closed_plans.remove(&ends);
         let closed = there.filter(|plan| plan.is_put_away()).and_then(Plan::ends);
         self.closed_plans.extend(closed.filter(|closed| *closed != ends));

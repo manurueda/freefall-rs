@@ -124,20 +124,16 @@ impl Stage {
             let is_back = scene.makes_room_for(&steps, done);
             match &mut scene.plan {
                 plan if steps.is_empty() => *plan = None,
-                Some(plan) if plan.is_same(done) => {
-                    plan.go_on(steps, done, now);
-                    // They may have closed it when something else was on it.
-                    if is_asked_about {
-                        plan.open(now);
-                    }
-                }
+                Some(plan) if plan.is_same(done) => plan.go_on(steps, done, now),
                 plan => {
                     *plan = Some(Plan::new(steps, done, label, thinks, now));
                     scene.is_small_hidden = false;
                 }
             }
-            if is_back && !is_asked_about {
-                scene.close_plan();
+            match &mut scene.plan {
+                Some(plan) if is_asked_about => plan.asks(now),
+                Some(plan) if is_back => plan.close(),
+                _ => {}
             }
         });
     }
@@ -1294,8 +1290,19 @@ mod tests {
     /// Only one that they closed in the middle of it can be back.
     #[test]
     fn a_list_that_begins_once_more_is_there() {
-        let ways: [fn(&mut World); 3] = [
+        let ways: [fn(&mut World); 5] = [
             |world| drop(world.stage.touched(&Touch::DismissPlan, world.at(100))),
+            // Another one came after it, and nobody has finished that.
+            |world| {
+                world.stage.touched(&Touch::DismissPlan, world.at(100));
+                world.stage.plan(&to_do(&TRAIN, 0), world.at(200));
+            },
+            // Before that one there were messages, which are still there.
+            |world| {
+                world.stage.touched(&Touch::DismissPlan, world.at(100));
+                world.stage.plan(&asks_about(&MESSAGES), world.at(200));
+                world.stage.plan(&to_do(&TRAIN, 0), world.at(200));
+            },
             // All of it is done by then, and another one came after it.
             |world| {
                 world.stage.touched(&Touch::DismissPlan, world.at(100));
