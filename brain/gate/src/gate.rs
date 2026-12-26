@@ -392,6 +392,17 @@ impl Gate {
         self.keyboard.keep_draft();
     }
 
+    /// This line would send a message by their yes to a list of them, or it is one of those and a
+    /// word of theirs holds it back for a look. `checked`: what was said of it ahead. What they
+    /// say just now can be about whoever gets it.
+    pub fn sends_by_a_list(&self, cmd: &Command, checked: &Verdict) -> bool {
+        let verdict = self.checked_again(cmd, checked.clone(), &self.down(&BTreeSet::new()));
+        let asked = self.user.asked_for();
+        let (does, on) = (verdict.does.as_ref(), verdict.target.as_deref());
+        let goes = || asked.has_their_yes(does) || self.looks_twice(&asked, does);
+        verdict.action == Action::Confirm && self.can_send(cmd, on) && !self.is_theirs_alone(on) && goes()
+    }
+
     /// The user hears of what could go wrong: they want to, it is another program
     /// that wants it, or it is money or a message of which they always hear.
     pub fn asks(&self) -> bool {
@@ -434,25 +445,30 @@ impl Gate {
 
     /// Lines are assessed at the same time, before the holds in front of them
     /// ran: `hold cmd`, then `press delete`, must ask like `press cmd+delete`.
-    /// Only ever stricter than the assessment, unless the user asked for it or
-    /// turned confirmations off. Second: whether it runs because they asked.
-    fn in_order(&self, cmd: &Command, assessed: Verdict) -> (Verdict, bool) {
-        let held = self.down(&BTreeSet::new());
+    /// Only ever stricter than the assessment.
+    fn checked_again(&self, cmd: &Command, assessed: Verdict, held: &Held) -> Verdict {
         let withdrawn = (assessed.fast && !held.is_empty())
             .then(|| Verdict::confirm("a key or mouse button is held (fast path withdrawn)"));
         // Where a Return runs nothing, a text that is too long to check is a text.
         let may_run = self.is_command(assessed.target.as_deref()) != Some(false);
-        let typed = self.keyboard.check_typed(cmd, &held, &self.rules);
+        let typed = self.keyboard.check_typed(cmd, held, &self.rules);
         let typed = typed.map(|typed| Verdict {
             needs_yes: typed.needs_yes && may_run,
             ..typed
         });
         let answers = self.keyboard.check_draft(cmd, assessed.target.as_deref());
-        let verdict = assessed
-            .or_stricter(self.rules.rule_check(cmd, &held))
+        assessed
+            .or_stricter(self.rules.rule_check(cmd, held))
             .or_stricter(typed)
             .or_stricter(answers)
-            .or_stricter(withdrawn);
+            .or_stricter(withdrawn)
+    }
+
+    /// The same, and what they asked for: that runs, and nothing asks when they
+    /// turned confirmations off. Second: whether it runs because they asked.
+    fn in_order(&self, cmd: &Command, assessed: Verdict) -> (Verdict, bool) {
+        let held = self.down(&BTreeSet::new());
+        let verdict = self.checked_again(cmd, assessed, &held);
         let asked = self.user.asked_for();
         let has_their_yes = asked.has_their_yes(verdict.does.as_ref());
         if verdict.action != Action::Deny && !has_their_yes && self.stays(cmd, &verdict, &held, &asked) {
@@ -470,7 +486,7 @@ impl Gate {
             if asked.has_their_yes(does) {
                 return (verdict.let_through(" (on their list of messages)"), true);
             }
-            let can_send = on.is_some() || !uses_a_button(cmd) || self.keyboard.has_a_draft();
+            let can_send = self.can_send(cmd, on);
             if !can_send && asked.opens_the_next(does) {
                 return (verdict.let_through(" (to the next one on their list)"), true);
             }
@@ -489,6 +505,11 @@ impl Gate {
             // Of these they always hear.
             if self.costs(cmd, &asked, does, on, &held) || self.asks_to_send(cmd, &asked, does, on, &held) {
                 return (verdict, false);
+            }
+            // In the other ways that one asks by itself.
+            if can_send && !self.is_theirs_alone(on) && self.looks_twice(&asked, does) {
+                self.settles(does);
+                return (verdict.unasked(SAID_NO), false);
             }
             let is_asked_for = |does: &Effects| match does.contains(&Effect::Itself) {
                 true => on.is_some_and(|on| asked.changes(on)),
@@ -524,6 +545,18 @@ impl Gate {
             Objection::Waits => way.only_tells(),
         };
         is_told && asked.program().is_none()
+    }
+
+    /// A word of theirs holds this message of their list back, and nobody asks them about it: so
+    /// the model looks at it once more.
+    fn looks_twice(&self, asked: &AskedFor, does: Option<&Effects>) -> bool {
+        self.way(asked) == Asks::AtOnce && asked.holds_back(does)
+    }
+
+    /// A line that may send does no more than to open a chat when it clicks on what nobody can
+    /// name, and nothing is written.
+    fn can_send(&self, cmd: &Command, on: Option<&Element>) -> bool {
+        on.is_some() || !uses_a_button(cmd) || self.keyboard.has_a_draft()
     }
 
     /// It presses something, and nobody can say what. It may be what they said not
@@ -578,11 +611,15 @@ impl Gate {
         held: &Held,
     ) -> bool {
         let sends = does.is_some_and(|does| does.contains(&Effect::Sends));
-        let is_theirs_alone = || on.is_some_and(is_search) || self.is_command(on) == Some(true);
         let is_a_message = || on.is_some() || self.keyboard.sends_draft(cmd, held);
         let is_another = || asked.has_a_list() && self.way(asked) != Asks::AtOnce && is_a_message();
         let hears_of_it = !self.settings.may.sends || is_another();
-        sends && hears_of_it && !is_theirs_alone()
+        sends && hears_of_it && !self.is_theirs_alone(on)
+    }
+
+    /// Nobody gets what they look for, or a command that they run.
+    fn is_theirs_alone(&self, on: Option<&Element>) -> bool {
+        on.is_some_and(is_search) || self.is_command(on) == Some(true)
     }
 
     /// Whether the line is there to send what is written.

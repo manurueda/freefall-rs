@@ -8,8 +8,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dardo_gate::{
-    AskedFor, Asks, Effects, Reply, approves, asks_first, is_another_try, is_still, is_worth, is_yes_or_no, pays_for,
-    reader, refers_back, says_how_it_pays,
+    AskedFor, Asks, Effect, Effects, Reply, approves, asks_first, is_a_bare_no, is_another_try, is_still, is_worth,
+    is_yes_or_no, pays_for, reader, refers_back, says_how_it_pays,
 };
 use dardo_lines::Element;
 use dardo_live::{Since, names_it};
@@ -229,6 +229,9 @@ pub struct Asked {
     reader: RefCell<Option<String>>,
     /// Their yes to a list of messages, once they were asked for one.
     agreed: RefCell<Option<Agreed>>,
+    /// They were asked about the message that is next. A conversation drops that line as soon as they
+    /// say something, and hears what it was a moment later.
+    asks_of_the_next: Cell<bool>,
     /// Since the model last saw the screen a line may have brought another chat.
     is_elsewhere: Cell<bool>,
     /// What was pressed to pay and may be paid already, as whoever carries this out knows it.
@@ -269,9 +272,25 @@ impl Asked {
         }
     }
 
+    /// They are asked about the message that is next, or no longer.
+    pub fn asks_of_the_next(&self, yes: bool) {
+        self.asks_of_the_next.set(yes);
+    }
+
+    /// They said this `no` to that message: see [`Agreed::refuses`].
+    pub fn refuses_the_next(&self, no: &str) -> bool {
+        self.agreed
+            .borrow_mut()
+            .as_mut()
+            .is_some_and(|agreed| agreed.refuses(no))
+    }
+
     /// They said yes to what does this, or the model looks twice at it: see
     /// [`AskedFor::settles`].
     pub fn settles(&self, does: &Effects) {
+        if *does == Effects::from([Effect::Sends]) {
+            self.agreed.borrow_mut().iter_mut().for_each(Agreed::is_looked_at);
+        }
         match &self.once {
             Some(cause) => cause.borrow_mut().asked.settles(does),
             None => {
@@ -323,17 +342,19 @@ impl Asked {
         let later = request(&said).get(1..).unwrap_or_default();
         Since {
             said: format!("{}{}", self.meanwhile.borrow(), lines(later)),
-            went_to: vec![],
+            ..Since::default()
         }
     }
 
     /// The list of the model, each time that it changes. `open`: who has no message yet, of
-    /// one that they said yes to, and nobody when it is another list. What they wanted since
-    /// can have ended that yes, and it does not come back by itself.
-    pub fn list(&self, open: Vec<String>) {
+    /// one that they said yes to, and nobody when it is another list. `skipped`: who gets none on
+    /// that. What they wanted since can have ended that yes, and it does not come back by itself.
+    pub fn list(&self, open: Vec<String>, skipped: &[String]) {
         let mut agreed = self.agreed.borrow_mut();
         if agreed.is_some() || !open.is_empty() {
-            agreed.get_or_insert_default().stands(open);
+            let agreed = agreed.get_or_insert_default();
+            agreed.skips(skipped, &open);
+            agreed.stands(open);
         }
     }
 
@@ -341,6 +362,11 @@ impl Asked {
     /// `None`: there is no such list.
     pub fn is_on_their_list(&self) -> Option<bool> {
         self.agreed.borrow().as_ref().map(Agreed::covers)
+    }
+
+    /// See [`Agreed::is_held_back`].
+    pub fn is_held_back(&self) -> bool {
+        self.agreed.borrow().as_ref().is_some_and(Agreed::is_held_back)
     }
 
     /// Whether somebody else on that list gets one by their yes.
@@ -599,6 +625,12 @@ impl Asked {
         self.agreed.borrow().as_ref().is_some_and(Agreed::is_open)
     }
 
+    /// See [`Agreed::is_about_the_rest`].
+    pub fn is_about_the_rest(&self, words: &str) -> bool {
+        let agreed = self.agreed.borrow();
+        agreed.as_ref().is_some_and(|agreed| agreed.is_about_the_rest(words))
+    }
+
     /// See [`Agreed::is_clear`].
     pub fn is_clear(&self) {
         self.agreed.borrow_mut().iter_mut().for_each(Agreed::is_clear);
@@ -612,6 +644,7 @@ impl Asked {
     /// The model says this. What they say next may be the answer.
     pub fn told(&self, words: &str) {
         self.begins();
+        self.asks_of_the_next.set(false);
         self.told.replace(words.into());
     }
 
@@ -699,7 +732,10 @@ impl Asked {
                 self.agreed.take();
                 self.open.borrow_mut().hears(words);
             }
-            self.says_of_the_list(words, &AskedFor::in_words(words));
+            let is_to_the_next = self.asks_of_the_next.take() && is_a_bare_no(words);
+            if !(is_to_the_next && self.refuses_the_next(words)) {
+                self.says_of_the_list(words, &AskedFor::in_words(words));
+            }
             self.is_clear();
         }
         self.notes(words, complete, goes_on);
@@ -788,7 +824,6 @@ pub fn end(words: &str) -> &str {
 mod tests {
     use std::slice;
 
-    use dardo_gate::Effect;
     use dardo_lines::Area;
     use dardo_lines::testing::element;
 
@@ -829,6 +864,29 @@ mod tests {
             list(&conversation);
             conversation.hear(words, true, true);
             assert_eq!(conversation.is_on_their_list(), Some(covers), "{words}");
+        }
+    }
+
+    /// A conversation drops the line that asks as soon as they talk, and hears the words after that.
+    #[test]
+    fn a_no_is_for_the_message_that_they_were_asked_about() {
+        let nothing: fn(&Asked) = |_| {};
+        for (comes, words, is_off) in [
+            (nothing, "No.", true),
+            (nothing, "No, espera.", false),
+            // The model has asked them something since, and it is to that.
+            (|asked| asked.told("Is there anybody else?"), "No.", false),
+            (|asked| asked.asks_of_the_next(false), "No.", false),
+        ] {
+            let asked = Asked::default();
+            asked.hear("tell each of them that I moved", true, false);
+            asked.agrees(["Theo", "Ada"].map(str::to_owned).to_vec(), false);
+            asked.asks_of_the_next(true);
+            comes(&asked);
+            asked.hear(words, true, true);
+            let since = asked.since_their_yes().said;
+            assert_eq!(since.contains("not to Theo"), is_off, "{words}: {since}");
+            assert!(!is_off || asked.has_a_next(), "she gets hers");
         }
     }
 

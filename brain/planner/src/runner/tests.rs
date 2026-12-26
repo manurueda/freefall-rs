@@ -411,8 +411,39 @@ async fn what_does_not_say_who_gets_it_waits_until_the_model_has_looked() {
         assert_eq!(world.hands.ran().len(), if waits { 0 } else { 2 }, "{line} in {name}");
         let news = runner.story.take_news().concat();
         assert_eq!(news.contains("this is for \"Ana\""), waits, "{news}");
+        let or_none = "If \"Ana\" is to get none, write skip with its number and why first.";
+        assert_eq!(news.contains(or_none), waits, "{news}");
         assert_eq!(runner.halt.stopped(), None, "it may go on from there");
         assert!(world.user.asked.borrow().is_empty(), "nobody is asked about it");
+    }
+}
+
+/// They can be saying that this one gets none. Whatever sends none of those messages goes on.
+#[tokio::test(start_paused = true)]
+async fn a_message_of_their_list_waits_while_they_talk() {
+    const TALK: Duration = Duration::from_secs(3);
+    let message = "Type a message to Ana";
+    for (line, name, is_on_it, talk, waits) in [
+        ("press return", message, true, Some(TALK), true),
+        ("press return", message, true, None, false),
+        ("press return", message, false, Some(TALK), false),
+        ("type \"At seven.\"", message, true, Some(TALK), false),
+        ("press return", "Type to search", true, Some(TALK), false),
+    ] {
+        let world = World::new(settings());
+        let asked_for = AskedFor::in_words("tell each of them").with_a_list(is_on_it);
+        world.user.asked_for.replace(asked_for);
+        world.hands.they_talk.set(talk);
+        world.hands.keys.replace(Some(element("AXTextArea", name).into()));
+        let start = Instant::now();
+        let log = on(&world, &[line]).await;
+        assert!(log[0].contains("(ok"), "{log:?}");
+        let waited = if waits { TALK } else { Duration::ZERO };
+        assert_eq!(
+            start.elapsed(),
+            waited + LINE_TAKES,
+            "{line} in {name}, {is_on_it}, {talk:?}"
+        );
     }
 }
 

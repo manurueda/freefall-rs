@@ -164,7 +164,7 @@ pub fn for_whoever_is_there(line: &str, who: &str) -> Refusal {
         format!("this is for {who}, nothing there says who gets it, and nobody has looked since the last click or key");
     let then = format!(
         "look who gets it. If that is {who}, write the line again, with no click before it. If not, open the chat of \
-         {who} and look again"
+         {who} and look again. If {who} is to get none, write skip with its number and why first"
     );
     Refusal {
         why: format!("refused: {what}: {then}"),

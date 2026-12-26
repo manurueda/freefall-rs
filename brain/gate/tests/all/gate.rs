@@ -2189,6 +2189,123 @@ async fn the_way_to_the_next_chat_is_no_question_after_not_to_him() {
     }
 }
 
+/// "Solo a Nora", and the next message is Theo's. In the other ways that one asks by itself, and where nobody asks them
+/// the model looks at it twice.
+#[tokio::test]
+async fn a_message_that_a_word_of_theirs_holds_back_is_looked_at_twice_where_nothing_asks() {
+    let message = Arc::new(element("AXTextArea", "Message"));
+    let (search, terminal) = (
+        Arc::new(element("AXTextField", "Search")),
+        Arc::new(element("AXTextArea", "Terminal 1, zsh")),
+    );
+    let (send, delete) = (button("Send"), button("Delete"));
+    let (returns, sends) = (("press return", Some(&message)), ("click 5 5", Some(&send)));
+    let held_back = |words: &str| AskedFor::in_words(words).with_a_list(false).held_back(true);
+    let to_each = "manda un mensaje a cada uno";
+    for asks in WAYS {
+        for (asked_for, lines, at_once, others) in [
+            (
+                held_back(to_each),
+                [returns, returns],
+                ["looks twice", "runs"],
+                ["asked", "asked"],
+            ),
+            (
+                held_back(to_each),
+                [sends, returns],
+                ["looks twice", "runs"],
+                ["asked", "asked"],
+            ),
+            // The way to his chat is not the message.
+            (
+                held_back(to_each),
+                [("click 5 5", None), returns],
+                ["runs", "looks twice"],
+                ["runs", "asked"],
+            ),
+            // These go to nobody.
+            (
+                held_back(to_each),
+                [("press return", Some(&search)), ("press return", Some(&terminal))],
+                ["runs"; 2],
+                ["runs"; 2],
+            ),
+            (
+                held_back(to_each),
+                [("click 5 5", Some(&delete)), returns],
+                [unasked(asks), "looks twice"],
+                [unasked(asks), "asked"],
+            ),
+            (
+                held_back("envía veinte euros a cada uno"),
+                [sends, sends],
+                ["asked"; 2],
+                ["asked"; 2],
+            ),
+            // Nobody spoke of whoever is next.
+            (
+                held_back(to_each).held_back(false),
+                [returns; 2],
+                ["runs"; 2],
+                ["asked"; 2],
+            ),
+        ] {
+            let mut desk = desk();
+            desk.settings.asks = asks;
+            let became = becomes(&desk, asked_for.clone(), &lines).await;
+            let expected = if asks == Asks::AtOnce { at_once } else { others };
+            assert_eq!(became, expected, "{lines:?}, {asks:?}, {asked_for:?}");
+        }
+    }
+    // "Yes to all" makes that of the default for one request. Who wants to hear of each is asked.
+    let to_all = held_back("manda un mensaje a cada uno\nsí a todo");
+    for (asks, may_send, becomes_of) in [
+        (Asks::Announces, true, ["looks twice", "runs"]),
+        (Asks::Announces, false, ["asked"; 2]),
+        (Asks::First, true, ["asked"; 2]),
+    ] {
+        let mut desk = desk();
+        desk.settings.asks = asks;
+        desk.settings.may.sends = may_send;
+        let became = becomes(&desk, to_all.clone(), &[returns, returns]).await;
+        assert_eq!(became, becomes_of, "{asks:?}, may send: {may_send}");
+    }
+}
+
+/// Whoever runs the lines waits with these while they talk, and with no other.
+#[tokio::test]
+async fn it_knows_which_line_sends_a_message_of_their_list() {
+    let message = Arc::new(element("AXTextArea", "Message"));
+    let (search, send) = (Arc::new(element("AXTextField", "Search")), button("Send"));
+    let to_each = || AskedFor::in_words("manda un mensaje a cada uno");
+    let held_back = || to_each().with_a_list(false).held_back(true);
+    for asks in WAYS {
+        for (asked_for, text, on, is_one) in [
+            (to_each().with_a_list(true), "press return", Some(&message), true),
+            (to_each().with_a_list(true), "click 5 5", Some(&send), true),
+            (held_back(), "press return", Some(&message), asks == Asks::AtOnce),
+            (to_each().with_a_list(true), "type \"hola\"", Some(&message), false),
+            (to_each().with_a_list(true), "press return", Some(&search), false),
+            // It opens the next chat.
+            (to_each().with_a_list(true).with_a_next(true), "click 5 5", None, false),
+            (to_each().with_a_list(false), "press return", Some(&message), false),
+            (to_each(), "press return", Some(&message), false),
+        ] {
+            let mut desk = desk();
+            desk.settings.asks = asks;
+            desk.user.asked_for.replace(asked_for.clone());
+            let (gate, cmd) = (desk.gate(), line(text));
+            let checked = gate.assess(&cmd, None, "", &landing(on), true).await;
+            assert_eq!(
+                gate.sends_by_a_list(&cmd, &checked),
+                is_one,
+                "{text} on {on:?}, {asks:?}, {asked_for:?}"
+            );
+            assert!(desk.heard().is_empty(), "it only looks");
+        }
+    }
+}
+
 /// What they tell the program in a terminal pays nothing, whatever it speaks of, and whatever the ear made of their
 /// words. A command may pay, and so may the yes to a program that asks for one.
 #[tokio::test]

@@ -152,6 +152,22 @@ impl Past {
         left.as_ref().is_some_and(|left| left.since.elapsed() <= PAST_LASTS)
     }
 
+    /// The same list. What they ask for now can be a change of its messages.
+    pub(crate) fn fresh_list(&self) -> Option<BrokenOff> {
+        self.list().filter(|_| self.is_fresh())
+    }
+
+    /// Another list begins, with a message for each of these. See [`BrokenOff::gives_way_to`]: who
+    /// of the others had none yet, when somebody is on both.
+    pub(crate) fn gives_way_to(&self, readers: &[String]) -> Vec<String> {
+        let readers: Vec<&str> = readers.iter().map(String::as_str).collect();
+        let mut left = self.0.list.borrow_mut();
+        let have_none = left.as_mut().and_then(|left| left.list.gives_way_to(&readers));
+        // Nothing is left that anybody could go on with.
+        left.take_if(|left| have_none.is_some() && left.list.plan.is_over());
+        have_none.unwrap_or_default()
+    }
+
     /// What they are told of a list that was broken off since `then`. `None`: none was.
     pub fn left_since(&self, then: Instant, texts: &Texts) -> Option<String> {
         let is_new = self.0.list.borrow().as_ref().is_some_and(|left| left.since >= then);
@@ -173,7 +189,7 @@ impl Past {
             // These may only be the rest of what they said before.
             let since = Since {
                 said: left.list.since.clone(),
-                went_to: vec![],
+                ..Since::default()
             };
             left.list.hears(&since);
         }

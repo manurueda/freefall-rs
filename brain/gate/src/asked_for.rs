@@ -96,6 +96,9 @@ pub struct AskedFor {
     is_on_their_list: Option<bool>,
     /// That list goes on, and somebody else on it gets the next one by their yes.
     has_a_next: bool,
+    /// The one that goes out next is on it, and what they said since is against that yes. The
+    /// model has not looked at it a second time.
+    is_held_back: bool,
     /// What was pressed to pay for it already, by its name, when nobody knows what came of
     /// that. It can have none.
     pressed: Option<String>,
@@ -297,6 +300,13 @@ impl AskedFor {
         self
     }
 
+    /// Whether they spoke since of whoever on that list gets the next one, or of all the others:
+    /// "solo a Nora", "I told Theo myself".
+    pub fn held_back(mut self, is_held_back: bool) -> AskedFor {
+        self.is_held_back = is_held_back;
+        self
+    }
+
     /// `pressed`: the name of what was pressed to pay for this, when nobody knows what came of
     /// it. Then nothing pays until they say so, whatever they had asked for.
     pub fn with_a_payment(mut self, pressed: Option<String>) -> AskedFor {
@@ -482,6 +492,12 @@ impl AskedFor {
         self.has_a_next && self.is_for_a_list(does)
     }
 
+    /// Whether a line that does this sends a message of such a list that a word of theirs holds
+    /// back.
+    pub(crate) fn holds_back(&self, does: Option<&Effects>) -> bool {
+        self.is_held_back && self.is_for_a_list(does)
+    }
+
     fn is_for_a_list(&self, does: Option<&Effects>) -> bool {
         let only_sends = does.is_some_and(|does| does.iter().eq([&Effect::Sends]));
         self.is_theirs && only_sends && !self.may_cost()
@@ -576,6 +592,7 @@ impl AskedFor {
     /// time: what they had said against that is in its way no longer, and a "wait" that named
     /// nothing is over. Only what they said of money stays.
     pub fn settles(&mut self, does: &Effects) {
+        self.is_held_back &= !self.is_for_a_list(Some(does));
         self.wants.settles(does);
     }
 }

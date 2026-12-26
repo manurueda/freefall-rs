@@ -11,7 +11,7 @@ use std::time::Duration;
 use dardo_gate::{Effect, Effects, Keyboard, Matter, Question, Reply, is_still};
 use dardo_instant::Last;
 use dardo_kernel::SessionClock;
-use dardo_kernel::job::unless;
+use dardo_kernel::job::{unless, wait_until};
 use dardo_kernel::shared::Shared;
 use dardo_lines::Element;
 use dardo_live::{NOT_UNDERSTOOD, PAST_LASTS, THEIRS_LASTS};
@@ -22,7 +22,8 @@ use dardo_protocol::brain::{
 use dardo_protocol::{AxPlace, AxQuery, Commands, ConfirmRequest, Label, Payment, WireCommand, ev};
 use dardo_text::tongue::Tongue;
 use serde_json::Value;
-use tokio::time::{Instant, sleep};
+use tokio::sync::Notify;
+use tokio::time::{Instant, sleep, timeout};
 
 use super::app_asks::AppQuestions;
 use super::paying::Paying;
@@ -46,6 +47,8 @@ pub const TELLS_WITHIN: Duration = Duration::from_millis(300);
 const LOOKS_EVERY: Duration = Duration::from_secs(3);
 /// Once it was seen that they have done what only they can, they may begin to say so for so long.
 const SAY_SO_WITHIN: Duration = Duration::from_secs(2);
+/// A message that goes out by their yes to a list waits for so long, at most, to know what they say.
+const HEARS_THEM_OUT: Duration = Duration::from_secs(4);
 
 pub struct Client {
     pub wire: Rc<Wire>,
@@ -70,13 +73,31 @@ pub struct Client {
     does: RefCell<Effects>,
     /// The same question in other words, for who says yes and not to what.
     again: RefCell<Option<Again>>,
+    /// Whoever has said nothing to it by then says no, as the app counts it.
+    until: Cell<Option<Instant>>,
+    /// The words of their no to the last one.
+    no: RefCell<Option<String>>,
     /// What only they could do, and when it was seen that they had.
     done: RefCell<Option<(Question, Instant)>>,
     /// For their ears: whether one waited when they began to talk.
     asked: Arc<AtomicBool>,
+    talk: Cell<Talks>,
+    /// It is known what they said.
+    understood: Notify,
     /// To a program in a terminal.
     sent: Sent,
     found: Waiting<AxResult>,
+}
+
+/// What they are saying, in the open conversation or with the talk keys.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Talks {
+    /// Nothing, or it is known what.
+    #[default]
+    No,
+    Yes,
+    /// They have finished since then. The words can come later, or never when it was a noise.
+    Silent(Instant),
 }
 
 /// Money that goes out by what they are asked.
@@ -132,8 +153,12 @@ impl Client {
             matter: Cell::default(),
             does: RefCell::default(),
             again: RefCell::default(),
+            until: Cell::default(),
+            no: RefCell::default(),
             done: RefCell::default(),
             asked,
+            talk: Cell::default(),
+            understood: Notify::new(),
             sent: Sent::default(),
             found: Waiting::default(),
         }
@@ -174,7 +199,16 @@ impl Client {
     }
 
     pub fn confirmed(&self, ConfirmReply { confirm_id, approved }: ConfirmReply) {
+        // Their silence is a no, too, and not one that they said.
+        let is_in_time = self.until.get().is_some_and(|until| Instant::now() < until);
+        self.no.replace((!approved && is_in_time).then(|| "no".into()));
         self.confirms.answer(&confirm_id, approved.into());
+    }
+
+    /// What they said to the last question, when that was a no. A click on it says as much as the
+    /// word. `None`: they did not say anything.
+    pub fn said_no(&self) -> Option<String> {
+        self.no.take()
     }
 
     /// A line that waits for the user, until they have answered.
@@ -200,9 +234,45 @@ impl Client {
     /// The user begins to talk. What they say can be the answer to a line that
     /// waits for them now, and to no later one.
     pub fn begins(&self) -> Option<Question> {
+        self.talk.set(Talks::Yes);
         let question = self.question().or_else(|| self.just_done());
         self.asked.store(question.is_some(), Ordering::Relaxed);
         question
+    }
+
+    /// They have finished, and nobody has said yet what it was.
+    pub fn falls_silent(&self) {
+        if self.talk.get() == Talks::Yes {
+            self.talk.set(Talks::Silent(Instant::now()));
+        }
+    }
+
+    /// Whoever has to know what they said does, or it was nothing.
+    pub fn is_understood(&self) {
+        self.talk.set(Talks::No);
+        self.understood.notify_waiters();
+    }
+
+    /// The conversation is through with all that they said. They can be saying more by now.
+    pub fn is_through(&self) {
+        if self.talk.get() != Talks::Yes {
+            self.is_understood();
+        }
+    }
+
+    /// Ends when it is known what they are saying, and does not wait for long. `None`: they say
+    /// nothing.
+    pub fn they_talk(&self) -> Option<impl Future<Output = ()>> {
+        let within = match self.talk.get() {
+            Talks::No => return None,
+            Talks::Yes => HEARS_THEM_OUT,
+            Talks::Silent(since) => HEARS_THEM_OUT.checked_sub(since.elapsed())?,
+        };
+        let is_known = move || (self.talk.get() == Talks::No).then_some(());
+        Some(async move {
+            // Then it goes on without that.
+            let _ = timeout(within, wait_until(&self.understood, is_known)).await;
+        })
     }
 
     /// Whether they said that to a line that waits for them. `seen`: the one
@@ -212,6 +282,7 @@ impl Client {
         let reply = question.as_ref().and_then(|question| question.reply(words, seen));
         match question.zip(reply) {
             Some((question, reply)) => {
+                self.no.replace((reply == Reply::No).then(|| words.into()));
                 self.confirms.answer(&question.name, reply);
                 true
             }
@@ -266,8 +337,15 @@ impl Client {
     /// Nobody will ever know what they said with the talk keys, and that is no
     /// yes.
     pub fn misheard(&self) {
+        self.misses_it();
+        self.is_understood();
+    }
+
+    /// The same, while what they said before that is still read. That can be about whatever waits.
+    pub fn misses_it(&self) {
         self.hears(NOT_UNDERSTOOD, None);
         self.wire.talks(Speaker::User, false);
+        self.falls_silent();
     }
 
     pub fn listed(&self, result: AxResult) {
@@ -402,6 +480,7 @@ impl Client {
         let answer = self.confirms.listen(&id);
         self.announced.set(by_itself);
         self.matter.set(matter);
+        self.until.set(Some(Instant::now() + within));
         let names = Effect::names(&does);
         self.does.replace(does);
         self.wire.show(Label::Asking);
@@ -610,7 +689,6 @@ mod tests {
     use futures_util::future::{LocalBoxFuture, join};
     use serde_json::{Value, json};
     use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
-    use tokio::time::timeout;
 
     use super::*;
     use crate::session::testing::event;
@@ -1184,6 +1262,91 @@ mod tests {
         .await;
         assert!(question.is_some());
         assert_eq!(listens(), (None, false));
+    }
+
+    /// It can be about whoever gets the next message.
+    #[tokio::test(start_paused = true)]
+    async fn it_waits_until_it_is_known_what_they_say_and_not_for_long() {
+        let second = Duration::from_secs(1);
+        let silent: fn(&Client) = Client::falls_silent;
+        let through: fn(&Client) = Client::is_through;
+        let understood: fn(&Client) = Client::is_understood;
+        let misheard: fn(&Client) = Client::misheard;
+        let missed: fn(&Client) = Client::misses_it;
+        // What comes once they have begun, a second after each other.
+        for (comes, waits) in [
+            (&[][..], 4),
+            (&[silent], 4),
+            (&[silent, understood], 2),
+            (&[silent, through], 2),
+            (&[misheard], 1),
+            // The words that they said before that are still to come.
+            (&[missed], 4),
+            (&[missed, through], 2),
+            // The conversation is through with what they said before that.
+            (&[through, through], 4),
+        ] {
+            let (client, _app) = client();
+            client.begins();
+            let start = Instant::now();
+            let waited = async {
+                client.they_talk().unwrap().await;
+                start.elapsed()
+            };
+            let they = async {
+                for comes in comes {
+                    sleep(second).await;
+                    comes(&client);
+                }
+            };
+            let (waited, ()) = join(waited, they).await;
+            assert_eq!(waited, second * waits, "{} came", comes.len());
+        }
+        let (client, _app) = client();
+        assert!(client.they_talk().is_none(), "they say nothing");
+        client.falls_silent();
+        assert!(client.they_talk().is_none(), "nobody had begun");
+        client.begins();
+        client.falls_silent();
+        sleep(second * 3).await;
+        let start = Instant::now();
+        client.they_talk().unwrap().await;
+        assert_eq!(start.elapsed(), second, "it counts from there");
+        sleep(second).await;
+        assert!(client.they_talk().is_none(), "nobody will ever know it");
+    }
+
+    /// "No" can be about whoever would get the message, and "no, espera" about all that goes on.
+    #[tokio::test(start_paused = true)]
+    async fn it_knows_with_which_words_they_said_no() {
+        let (client, mut app) = client();
+        let second = Duration::from_secs(1);
+        for (says, after, no) in [
+            (Some("No."), second, Some("No.")),
+            (Some("No, espera."), second, Some("No, espera.")),
+            // They click on it.
+            (None, second, Some("no")),
+            // They have not said anything, and then the app says it.
+            (None, CONFIRMS_WITHIN, None),
+        ] {
+            let asks = client.confirm(Some(7), "Send the message to “Theo”?".into(), false);
+            let (reply, ()) = join(asks, async {
+                let asked = event_of(&mut app, "confirm.request");
+                sleep(after).await;
+                match says {
+                    Some(words) => assert!(client.hears(words, client.question().as_ref()), "{words}"),
+                    None => client.confirmed(ConfirmReply {
+                        confirm_id: asked["confirm_id"].as_str().unwrap().into(),
+                        approved: false,
+                    }),
+                }
+            })
+            .await;
+            assert_eq!((reply, client.said_no().as_deref()), (Reply::No, no), "{says:?}");
+        }
+        let asks = client.confirm(Some(7), "Send the message to “Theo”?".into(), false);
+        let (reply, _) = join(asks, async { client.hears("yes", client.question().as_ref()) }).await;
+        assert_eq!((reply, client.said_no()), (Reply::Yes, None));
     }
 
     #[tokio::test(start_paused = true)]

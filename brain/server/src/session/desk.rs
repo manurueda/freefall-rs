@@ -138,8 +138,9 @@ impl Desk for LiveDesk {
         let wire = &self.place.client.wire;
         match news {
             News::Talking(active) => {
-                if active {
-                    self.place.client.begins();
+                match active {
+                    true => drop(self.place.client.begins()),
+                    false => self.place.client.falls_silent(),
                 }
                 wire.talks(Speaker::User, active);
             }
@@ -158,10 +159,11 @@ impl Desk for LiveDesk {
                 }
                 if complete {
                     // The conversation may keep it to itself.
-                    if self.planning.overhears(wants) {
-                        self.planning.hands_on(wants, || self.spoken.trace());
-                    }
+                    self.planning.overhears(wants);
+                    self.planning.hands_on(wants, || self.spoken.trace());
                     self.place.client.overhears(wants);
+                    // Whatever waits to know it goes on now, and it can be a message to somebody.
+                    self.place.client.is_understood();
                 }
                 wire.tell(ev::LIVE_TRANSCRIPT, &said(Speaker::User, &words, complete));
             }
@@ -175,6 +177,7 @@ impl Desk for LiveDesk {
             News::Thinks(thinks) => wire.thinks(thinks),
             News::Through => {
                 self.asked.is_over();
+                self.place.client.is_through();
                 wire.tell(ev::LIVE_TRANSCRIPT, &said(Speaker::Agent, "", true));
             }
             News::Voice(sound) => wire.play(&sound),
@@ -204,7 +207,7 @@ impl Desk for LiveDesk {
             }
             News::Found(at) => wire.tell(ev::INK_DRAW, &circle(at)),
             News::Plan(plan) => {
-                self.asked.list(plan.agreed());
+                self.asked.list(plan.agreed(), &plan.got_none());
                 wire.tell(ev::PLAN_UPDATED, &listed(plan));
             }
             News::Muted => {
@@ -493,6 +496,17 @@ impl Desk for LiveDesk {
 
     fn answer(&self, words: &str, seen: Option<&Question>) {
         self.place.client.hears(words, seen);
+        // That was all of it, also when it was only a cough.
+        self.place.client.is_understood();
+    }
+}
+
+/// A conversation can end in the middle of a sentence, and nobody will know the rest of that.
+impl Drop for LiveDesk {
+    fn drop(&mut self) {
+        if self.turn.is_none() {
+            self.place.client.is_understood();
+        }
     }
 }
 

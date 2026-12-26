@@ -629,6 +629,13 @@ pub(crate) const WITH_THE_NEXT: &[&str] = &["{who}(?:,? {and}(?: {to})* \\w+(?: 
 /// gets hers.
 pub(crate) const BEGINS_WITH_THEM: &str = "(?:^|[.,;:!?¡¿()]|\\b(?:pero|but|sino)) ?\
      (?:(?:y|and|no|ok|okay|vale|bueno|venga|oye|pues|entonces|mejor|al final|well|so|que) )*(?:{to} )*$";
+/// Names of a list, one behind the other up to an "and": "theo, a ada y a nora". A comma alone makes no
+/// row: "a Theo, Ada no" can be said to Ada.
+pub(crate) const A_ROW: &str = "\\b{who}(?:(?:(?:,{from} ?{who})+,?)? {and}{from} {who})+\\b";
+/// Right behind a row a "no" is about all of it only when nothing was asked for before it: see
+/// [`BEGINS_WITH_THEM`].
+pub(crate) const A_NO_BEHIND: &str = "^,?(?: (?:ya|aun|todavia|al final))? \
+     (?:no|not|neither|tampoco|nada|nunca|jamas|never|don't|dont|do not)\\b";
 /// "That's not Theo": it is another chat, and nobody is off the list by that.
 pub(crate) const IS_NOT_THEM: &str = "(?:'s|\\b(?:is|was|are|were)) not {who}\\b";
 /// What these say is in the message: "diles que vamos sin Theo". It ends where the next thing is asked for:
