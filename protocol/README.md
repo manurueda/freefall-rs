@@ -38,6 +38,10 @@ what will happen, or is a whole question, in the language the user talks in. It
 begins with the name of the program that wants it, when that is not the user. Then
 answer `confirm.reply`: a no when they said nothing for `countdown_s` seconds,
 which stand still while they talk.
+What the line does that cannot be taken back is in `does`, when anybody knows it: it
+`sends`, `deletes`, `pays`, `signs in`, `leaves` a list or a plan, `closes`, or changes
+Dardo `itself`. An app that reads their answer in words goes by that: one that asks for
+something else ("delete them", to messages that are to be sent) is no yes.
 The user can also answer out loud: then the label is no longer `Waiting for
 you`, and the question is over. When the user takes over, send
 `computer.input.nack`: the task stops.

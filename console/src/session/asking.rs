@@ -8,7 +8,7 @@
 
 use std::time::{Duration, Instant};
 
-use dardo_gate::{Matter, Question, Reply, to_pay};
+use dardo_gate::{Effect, Matter, Question, Reply, to_pay};
 use dardo_protocol::brain::{ConfirmReply, InputTextAppend};
 use dardo_protocol::{ConfirmRequest, Mode, ev};
 use dardo_text::answers::ToSay;
@@ -109,8 +109,8 @@ impl Client {
                 name: request.confirm_id.clone(),
                 by_itself,
                 matter,
+                does: request.does.as_deref().map(Effect::named).unwrap_or_default(),
                 tongue: self.tongue,
-                ..Question::default()
             },
             summary: request.summary.clone(),
             // They do it in the window that it works in.
@@ -242,13 +242,15 @@ impl Client {
                 // What is still to come needs them, too.
                 self.write(&words);
             }
-            Some(Reply::Else(words)) => {
+            Some(Reply::Else(words)) if question.by_itself => {
                 // The brain stops that line, and the agent reads them.
                 self.leave_the_question();
                 self.write(&words);
             }
             Some(Reply::No | Reply::Nothing | Reply::Gone) => self.settle(false)?,
-            None => {
+            // A list of messages waits on in the brain, whatever else they ask for: whoever left
+            // the question here would never see it again.
+            Some(Reply::Else(_)) | None => {
                 // Their time begins again, for another try.
                 self.turns(Turn::Answer, lasts);
                 if !question.by_itself {

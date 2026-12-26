@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use dardo_gate::{Effects, Keyboard, Matter, Question, Reply, is_still};
+use dardo_gate::{Effect, Effects, Keyboard, Matter, Question, Reply, is_still};
 use dardo_instant::Last;
 use dardo_kernel::SessionClock;
 use dardo_kernel::job::unless;
@@ -342,7 +342,7 @@ impl Client {
             summary,
             by_itself: false,
             matter: Matter::Messages { talked_since: false },
-            does: Effects::new(),
+            does: [Effect::Sends].into(),
             again: Some(again),
             within: PAST_LASTS,
             payment: None,
@@ -394,6 +394,7 @@ impl Client {
         let answer = self.confirms.listen(&id);
         self.announced.set(by_itself);
         self.matter.set(matter);
+        let names = Effect::names(&does);
         self.does.replace(does);
         self.wire.show(Label::Asking);
         let is_money = matter == Matter::Money;
@@ -406,6 +407,7 @@ impl Client {
             pays: is_money.then_some(true),
             payment,
             theirs: (matter == Matter::Theirs).then_some(true),
+            does: Some(names).filter(|names| !names.is_empty()),
         };
         if let Some(paying) = &paying {
             paying.asks(&request.confirm_id);
@@ -769,6 +771,59 @@ mod tests {
         })
         .await;
         assert_eq!(reply, Reply::Yes);
+    }
+
+    /// They see a wrong one among them, and want them gone.
+    #[tokio::test(start_paused = true)]
+    async fn a_word_for_something_else_sends_no_list() {
+        const YES: &str = "Envíalos y no me preguntes más.";
+        let (client, _app) = client();
+        let asks = client.agrees("3 messages. Shall I send them?".into(), "Still?".into());
+        let says = |words: &str| client.hears(words, client.question().as_ref());
+        let (reply, ()) = join(asks, async {
+            for words in [
+                "Bórralos.",
+                "Bórralos y no me preguntes más.",
+                "Delete them, and don't ask me again.",
+            ] {
+                assert!(!says(words), "{words}: that is for the model");
+                assert!(client.question().is_some(), "{words}: nothing went out");
+            }
+            assert!(says(YES));
+        })
+        .await;
+        assert_eq!(reply, Reply::YesToAll(YES.into()));
+    }
+
+    /// An app that reads their answer itself has to know it.
+    #[tokio::test(start_paused = true)]
+    async fn the_app_is_told_what_it_does_when_anybody_knows() {
+        use Effect::{Deletes, Sends, SignsIn};
+        let (client, mut app) = client();
+        for (does, told) in [
+            (&[Deletes][..], Some(json!(["deletes"]))),
+            (&[SignsIn, Sends], Some(json!(["sends", "signs in"]))),
+            (&[], None),
+        ] {
+            let does = does.iter().copied().collect();
+            let asks = client.asks(Some(7), "press return".into(), false, None, does, pending());
+            assert_eq!(asks.await, Reply::Nothing);
+            assert_eq!(event_of(&mut app, "confirm.request").get("does"), told.as_ref());
+        }
+        // Also when they are asked again.
+        let asks = client.agrees("3 messages. Shall I send them?".into(), "Still?".into());
+        let (_, ()) = join(asks, async {
+            client.talks_on();
+            assert!(client.hears("ok", client.question().as_ref()));
+            for summary in ["3 messages. Shall I send them?", "Still?"] {
+                let asked = event_of(&mut app, "confirm.request");
+                assert_eq!(
+                    (&asked["summary"], &asked["does"]),
+                    (&json!(summary), &json!(["sends"]))
+                );
+            }
+        })
+        .await;
     }
 
     /// Whoever says what they want is not asked twice.

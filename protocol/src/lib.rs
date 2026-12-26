@@ -323,6 +323,10 @@ pub struct ConfirmRequest {
     /// they have. The client counts nothing, since the brain says when it is over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theirs: Option<bool>,
+    /// What it does that cannot be taken back, when anybody knows: a client that reads their
+    /// answer itself takes none for a yes that asks for something else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub does: Option<Vec<String>>,
 }
 
 /// What is known of a payment that they are asked about, as the page says it.

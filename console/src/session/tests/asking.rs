@@ -200,6 +200,81 @@ fn what_is_announced_stops_at_any_other_word() {
     assert!(answers(&mut world).is_empty());
 }
 
+/// The brain says what that does, by the names that the protocol has.
+fn asked_about(summary: &str, does: &[&str], by_itself: bool) -> World {
+    let mut world = world(Mode::Drive, None).at_work();
+    let question =
+        json!({"confirm_id": "c", "summary": summary, "countdown_s": 4, "by_itself": by_itself, "does": does});
+    world.brain.say("confirm.request", question);
+    world.client.pump(Duration::ZERO).unwrap();
+    world
+}
+
+/// They saw a wrong one among three messages and wanted them gone, and all three went out.
+#[test]
+fn a_word_for_something_else_is_no_yes() {
+    const SPANISH: &str = "Escribe sí o no.";
+    const ENGLISH: &str = "Type yes or no.";
+    for (summary, does, others, yeses) in [
+        (
+            "3 messages. Shall I send them?",
+            "sends",
+            [("Bórralos", SPANISH), ("Delete them", ENGLISH)],
+            &["Envíalos", "Send them", "sí", "y", "vale"][..],
+        ),
+        (
+            "Send the message to Ana?",
+            "sends",
+            [("Bórralo", SPANISH), ("Ciérralo", SPANISH)],
+            &["Envíalo", "Send it", "sí", "y", "vale"],
+        ),
+        (
+            "Delete 14 photos?",
+            "deletes",
+            [("Envíalas", SPANISH), ("Send them", ENGLISH)],
+            &["Bórralas", "Delete them", "sí"],
+        ),
+    ] {
+        for (words, told) in others {
+            let mut world = asked_about(summary, &[does], false);
+            world.client.answer(words).unwrap();
+            assert_eq!(world.client.words(), [told], "{summary} {words}");
+            assert!(world.brain.heard().is_empty(), "{summary} {words}");
+            let stands = line(&world).unwrap();
+            assert!(stands.starts_with(summary), "it still waits: {stands}");
+            world.client.answer("no").unwrap();
+            assert_eq!(answers(&mut world), [false], "{summary} {words}");
+        }
+        for words in yeses {
+            let mut world = asked_about(summary, &[does], false);
+            world.client.answer(words).unwrap();
+            assert_eq!(answers(&mut world), [true], "{summary} {words}");
+        }
+    }
+    // What is only announced stops, and the agent reads what they want instead.
+    let mut world = asked_about("Send the message to Ana", &["sends"], true);
+    world.client.answer("Bórralo").unwrap();
+    let heard = world.brain.heard();
+    assert_eq!(kinds(&heard), ["input.text.append"]);
+    assert_eq!(heard[0].1, json!({"text": "Bórralo"}));
+    assert_eq!(line(&world), None);
+}
+
+/// An older brain does not say it, and a newer one may have a name for it that nobody knows here.
+#[test]
+fn where_nobody_knows_what_it_does_every_word_that_lets_go_is_a_yes() {
+    for (mut world, is_yes) in [
+        (asked(Mode::Drive, false), true),
+        (asked_about("Do it?", &[], false), true),
+        (asked_about("Do it?", &["prints"], false), true),
+        (asked_about("Do it?", &["prints", "sends"], false), false),
+    ] {
+        world.client.answer("Bórralo").unwrap();
+        assert_eq!(answers(&mut world), vec![true; usize::from(is_yes)]);
+        assert_eq!(line(&world).is_some(), !is_yes);
+    }
+}
+
 /// So does the line that they read, which would otherwise be written over what
 /// they type.
 #[test]
