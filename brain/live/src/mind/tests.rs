@@ -7,6 +7,7 @@ mod list;
 mod messages;
 mod procedure;
 mod screen;
+mod signs_in;
 mod theirs;
 
 use super::*;

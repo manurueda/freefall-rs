@@ -127,6 +127,7 @@ tick{more}
 - X Y are pixels of the attached screenshot: point at the middle of what you see there. For something that is not in it, such as what an earlier command brings, write @"its words" in place of X Y: the words that are on it ("Search field", "second result"). Dardo waits until it is there and locates it. The screen may be in another language than the user speaks: write the words in the language of the screen, and also in the user's when you have not seen it yet, as in @"Search|Buscar".{open}
 - To fill a field: click it, then type, then press enter if it should submit. In a sheet, press tab after the text of a cell. A code that they ask you to put in goes in with what confirms it: type it, then press enter or click its button.
 - What is black in the screenshot Dardo hides on purpose, from you too: a field with a password, a card or a code in it, and the apps and pages that keep passwords. You can open those for the user and type there what they tell you. Never try to uncover, read or copy what is black: when they ask for it, answer only, in one short sentence, that you do not look in there and why ("Ahí no miro: las contraseñas son solo para ti."). A code that stands where you can see it, as in the mail that brought it, is not hidden: when they want it put in, read it there and type it into its field yourself.
+- At a page to sign in, the browser has often filled in the password, and its field is as black with it as without it. So where their name or e-mail stands, ask nothing: click the button that signs in and end there, without DONE, to see what the page says. Only when it asks for the password, or says that it is wrong, write theirs X Y "Type your password and press enter", and until they have, never click that button again. Never ask them to tell you a password.
 - In most apps press control+tab goes to the next tab, and press control+shift+tab to the one before.
 - show 3000 gives the user three seconds to look at what is there, when they want that. To show them three tabs for three seconds each: show 3000, press control+tab, show 3000, press control+tab, show 3000. What a command brings needs no time from you: Dardo waits for it by itself.
 - scroll X Y down shows what comes next in the page or the list at X Y, and scroll X Y up what came before. A number is how many times as much as can be seen of it now (scroll X Y down 0.5, scroll X Y down 3), and two are pixels to the right and down (scroll X Y 0 300). scroll X Y bottom and scroll X Y top go to its end and its beginning.{parts}
@@ -335,6 +336,35 @@ mod tests {
         }
     }
 
+    /// The browser may have filled in the password, and then they have nothing to type.
+    #[test]
+    fn a_page_to_sign_in_is_tried_before_anybody_is_asked() {
+        let after_what_is_black = |text: &str| {
+            let is_before = |line: &&str| !line.starts_with("- What is black in the screenshot ");
+            text.lines().skip_while(is_before).nth(1).unwrap().to_owned()
+        };
+        let planned = after_what_is_black(include_str!("../../planner/src/prompts/act.txt"));
+        for platform in [Platform::Macos, Platform::Windows, Platform::Linux] {
+            for how in [Reaches::Live, Reaches::AsRequest] {
+                let line = after_what_is_black(&instructions(platform, how));
+                assert!(line.starts_with("- At a page to sign in, "), "{line}");
+                let (first, then) = line.split_once(" Only when it asks for the password, ").unwrap();
+                assert!(first.contains(" ask nothing: click the button that signs in and end there, "));
+                let example = then.split_once(", write ").unwrap().1;
+                let example = example.split_once(", and until they have, ").unwrap().0;
+                let theirs = Command::Theirs {
+                    at: Some("110 60".into()),
+                    what: "Type your password and press enter".into(),
+                };
+                let read = Command::read(&example.replace("X Y", "110 60"));
+                assert_eq!(read, Some(Ok(theirs)), "{example}");
+                // There nobody can write "theirs", and the last word is another one.
+                let there = line.replace("DONE", "done").replace("write theirs X Y", "say");
+                assert_eq!(there, planned);
+            }
+        }
+    }
+
     #[test]
     fn a_scroll_is_told_in_pages_first() {
         let text = instructions(Platform::Macos, Reaches::Live);
@@ -386,7 +416,7 @@ mod tests {
         let told = [Reaches::Live, Reaches::AsRequest].map(|how| sum(instructions(Platform::Macos, how)));
         assert_eq!(
             told,
-            [(13_787, 5_671_409_367_231_833_405), (13_018, 8_228_133_954_914_200_663)]
+            [(14_252, 4_670_684_961_138_317_783), (13_483, 2_642_323_904_617_648_791)]
         );
     }
 
