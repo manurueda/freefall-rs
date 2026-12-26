@@ -74,6 +74,7 @@ These need no Claude, and run a fifth of a second to half a second after your la
 |---|---|
 | “open Figma” | Opens the app, or goes to it, or to the tab that has it |
 | “go to the budget tab” | Finds that tab in your browser or terminal |
+| “go to the third tab”, “the last tab” | Goes to that one, with your browser or a terminal in front. In a terminal “go to the third” is enough |
 | “scroll down”, “a bit further up” | Scrolls the page in front of you |
 | “press Save” | Presses the button that is called so. What is in a menu works as well, and the menu stays closed: “press Export as PDF” |
 | “turn off Bluetooth” | Presses that switch when you see it on the screen, and leaves it alone when it is off already |
