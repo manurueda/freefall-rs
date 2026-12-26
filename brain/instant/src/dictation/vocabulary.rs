@@ -353,9 +353,8 @@ pub const GOES_ON: [&str; 2] = [
 /// another one. Japanese, Korean and Chinese write no spaces, so there nobody knows the last word.
 ///
 /// Some look right and are left out, because whole orders end with them: "an auf aus zu mit vor in ein eine das den" in
-/// German ("mach das Licht an"), "la un une avec" in French ("clique là"), "la mio che" in Italian, "da um uma meu as"
-/// in Portuguese, "het dat aan uit op in voor mee bij om een" in Dutch, "to moja" in Polish, "με" in Greek and "với" in
-/// Vietnamese.
+/// German ("mach das Licht an"), "un une avec" in French, "mio che" in Italian, "da um uma meu as" in Portuguese, "het
+/// dat aan uit op in voor mee bij om een" in Dutch, "to moja" in Polish, "με" in Greek and "với" in Vietnamese.
 pub const GOES_ON_IN: [(Language, &str); 9] = [
     (
         Language::German,
@@ -363,15 +362,15 @@ pub const GOES_ON_IN: [(Language, &str); 9] = [
     ),
     (
         Language::French,
-        "et|mais|que|a|le|les|de|du|des|au|aux|pour|dans|mon|ma|mes|parce",
+        "et|mais|que|a|le|la|les|de|du|des|au|aux|pour|dans|mon|ma|mes|parce",
     ),
     (
         Language::Italian,
-        "a|i|le|lo|gli|il|di|del|della|dei|delle|al|alla|ai|dal|dalla|nel|nella|con|per",
+        "e|ed|o|ma|a|i|la|le|lo|gli|il|di|del|della|dei|delle|al|alla|ai|dal|dalla|nel|nella|con|per",
     ),
     (
         Language::Portuguese,
-        "e|ou|a|o|os|de|do|dos|das|ao|em|com|por|pelo|pela|que|porque",
+        "e|ou|a|o|os|de|do|dos|das|ao|em|com|por|para|pelo|pela|que|porque",
     ),
     (Language::Dutch, "en|of|de|te|van|met|naar|mijn|omdat|als"),
     (

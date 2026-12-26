@@ -308,9 +308,21 @@ pub fn is_unfinished_in(language: Language, said: &str) -> Option<bool> {
     let as_said = lower(end.bare);
     let needs_another = goes_on.split('|').any(|one| one == end.key || one == as_said);
     let asks = strip(said).ends_with(QUESTION_MARKS);
-    // "Quero um" and "não, este" are all of it: to them these are "one" and "this one".
-    let is_a_word = language == Language::Portuguese && is(end, "um|este");
-    Some(hesitates(end, before) && !is_a_word || needs_another && !asks)
+    // Only its key is that of one that needs another, or it is no hum to them: "Dimmi che ora è", "Quero um", "Benenne es
+    // um", "Κλείσε τα άλλα".
+    let is_a_word = match language {
+        Language::German => is(end, "um|er"),
+        Language::French => as_said == "là",
+        Language::Italian => ["è", "là"].contains(&&*as_said),
+        // "Vale, para" stops it there, too.
+        Language::Portuguese => is(end, "um|este") || is(end, "para") && (before.is_empty() || is_set_apart(before)),
+        // "Maak hier een foto van": what it is of stands before it.
+        Language::Dutch => is(end, "er") || is(end, "van|naar") && before.iter().any(|word| is(word, "er|hier|daar")),
+        Language::Greek => as_said == "άλλα",
+        Language::Vietnamese => is(end, "em"),
+        _ => false,
+    };
+    Some(!is_a_word && (hesitates(end, before) || needs_another && !asks))
 }
 
 /// They hum, whatever they speak: "we need the, um", "schreib Anna, äh". `before`: the words before that one.

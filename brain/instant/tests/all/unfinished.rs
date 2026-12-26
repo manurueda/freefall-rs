@@ -14,17 +14,36 @@ const THEIRS: [(Language, &[&str], &[&str]); 9] = [
             "Such einen Zug für.",
             "Schreib Anna, äh.",
         ],
-        &["Mach das Licht an.", "Ruf Anna an.", "Nimm den.", "Hör mir zu."],
+        &[
+            "Mach das Licht an.",
+            "Ruf Anna an.",
+            "Nimm den.",
+            "Hör mir zu.",
+            "Benenne die Datei um.",
+            "Wo ist er?",
+        ],
     ),
     (
         Language::French,
-        &["Supprime les fichiers du", "Écris à", "Cherche un train pour…"],
+        &[
+            "Supprime les fichiers du",
+            "Écris à",
+            "Ouvre la",
+            "Cherche un train pour…",
+        ],
         &["Clique là.", "J'en veux un.", "Viens avec.", "Il y en a ?"],
     ),
     (
         Language::Italian,
-        &["Apri il file della", "Cerca un treno per", "Scrivi a"],
-        &["Metti il file là.", "Prendi il mio."],
+        &[
+            "Apri il file della",
+            "Cerca un treno per",
+            "Scrivi a",
+            "Apri la posta e",
+            "Scrivi a Nora o",
+            "Apri la",
+        ],
+        &["Metti il file là.", "Prendi il mio.", "Dimmi che ora è."],
     ),
     (
         Language::Portuguese,
@@ -32,14 +51,28 @@ const THEIRS: [(Language, &[&str], &[&str]); 9] = [
             "Abre a pasta de",
             "Diz à Nora que",
             "Procura um comboio para o",
+            "Procura voos para",
             "Escreve à Nora, ah.",
         ],
-        &["Quero um.", "Manda uma.", "Abre o meu.", "Não, este."],
+        &[
+            "Quero um.",
+            "Manda uma.",
+            "Abre o meu.",
+            "Não, este.",
+            "Para.",
+            "Não, para.",
+        ],
     ),
     (
         Language::Dutch,
         &["Verwijder de bestanden van", "Stuur de mail naar", "Open de"],
-        &["Zet het licht aan.", "Doe het.", "Waar kijk je naar?"],
+        &[
+            "Zet het licht aan.",
+            "Doe het.",
+            "Waar kijk je naar?",
+            "Maak hier een foto van.",
+            "Kijk er even naar.",
+        ],
     ),
     (
         Language::Polish,
@@ -49,7 +82,7 @@ const THEIRS: [(Language, &[&str], &[&str]); 9] = [
     (
         Language::Greek,
         &["Γράψε στην", "Ψάξε ένα τρένο για", "Πες ότι"],
-        &["Πάρε με.", "Άνοιξε το ταχυδρομείο."],
+        &["Πάρε με.", "Άνοιξε το ταχυδρομείο.", "Κλείσε τα άλλα."],
     ),
     (
         Language::Arabic,
@@ -60,7 +93,7 @@ const THEIRS: [(Language, &[&str], &[&str]); 9] = [
         Language::Vietnamese,
         &["Mở tệp của", "Tìm chuyến tàu để", "Viết cho Nora và"],
         // Without its mark it is a crab, and a name.
-        &["Cho tôi đi với.", "Tìm món cua.", "Gửi cho Vi."],
+        &["Cho tôi đi với.", "Tìm món cua.", "Gửi cho Vi.", "Gửi cho em."],
     ),
 ];
 
@@ -82,8 +115,14 @@ fn each_language_has_its_own_words_that_need_another() {
 fn a_hum_is_one_in_every_language() {
     for (language, ..) in THEIRS {
         for hum in HESITATIONS.into_iter().chain(["ah", "este"]) {
-            // To them these are "one" and "this one".
-            let is_a_word = language == Language::Portuguese && ["um", "este"].contains(&hum);
+            // It is a word to them: "one" and "this one" in Portuguese, "he" and the end of a verb in German.
+            let is_a_word = match language {
+                Language::German => ["um", "er"].contains(&hum),
+                Language::Portuguese => ["um", "este"].contains(&hum),
+                Language::Dutch => hum == "er",
+                Language::Vietnamese => hum == "em",
+                _ => false,
+            };
             for said in [format!("Slack, {hum}."), format!("Slack {hum}")] {
                 let goes_on = is_unfinished(&said, None) && !is_a_word;
                 assert_eq!(is_unfinished(&said, Some(language)), goes_on, "{language:?}: {said}");
