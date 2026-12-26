@@ -97,7 +97,7 @@ pub use keyboard::Keyboard;
 pub use person::asks_for_a_person;
 pub use question::to_pay;
 pub use reply::{Matter, Question, Reply, is_an_answer, is_yes_or_no};
-pub use said_no::who_said_no;
+pub use said_no::{NOT_CONFIRMED, STOPPED, who_said_no};
 pub use several::{Others, takes_off, what_of_the_others};
 pub use stays::{Takes, copies, takes};
 pub use still::{costs_the_same, is_still};

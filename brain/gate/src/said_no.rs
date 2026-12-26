@@ -2,8 +2,8 @@
 
 use dardo_language::orders::Why;
 
-pub(crate) const NOT_CONFIRMED: &str = " (not confirmed)";
-pub(crate) const STOPPED: &str = " (stopped by the user)";
+pub const NOT_CONFIRMED: &str = " (not confirmed)";
+pub const STOPPED: &str = " (stopped by the user)";
 pub(crate) const NOBODY_ANSWERED: &str = " (nobody answered)";
 
 /// For the user, as it stands behind a colon: "you said no". `None`: the gate said it by itself, or

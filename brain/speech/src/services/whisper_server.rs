@@ -99,7 +99,11 @@ impl Recognizer for WhisperServer {
             if answer.status().is_redirection() {
                 return Err(SpeechError::Status(answer.status().as_u16()));
             }
-            let text = json_body(answer).await.ok().as_ref().and_then(form::text);
+            let text = match json_body(answer).await {
+                Ok(answer) => form::text(&answer),
+                Err(e) if e.problem == Problem::Unusable => None,
+                Err(e) => return Err(why(e.problem)),
+            };
             text.ok_or_else(|| SpeechError::Other("Local Whisper answer unreadable.".into()))
         }
         .boxed_local()
@@ -229,6 +233,9 @@ mod tests {
             let unreadable = SpeechError::Other("Local Whisper answer unreadable.".into());
             assert_eq!(failure(&StubServer::start([Answer::ok(body)])).await, unreadable);
         }
+        // Nobody can say it better to a server that has gone.
+        let gone = StubServer::start([Answer::ok(r#"{"text": "#).breaks_off()]);
+        assert_eq!(failure(&gone).await, SpeechError::Unreachable);
     }
 
     /// No server ran, and they read "On-device speech failed. Say it again."
