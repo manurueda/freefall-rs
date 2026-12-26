@@ -10,13 +10,14 @@ use std::time::Duration;
 
 use dardo_gate::{asks_for_a_person, hides, takes_text};
 use dardo_kernel::Frame;
-use dardo_kernel::redact::names_a_secret;
+use dardo_kernel::redact::{names_a_code, names_a_secret};
 use dardo_lines::secrets::Names;
 use dardo_lines::{Area, Element, Point};
 use tokio::time::{sleep, timeout};
 
 use crate::desk::Desk;
 use crate::eyes::{Eyes, Spot, View};
+use crate::matching::TAB;
 use crate::still::A_CURSOR;
 
 /// Nobody waits for them any longer than that.
@@ -65,6 +66,7 @@ pub async fn shows(desk: &dyn Desk, eyes: &Eyes, (at, what): (Point, &str), show
     // They fetch a code there, and its window can be over the place.
     let is_elsewhere = || front.borrow().is_some() && desk.front_app() != *front.borrow();
     let listed = desk.elements().await.unwrap_or_default();
+    let tab = tab_of(&listed, at);
     let mut it = meant(&listed, at, what).cloned();
     if it.as_ref().and_then(is_done) == Some(true) {
         return Became::Done;
@@ -100,8 +102,14 @@ pub async fn shows(desk: &dyn Desk, eyes: &Eyes, (at, what): (Point, &str), show
             continue;
         }
         let listed = desk.elements().await.unwrap_or_default();
+        let still = it.as_ref().and_then(|was| again(&listed, was));
+        if still.is_none() && tab.is_some_and(|tab| is_behind(tab, &listed)) {
+            // They fetch a code in another one, and come back. As long as the box or the field is there, its page is in
+            // front: what they chose above it in a form has the role of a tab, too.
+            continue;
+        }
         let now = match &it {
-            Some(was) => again(&listed, was),
+            Some(_) => still,
             // Its app was slow to list it.
             None => meant(&listed, at, what).filter(|it| it.is_on().is_some()),
         };
@@ -131,6 +139,33 @@ pub async fn shows(desk: &dyn Desk, eyes: &Eyes, (at, what): (Point, &str), show
 async fn has_the_box(desk: &dyn Desk, at: Point, what: &str) -> bool {
     let listed = desk.elements().await.unwrap_or_default();
     meant(&listed, at, what).is_some_and(asks_for_a_person)
+}
+
+/// The tab that shows that place, by its name. The page in it can have some of its own, further down. Another window of
+/// its app can begin higher up, and no list says which tab is in which: then this is one of that window, and nobody
+/// notices that they go to another tab in theirs. `None`: its app lists none above that place, or does not say which
+/// one is in front.
+fn tab_of(listed: &[Element], (_, y): Point) -> Option<&str> {
+    let is_above = |it: &&Element| is_in_front(it) == Some(true) && it.area.y + it.area.h <= y;
+    let tab = listed.iter().filter(is_above).min_by_key(|it| it.area.y)?;
+    Some(tab.name()).filter(|name| !name.is_empty())
+}
+
+/// Whether the tab of that name is still there, with another one in front of it.
+fn is_behind(tab: &str, listed: &[Element]) -> bool {
+    let of_its_name = listed.iter().filter(|it| it.name() == tab);
+    // Of two with that name, one in front is enough: it can be theirs.
+    of_its_name.filter_map(is_in_front).max() == Some(false)
+}
+
+/// Of a tab, when its app says it.
+fn is_in_front(it: &Element) -> Option<bool> {
+    let is_tab = TAB.contains(&&*it.role);
+    match it.value.as_str() {
+        "1" if is_tab => Some(true),
+        "0" if is_tab => Some(false),
+        _ => None,
+    }
 }
 
 /// The box or the field that they are told of. `None`: its app lists none, such as the field for a
@@ -168,7 +203,7 @@ fn nearest<'a>(them: impl Iterator<Item = &'a Element>, at: Point) -> Option<&'a
 
 /// These words are about a password, a code or a card. "Your e-mail and your password" is no name of a field for one.
 fn is_secret(words: &str) -> bool {
-    names_a_secret(words) || Names::new([words, "", ""], "", ["", ""]).hides().is_some()
+    names_a_secret(words) || names_a_code(words) || Names::new([words, "", ""], "", ["", ""]).hides().is_some()
 }
 
 /// How far to the side of it that is, and how far above or below: nothing when it is in there.
@@ -241,6 +276,15 @@ mod tests {
         }
     }
 
+    /// In the window of a browser, above the page.
+    fn tab(title: &str, is_on: bool) -> Element {
+        Element {
+            role: "AXRadioButton".into(),
+            title: title.into(),
+            ..robot(is_on, 0)
+        }
+    }
+
     /// So many milliseconds after the one before, the screen shows these marks, and the app
     /// lists that.
     type Change = (u64, Vec<Area>, Option<Vec<Element>>);
@@ -299,6 +343,23 @@ mod tests {
             "the app is asked at the start, and once it rests"
         );
         assert_eq!(after(on(), vec![]).await, (Became::Done, 0, 1), "they were quicker");
+    }
+
+    /// Unless they are told to type a code as well: they still look for that one.
+    #[tokio::test(start_paused = true)]
+    async fn the_tick_is_all_of_it_whatever_they_are_told_of_the_box() {
+        for (what, became) in [
+            (TICK_IT, Became::Done),
+            ("Tick the box about the postcode", Became::Done),
+            ("Pass the robot check", Became::Done),
+            ("Passe la vérification", Became::Done),
+            ("Passa la verifica", Became::Done),
+            ("Tick the box and type the code", Became::Open),
+        ] {
+            let ticks = vec![(1000, vec![area(106, 56, 8)], Some(vec![robot(true, 50)]))];
+            let came = watched(what, Some(vec![robot(false, 50)]), ticks, vec![]).await;
+            assert_eq!(came.0, became, "{what}");
+        }
     }
 
     /// Such a box often brings up a puzzle, and they work on it for as long as they need.
@@ -375,19 +436,32 @@ mod tests {
         assert_eq!(came, (Became::Done, 3700, 2));
     }
 
-    /// The same place, and no app lists its field, which is not black either.
+    /// The same place, and no app lists its field, which is not black either. Or one does, and nothing calls it a field
+    /// for a secret: they have typed half of it and look at their phone.
     #[tokio::test(start_paused = true)]
     async fn where_they_type_a_secret_nothing_that_comes_up_counts() {
+        let written = |listed| vec![(3000, vec![area(90, 40, 30)], Some(listed))];
         for what in [
             "Type your password",
             "Escribe tu contraseña",
             "Escribe el número de la tarjeta",
             "Enter the verification code",
+            "Type the code",
+            "Gib den Code ein",
+            "Tape le code",
+            "Escribe el código",
         ] {
-            let written = vec![(3000, vec![area(90, 40, 30)], None)];
-            let came = watched(what, Some(vec![]), written, vec![]).await;
-            assert_eq!(came.0, Became::Open, "{what}");
+            for (empty, half) in [
+                (vec![], vec![]),
+                (vec![field("Digits", "")], vec![field("Digits", "481")]),
+            ] {
+                let came = watched(what, Some(empty), written(half), vec![]).await;
+                assert_eq!(came.0, Became::Open, "{what}");
+            }
         }
+        // Nobody types that one, and it goes with its page.
+        let came = watched("Scan the QR code", Some(vec![]), written(vec![]), vec![]).await;
+        assert_eq!((came.0, came.1), (Became::Changed, 5000));
     }
 
     /// The place is in the first field, and their password comes after that.
@@ -522,6 +596,95 @@ mod tests {
         // They ticked it and went at once, and nothing is over it.
         let came = watched(TICK_IT, off(), vec![(900, tick(), on())], there_and_back()).await;
         assert_eq!((came.0, came.1), (Became::Done, 21_200));
+    }
+
+    /// Their mail is in another tab, and shows something else in the same place.
+    #[tokio::test(start_paused = true)]
+    async fn nothing_counts_while_another_tab_is_in_front() {
+        let other = || vec![area(60, 20, 90)];
+        for (what, it) in [("Type the code", field("Code", "")), (TICK_IT, robot(false, 50))] {
+            let page = || Some(vec![tab("Sign in", true), tab("Inbox", false), it.clone()]);
+            let mail = || Some(vec![tab("Sign in", false), tab("Inbox", true)]);
+            let there_and_back = || vec![(1000, other(), mail()), (20_000, vec![], page())];
+            let came = watched(what, page(), there_and_back(), vec![]).await;
+            assert_eq!(
+                came,
+                (Became::Open, 3_600_000, 2),
+                "{what}: the app is asked at the start, and once their mail rests"
+            );
+            // Then their page goes on.
+            let mut changes = there_and_back();
+            changes.push((2000, other(), Some(vec![tab("Account", true), tab("Inbox", false)])));
+            let came = watched(what, page(), changes, vec![]).await;
+            assert_eq!((came.0, came.1), (Became::Changed, 25_000), "{what}");
+        }
+        // They ticked it and went at once.
+        let page = |is_on| Some(vec![tab("Sign in", true), tab("Inbox", false), robot(is_on, 50)]);
+        let mail = Some(vec![tab("Sign in", false), tab("Inbox", true)]);
+        let tick = || vec![area(106, 56, 8)];
+        let changes = vec![
+            (900, tick(), page(true)),
+            (100, other(), mail),
+            (20_000, tick(), page(true)),
+        ];
+        let came = watched(TICK_IT, page(false), changes, vec![]).await;
+        assert_eq!((came.0, came.1), (Became::Done, 21_700));
+    }
+
+    /// Nothing says that they went to another one: their page goes on.
+    #[tokio::test(start_paused = true)]
+    async fn a_page_that_goes_on_counts_whatever_tabs_there_are() {
+        let of_the_page = |title: &str, is_on| Element {
+            area: area(100, 25, 20),
+            ..tab(title, is_on)
+        };
+        for (before, after) in [
+            (vec![], vec![]),
+            (vec![tab("Sign in", true)], vec![tab("Sign in", true)]),
+            (
+                vec![tab("Sign in", true), tab("Inbox", false)],
+                vec![tab("Account", true), tab("Inbox", false)],
+            ),
+            // Nobody can tell the two apart.
+            (
+                vec![tab("Sign in", true), tab("Sign in", false)],
+                vec![tab("Sign in", false), tab("Sign in", true)],
+            ),
+            // Its page has some of its own.
+            (
+                vec![
+                    of_the_page("Code", true),
+                    of_the_page("Name", false),
+                    tab("Sign in", true),
+                ],
+                vec![
+                    of_the_page("Code", false),
+                    of_the_page("Name", true),
+                    tab("Sign in", true),
+                ],
+            ),
+        ] {
+            let first = [before, vec![field("Code", "")]].concat();
+            let goes_on = vec![(1000, vec![area(60, 20, 90)], Some(after.clone()))];
+            let came = watched("Type the code", Some(first), goes_on, vec![]).await;
+            assert_eq!((came.0, came.1), (Became::Changed, 3000), "{after:?}");
+        }
+    }
+
+    /// It has the role of a tab, and a browser with only one of those can list none.
+    #[tokio::test(start_paused = true)]
+    async fn a_choice_above_it_in_a_form_is_no_other_tab() {
+        let name = |written| field("Your name", written);
+        for (what, before, after, became) in [
+            (TICK_IT, robot(false, 50), robot(true, 50), (Became::Done, 1700)),
+            ("Type your name", name(""), name("Nora"), (Became::Changed, 3000)),
+        ] {
+            let standard = Some(vec![tab("Standard", true), tab("Express", false), before]);
+            let express = Some(vec![tab("Standard", false), tab("Express", true), after]);
+            let fills_it_in = vec![(1000, vec![area(90, 40, 30)], express)];
+            let came = watched(what, standard, fills_it_in, vec![]).await;
+            assert_eq!((came.0, came.1), became, "{what}");
+        }
     }
 
     /// They work in a terminal, and the page stands beside it.

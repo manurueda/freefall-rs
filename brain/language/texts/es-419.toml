@@ -182,6 +182,8 @@ record_stopped = "macOS lo detuvo: {says}"
 
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Algo pide una contraseña, así que Dardo no mira la pantalla. Ciérralo para seguir, o di “escape”."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "La app que está al frente está ocupada y Dardo espera: tiene un campo que nadie debe ver."
 # en: Dardo could not follow the app to another place and tries again. If that does not help, quit and open Dardo again.
 cannot_follow = "Dardo no pudo seguir a la app a otro lugar y lo intenta otra vez. Si no lo logra, cierra Dardo y ábrelo de nuevo."
 
@@ -478,8 +480,8 @@ not_gone = "Todavía no ha salido: sigue en el cuadro de texto de Claude Code."
 # en: I have answered, but Claude Code has not reacted yet.
 no_reaction = "Ya contesté, pero Claude Code todavía no reacciona."
 
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Está abierto, pero detrás de tus ventanas. Para verlo, desactiva “Trabajar detrás de mis ventanas” en el menú de Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Está abierto, pero detrás de tus ventanas. Para verlo, desactiva “{switch}” en el menú de Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Copié una imagen en el portapapeles. Reemplaza lo que tenías copiado."
@@ -666,6 +668,14 @@ tokens.says = "¿Cuánto gastaste hoy?"
 
 # en: Hide the arrow beside my mouse
 hide_the_arrow.says = "Esconde la flecha del mouse"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“A Ana, a Theo y a Ada no” quita a los tres de la lista"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Si quizá ya se pagó, espera tu “sí, paga”"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "No te pide la contraseña que el navegador ya puso"
 
 [news."0.5.0"]
 # en: “Yes to all” works in all 14 languages that it hears

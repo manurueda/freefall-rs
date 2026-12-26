@@ -86,6 +86,9 @@ mod tests {
             ("ES", Some("es")),
             // Nobody has written it, and its people read Spanish.
             ("eu-ES", Some("es")),
+            ("hi-IN", Some("hi")),
+            // They chose Latin letters, and "hi" has others.
+            ("hi-Latn-IN", Some("en-GB")),
             ("klingon", None),
             ("", None),
         ] {

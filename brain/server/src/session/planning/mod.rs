@@ -7,6 +7,7 @@ mod report;
 mod wanted;
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::future::pending;
 use std::iter::once;
@@ -29,7 +30,7 @@ use tokio::task::{JoinHandle, spawn_local};
 use tokio::time::sleep;
 
 pub use self::wanted::{Wanted, What};
-use super::asked::{Asked, Cause};
+use super::asked::{Asked, Cause, Open};
 use super::board::Ending;
 use super::floor::{Stop, Turn};
 use super::instant::{self, Instant};
@@ -100,6 +101,8 @@ pub struct Planning {
     told: RefCell<Vec<u64>>,
     /// Those that were stopped before anything was done for them.
     unbegun: RefCell<Vec<u64>>,
+    /// What was pressed to pay for those that made room, by their number: see [`Planning::leaves_to`].
+    aside: RefCell<BTreeMap<u64, Open>>,
     /// Started ahead for the next errand.
     next: RefCell<Option<Box<dyn Conversation>>>,
 }
@@ -117,6 +120,7 @@ impl Planning {
             left: RefCell::default(),
             told: RefCell::default(),
             unbegun: RefCell::default(),
+            aside: RefCell::default(),
             next: RefCell::default(),
         }
     }
@@ -225,13 +229,31 @@ impl Planning {
                 ..Cause::default()
             },
         };
+        let is_new = wanted.open.is_none();
         let (planning, asked) = (self.clone(), Asked::once(cause));
+        asked.takes_up(&wanted.open.unwrap_or_default());
+        place.payments.begin(&asked, || {
+            if is_new {
+                asked.asks_anew(&self.title(task));
+            }
+            // What is left of one that made room is handed over as a job of its own, and nobody says of which one.
+            self.leaves_to(&asked, |it| it == task || !is_new);
+        });
+        self.aside.borrow_mut().retain(|it, _| *it != task && is_new);
         self.asked.replace(Rc::downgrade(&asked));
         let turn = Rc::new(turn);
         let at_work = AtWork { task, asked, turn };
         let takes_more = matches!(way, Way::Errand(..));
         let work = spawn_local(async move { planning.work_on(at_work, way).await });
         Ok(Started { task, takes_more, work })
+    }
+
+    /// Whoever carries this out goes on with these tasks, too. What was pressed to pay for those of them that made room
+    /// may be paid.
+    pub fn leaves_to(&self, asked: &Asked, is_it: impl Fn(u64) -> bool) {
+        let aside = self.aside.borrow();
+        let left = aside.iter().filter(|(task, _)| is_it(**task));
+        left.for_each(|(_, open)| asked.takes_up(open));
     }
 
     /// They want `more` of this task, too, and `asked` for it. `trace`: the order of
@@ -257,10 +279,13 @@ impl Planning {
 
     /// After [`Planning::overhears`]. "Don't send any more" and "don't send it to Theo" ask for
     /// nothing, and still whoever writes to the people on a list has to know: it would go on with
-    /// them, and each message would ask. `trace`: see [`Planning::adds`].
+    /// them, and each message would ask. So it is with "solo a Nora" and "I told Theo myself".
+    /// `trace`: see [`Planning::adds`].
     pub fn hands_on(&self, words: &str, trace: impl FnOnce() -> Trace) {
+        let is_for_it =
+            |asked: &Rc<Asked>| asked.is_at_a_list() && (names_what_not(words) || asked.is_about_the_rest(words));
         let at_work = self.asked.borrow().upgrade();
-        if let Some(asked) = at_work.filter(|asked| names_what_not(words) && asked.is_at_a_list())
+        if let Some(asked) = at_work.filter(is_for_it)
             && let Some(task) = self.place.board.current()
             && self.tells(task, words, trace())
         {
@@ -333,6 +358,7 @@ impl Planning {
         let stop = at_work.turn.stop();
         if ending == Ending::Stopped && stop == Some(Stop::MadeRoom) {
             self.place.board.note(task, Stop::MadeRoom.as_str());
+            self.aside.borrow_mut().insert(task, at_work.asked.leaves_open());
             ending = Ending::MadeRoom;
         }
         self.place.board.end(task, ending);
@@ -341,6 +367,8 @@ impl Planning {
         if matches!(ending, Ending::Done | Ending::Asked) {
             at_work.asked.is_done();
         }
+        // Whoever has the turn next knows them, also when they have said something else meanwhile.
+        self.place.payments.left_by(&at_work.asked);
         drop(at_work);
         // This one needed no model that could go on with it.
         let mut left = self.left.take();
@@ -350,6 +378,7 @@ impl Planning {
             let asked = AskedFor::default().in_the_tongue_of(&self.title(last));
             let again = Wanted {
                 asked: Some(asked),
+                open: Some(self.aside.borrow_mut().remove(&last).unwrap_or_default()),
                 ..self.once_more(last)
             };
             // It has ended, and says why.
@@ -402,15 +431,18 @@ impl Planning {
         };
         let by_another = (!place.board.is_by_user(task)).then(|| at_work.asked.cause().asked);
         let this_line = Asked::once(instant.cause(by_another));
+        this_line.takes_up(&at_work.asked.leaves_open());
         let run = match place.run(at_work.turn.clone(), this_line.clone(), Space::Pixels, decider) {
             Ok(run) => run,
             Err(refusal) => return self.gave_up(task, refusal.code(), refusal.told(place.texts())),
         };
-        match run.finish(self.too_late(), run.runner.act(&lines)).await {
+        let ended = run.finish(self.too_late(), run.runner.act(&lines)).await;
+        at_work.asked.takes_up(&this_line.leaves_open());
+        match ended {
             (_, Some(Cut::Stopped)) => Ending::Stopped,
             (_, Some(Cut::Late)) => self.report(task, &Outcome::OutOfTime, "", None),
             (Ok(lines), None) if lines.iter().any(Ended::is_gone) => self.paid_nothing(task, &self.title(task)),
-            (ended, None) => match instant.came(place, ended).await {
+            (ended, None) => match instant.came(place, &this_line, ended).await {
                 Ordered::Done(line) => {
                     this_line.is_done();
                     place.board.note(task, &format!("instant: {}", untyped(&line)));
@@ -528,6 +560,9 @@ impl Planning {
                  {NOT_TWICE}",
                 titles.join(" and ")
             ));
+        }
+        if let Some(asked) = self.asked.borrow().upgrade() {
+            self.leaves_to(&asked, |it| left.contains(&it));
         }
         let unbegun = self.unbegun.borrow();
         for &task in left.iter().rev().filter(|task| unbegun.contains(task)) {

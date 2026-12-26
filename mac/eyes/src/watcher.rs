@@ -17,7 +17,7 @@ use crate::hold::Hold;
 use crate::jpeg;
 use crate::pace::Pace;
 use crate::pixels::{Area, Cover, Painted};
-use crate::secrets::{Found, Looker, Scope, Secrets};
+use crate::secrets::{Found, Learned, Looker, Scope, Secrets};
 use crate::seen::{Lost, Seen, Shot};
 
 /// A picture leaves at least this often: that nothing changed is news too.
@@ -226,8 +226,12 @@ impl<C: Camera, L: Looker> Watcher<C, L> {
             }
             Event::Snapshot { .. } => {}
             Event::Found(found, at) => {
-                let is_good_news = self.secrets.learn(found, at);
-                if is_good_news && self.hold.is_some() && self.asked.is_none() {
+                let is_wanted = match self.secrets.learn(found, at) {
+                    Learned::Nothing => false,
+                    Learned::CanLeave => self.hold.is_some(),
+                    Learned::HidesMore => true,
+                };
+                if is_wanted && self.asked.is_none() {
                     self.next = now;
                 }
             }

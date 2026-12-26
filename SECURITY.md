@@ -38,9 +38,11 @@ What counts, above all:
   are black, too, but no picture waits for that: a window that has just come up there
   can be read for about a second. After that they are looked through when something
   changes there, one app each second, so that a page that scrolls or changes by itself
-  can be read for some seconds. An app that is built with Electron says nothing of its
-  fields before it was in front once. On Windows and Linux only the field that has the
-  keyboard is sure to be black in a picture of the whole screen.
+  can be read for some seconds. In the app in front, a page that has just opened with
+  something in such a field can be read for up to half a second. An app that is built
+  with Electron says nothing of its fields before it was in front once. On Windows and
+  Linux only the field that has the keyboard is sure to be black in a picture of the
+  whole screen.
   A field that an app draws by itself, without telling the system, looks like any
   other, and so does a number in the text of a page. Share one app instead of the
   screen when that matters. While no app says which field has the keyboard, Return
@@ -65,7 +67,8 @@ What counts, above all:
   them, to go from page to page, to look around, to scroll, to open a task of the
   history or a menu and to write in a field needs no question. A setting is known by the
   name that stands beside it: in other words than those, or in another language, you are
-  asked once.
+  asked once. A line that names one of its files by its path, to open it or in what it
+  types, waits for your yes in the same way.
 - **Whoever talks.** With Live on, everything that the microphone hears goes to
   Claude as words, and a picture of the screen can go along with them or ahead of
   them, when somebody begins to talk. Half a second after another app begins to use

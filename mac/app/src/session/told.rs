@@ -36,9 +36,10 @@ pub enum Told {
     /// for so long. `by_itself`: it does, unless the user says no. `pays`: money goes
     /// out by it, and the page says this of that. Without `by_itself` it waits until they
     /// answer, `within` no time. So does what `is_theirs`: only they can do that, and the brain
-    /// sees when they have.
+    /// sees when they have. `language`: the one that `about` is written in, if the brain says it.
     Asks {
         about: String,
+        language: Option<String>,
         by_itself: bool,
         pays: Option<Payment>,
         is_theirs: bool,

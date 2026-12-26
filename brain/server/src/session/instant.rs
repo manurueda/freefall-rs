@@ -5,7 +5,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use dardo_gate::{AskedFor, is_password, sends_with_return, takes_text};
+use dardo_gate::{AskedFor, is_password, sends_with_return, takes_text, who_said_no};
 use dardo_instant::{self as phrases, Intent, Situation, by_name, did_not_run, pixel_at, recognize};
 use dardo_kernel::{Frame, Platform};
 use dardo_language::Texts;
@@ -143,6 +143,7 @@ impl Instant {
         };
         Cause {
             blind: !self.intent.needs_the_screen(),
+            needs_no_model: true,
             ..cause
         }
     }
@@ -154,7 +155,8 @@ impl Instant {
             Ok(Some(lines)) => {
                 let asked = Asked::once(self.cause(None));
                 let ended = place.act(Rc::new(turn), asked.clone(), lines).await;
-                let came = self.came(place, ended.map_err(|refusal| refusal.to_string())).await;
+                let ended = ended.map_err(|refusal| refusal.to_string());
+                let came = self.came(place, &asked, ended).await;
                 if let Ordered::Done(_) = came {
                     asked.is_done();
                 }
@@ -282,8 +284,8 @@ impl Instant {
         did_not_run(&self.title, why, place.texts())
     }
 
-    /// What came of it, by how its lines `ended`.
-    pub async fn came(&self, place: &Workplace, ended: Result<Vec<Ended>, String>) -> Ordered {
+    /// What came of it, by how its lines `ended`, which ran for what they `asked`.
+    pub async fn came(&self, place: &Workplace, asked: &Asked, ended: Result<Vec<Ended>, String>) -> Ordered {
         let texts = place.texts();
         let says = &texts.not_done;
         let failed = |why: &str| Ordered::Failed(self.did_not_run(place, why));
@@ -301,9 +303,16 @@ impl Instant {
         let refused = lines.iter().enumerate().find_map(|(n, line)| match &line.how {
             How::Ran | How::StayedBehind | How::WasOpen | How::Chose(_) | How::InNoPicture | How::WouldAsk => None,
             // What stands there is for a model. A code has its words.
-            How::Denied(why) if NotDone::of(why).is_none() => Some(failed(says.denied)),
+            How::Denied(why) if NotDone::of(why).is_none() => {
+                Some(failed(who_said_no(why, &texts.orders.why).unwrap_or(says.denied)))
+            }
             How::Answered(_) => Some(failed(says.answered)),
             How::Gone => Some(Ordered::Failed(texts.asks.nothing_paid.into())),
+            // It went away while they were asked. Somebody has to look whether the one before it is paid.
+            How::Skipped(_) if self.goes_by_name() && asked.was_pressed() => Some(Ordered::Unknown {
+                why: texts.payment.paid_or_not.into(),
+                tried: Some(self.did(line)),
+            }),
             How::Denied(why) | How::Skipped(why) => Some(failed(why)),
             How::Failed(why) => Some(match NotDone::of(why) {
                 // Somebody can look what lies there, or whether it came up after all.
@@ -339,7 +348,7 @@ impl Instant {
         if lines.iter().any(|line| line.how == How::StayedBehind) {
             return Ordered::Waits {
                 why: WHY_BEHIND,
-                told: told_behind(texts, place.knows_behind.replace(true)),
+                told: told_behind(texts, place.windows(), place.knows_behind.replace(true)),
             };
         }
         let ran: Vec<String> = lines.iter().map(|line| self.did(line)).collect();
@@ -490,7 +499,7 @@ mod tests {
     use dardo_instant::Last;
     use dardo_kernel::Config;
     use dardo_kernel::testing::ScriptedModel;
-    use dardo_language::ENGLISH;
+    use dardo_language::{ENGLISH, Written};
     use dardo_lines::testing::line;
     use dardo_protocol::Origin;
     use dardo_text::tongue::Tongue;
@@ -606,15 +615,29 @@ mod tests {
     /// They saw the same windows as before, and thought that it cannot do it.
     #[tokio::test(flavor = "local", start_paused = true)]
     async fn who_goes_to_an_app_in_background_hears_why_they_do_not_see_it() {
-        for (words, why, after) in [
-            ("Go to Safari.", "turn “Work behind my windows” off", "It is open."),
+        for (words, shown, why, after) in [
+            (
+                "Go to Safari.",
+                None,
+                "turn “Work behind my windows” off",
+                "It is open.",
+            ),
             (
                 "Vete a Safari.",
+                None,
                 "desactiva «Trabajar detrás de mis ventanas»",
+                "Está abierto.",
+            ),
+            // The switch is in their menu, and that is in English.
+            (
+                "Vete a Safari.",
+                Some(Written::ENGLISH),
+                "desactiva «Work behind my windows»",
                 "Está abierto.",
             ),
         ] {
             let world = world(json!({"mode": "background", "platform": "macos"}));
+            *world.place.config.shown.lock() = shown;
             world.place.config.apps.set(vec!["Safari".into()]);
             world.app.stays_behind.set(true);
             say(&world, words).await;
@@ -995,7 +1018,48 @@ mod tests {
         sleep(Duration::from_millis(1)).await;
         assert_eq!(world.app.lines().len(), 1);
         let message = &world.app.values("error", "message")[0];
-        assert!(message.ends_with("blocked by the safety gate"), "{message}");
+        assert!(message.ends_with("did not run: you said no"), "{message}");
+    }
+
+    /// Right after their own "No" they read that the safety gate had stopped it.
+    #[tokio::test(flavor = "local", start_paused = true)]
+    async fn who_says_no_or_nothing_to_an_order_reads_that_they_did() {
+        for (answers, why) in [(true, "dijiste que no"), (false, "te preguntó, y no respondiste")] {
+            let asks = json!({"mode": "drive", "capabilities": ["ax.focus"], "sends": false});
+            let world = World::with(asks, nobody(), judged_by_words());
+            world.app.focused.replace(Some(named("AXTextArea", "Message")));
+            let wrote = Last::of(&line("type \"llego tarde\""), world.place.clock.now());
+            world.place.client.last.replace(wrote);
+            let sends = begin(&world, "Envíalo.");
+            sleep(Duration::from_secs(1)).await;
+            let question = &world.app.heard("confirm.request")[0];
+            if answers {
+                let no = json!({"confirm_id": question["confirm_id"], "approved": false});
+                world.say("confirm.reply", no).await;
+            }
+            sends.await.unwrap();
+            sleep(Duration::from_millis(50)).await;
+            assert!(world.app.lines().is_empty());
+            let told = format!("«Envíalo.» no ha funcionado: {why}");
+            assert_eq!(world.app.values("error", "message"), [told]);
+        }
+        let world = world(json!({"mode": "drive"}));
+        let order = Instant::read("press enter", None, false, &world.place).unwrap();
+        for (why, told) in [
+            ("sends: return (stopped by the user)", "you stopped it"),
+            // Nobody was asked.
+            ("dangerous shell text", "blocked by the safety gate"),
+        ] {
+            let ended = Ended {
+                line: "press return".into(),
+                on: None,
+                how: How::Denied(why.into()),
+                posted: None,
+            };
+            let came = order.came(&world.place, &Asked::default(), Ok(vec![ended])).await;
+            let told = format!("“press enter” did not run: {told}");
+            assert_eq!(came, Ordered::Failed(told));
+        }
     }
 
     #[tokio::test(flavor = "local", start_paused = true)]
@@ -1163,7 +1227,7 @@ mod tests {
                     how,
                     posted: None,
                 };
-                let came = order.came(&world.place, Ok(vec![ended])).await;
+                let came = order.came(&world.place, &Asked::default(), Ok(vec![ended])).await;
                 assert!(matches!(&came, Ordered::Failed(why) if why == told), "{came:?}");
             }
         }
@@ -1253,7 +1317,7 @@ mod tests {
             ran(vec![]),
             Err(INTERRUPTED.into()),
         ] {
-            let came = order.came(&world.place, ended).await;
+            let came = order.came(&world.place, &Asked::default(), ended).await;
             assert!(matches!(came, Ordered::Failed(_)), "{came:?}");
         }
         sleep(Duration::from_millis(1)).await;

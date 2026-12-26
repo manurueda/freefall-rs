@@ -358,6 +358,8 @@ record_stopped = "macOS এটি থামিয়ে দিয়েছে: {
 needs_accessibility = "স্ক্রিন শেয়ার করতে Accessibility-র অনুমতি দিন"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "কিছু একটা পাসওয়ার্ড চাইছে, তাই Dardo স্ক্রিন দেখছে না। এগিয়ে যেতে সেটি বন্ধ করুন, অথবা “escape” বলুন।"
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "সামনের অ্যাপটি ব্যস্ত, তাই Dardo অপেক্ষা করছে: এতে এমন একটি ফিল্ড আছে যা কারও দেখার কথা নয়।"
 # en: Screen paused: a password field is focused
 in_a_password_field = "স্ক্রিন দেখা থেমে আছে: আপনি একটি পাসওয়ার্ড ফিল্ডে আছেন"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1434,8 +1436,8 @@ gone = "Claude Code আপনার মেসেজ পেয়ে গেছে
 
 # en: It is open.
 is_open = "এটি খুলে গেছে।"
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "এটি খুলে গেছে, কিন্তু আপনার উইন্ডোর পিছনে আছে। দেখতে চাইলে Dardo-র মেনুতে “আমার উইন্ডোর পিছনে কাজ করুন” বন্ধ করুন।"
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "এটি খুলে গেছে, কিন্তু আপনার উইন্ডোর পিছনে আছে। দেখতে চাইলে Dardo-র মেনুতে “{switch}” বন্ধ করুন।"
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "আমি আপনার ক্লিপবোর্ডে একটি ছবি কপি করেছি। আপনি আগে যা কপি করেছিলেন, তার জায়গায় এখন এটি আছে।"
@@ -1639,6 +1641,20 @@ today = "{number}, আজ"
 yesterday = "{number}, গতকাল"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Not to Ana, Theo or Ada” বললে তিনজনই লিস্ট থেকে বাদ যায়"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "পেমেন্ট হয়তো হয়ে গেছে, তখন “yes, pay” বলার অপেক্ষায় থাকে"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "কোনো ট্যাবে ফিরে এলেও Claude কার্ডের নম্বর দেখতে পায় না"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "ব্রাউজার যে পাসওয়ার্ড বসিয়ে দিয়েছে, তা আর চায় না"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "আরও 29টি ভাষার পেজে পাসওয়ার্ড ও কার্ড ঢেকে রাখে"
+# en: A question and its buttons are always in one language
+better.one_language = "প্রশ্ন ও তার বাটন সবসময় একই ভাষায় থাকে"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

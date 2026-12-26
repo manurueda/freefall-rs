@@ -66,7 +66,7 @@ pub(super) fn look(app: &Handle, desk: &dyn Desk, shown: &Shown, look: impl FnOn
         return Found::Behind(pid, None);
     }
     let with_dots = look(app);
-    let fields = shown.open(pid).map(|open| {
+    let fields = shown.open(app).map(|open| {
         let (fields, windows) = (with_dots.into_iter().chain(open), desk.windows());
         fields.flat_map(|field| Placed::of(field, pid, &windows)).collect()
     });

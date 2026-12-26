@@ -35,6 +35,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use dardo_data::{AppCheck, Lack, Recordings};
+use dardo_eyes::Hold;
 use dardo_language::{Failed, Texts};
 use dardo_protocol::NackScope;
 use dardo_protocol::brain::Limits;
@@ -117,6 +118,9 @@ struct App {
     /// Of what they said or wrote last: it answers them in it. What it shows by
     /// itself is in the language of the windows, see [`App::shown`].
     tongue: Tongue,
+    /// Of the last card about money: what comes of that stands on it, whatever they talk in by
+    /// then.
+    payment_tongue: Tongue,
     wants: Wants,
     /// Why nothing goes on until the user wants something again.
     broken: Option<Broken>,
@@ -131,6 +135,8 @@ struct App {
     awaited: Option<Awaited>,
     /// They were told in these words that none comes, and none has come since.
     unseen: Option<String>,
+    /// Why no picture leaves now.
+    hides: Option<Hold>,
     asked: Option<Asked>,
     live: Live,
     /// They turned it on, and do not know yet whether it hears them.
@@ -287,6 +293,7 @@ impl App {
             welcome: (!welcomed).then(Welcome::default),
             news: welcomed.then(|| News::after(known)).flatten(),
             tongue,
+            payment_tongue: tongue,
             ports,
             wishes,
             seen,
@@ -302,6 +309,7 @@ impl App {
             some_apps_only,
             awaited: None,
             unseen: None,
+            hides: None,
             asked: None,
             live: Live::default(),
             greets: false,
@@ -421,6 +429,7 @@ impl App {
             self.keep(remembered);
         }
         *self.mind.tongue.lock() = self.tongue;
+        *self.mind.shown.lock() = self.view.shown_in;
         let remembered = self.view.settings.memory.then(|| self.memory.kept());
         self.mind.choose(&self.view.settings, remembered);
         let plan = self.plan();

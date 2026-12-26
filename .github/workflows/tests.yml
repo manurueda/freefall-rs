@@ -112,6 +112,7 @@ jobs:
     strategy:
       # One that fails does not end the others.
       fail-fast: false
+      max-parallel: 3
       matrix:
         include:
           - system: Linux

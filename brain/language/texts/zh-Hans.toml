@@ -353,6 +353,8 @@ record_stopped = "macOS 停止了录屏：{says}"
 needs_accessibility = "要共享屏幕，请先允许“无障碍”"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "有程序在要求输入密码，所以 Dardo 不看屏幕。把它关掉就能继续，也可以说“按 Esc”。"
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "最前面的应用正忙，所以 Dardo 在等：里面有一个谁都不该看到的输入框。"
 # en: Screen paused: a password field is focused
 in_a_password_field = "已暂停看屏幕：光标在密码框里"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1399,8 +1401,8 @@ gone = "Claude Code 已经收到你的消息了。"
 
 # en: It is open.
 is_open = "已经打开了。"
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "已经打开了，不过在你的窗口后面。想看到它，就在 Dardo 的菜单里关掉“在我的窗口后面干活”。"
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "已经打开了，不过在你的窗口后面。想看到它，就在 Dardo 的菜单里关掉“{switch}”。"
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "我往剪贴板里拷贝了一张图片，它替换了你之前拷贝的内容。"
@@ -1604,6 +1606,20 @@ today = "{number}，今天"
 yesterday = "{number}，昨天"
 # en: {number}, {date}
 dated = "{number}，{date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "说“别发给安娜、西奥和艾达”，三个人都会从清单里去掉"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "如果可能已经付过款，它会等你说“好的，确认付款”"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "回到某个标签页时，Claude 也看不到银行卡号"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "浏览器已经填好的密码，不再向你要"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "又能在 29 种语言的网页上遮住密码和银行卡"
+# en: A question and its buttons are always in one language
+better.one_language = "问题和它的按钮始终是同一种语言"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

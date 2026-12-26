@@ -4,8 +4,8 @@
 use std::borrow::Cow;
 use std::sync::LazyLock;
 
-use dardo_instant::in_words;
-use dardo_language::orders::{Did, Texts, Why};
+use dardo_instant::{in_words, who_said_no};
+use dardo_language::orders::{Did, Texts};
 use dardo_language::{Written, texts};
 use dardo_lines::{drawing, verb_of};
 use dardo_protocol::NotDone;
@@ -22,15 +22,6 @@ static REST: LazyLock<Pattern> = LazyLock::new(|| Pattern::plain(r"[^A-Za-z_]*[A
 static LOOKS_FOR: LazyLock<Pattern> = LazyLock::new(|| Pattern::plain(r#"[^@]*@("(?:[^"\\]|\\.)*"|\(\d+ letters?\))"#));
 /// It stands in place of a text that can be a secret.
 static COUNT: LazyLock<Pattern> = LazyLock::new(|| Pattern::plain(r"\((\d+) letters?\)"));
-
-type Says = fn(&Why) -> &'static str;
-
-/// How the reason ends when a line was denied, and who said no then.
-const DENIED: [(&str, Says); 3] = [
-    ("(not confirmed)", |why| why.you_said_no),
-    ("(stopped by the user)", |why| why.you_stopped_it),
-    ("(nobody answered)", |why| why.you_did_not_answer),
-];
 
 /// What a line did with keys, for who sees them as they are on the keyboard.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -238,8 +229,8 @@ fn why_not(how: &str, reads: Option<Written>) -> Cow<'_, str> {
         return in_words(why, texts(reads));
     }
     match kind {
-        "denied" => match DENIED.iter().find(|(end, _)| why.ends_with(end)) {
-            Some((_, who)) => who(says).into(),
+        "denied" => match who_said_no(why, says) {
+            Some(who) => who.into(),
             None => says.may_not(why).into(),
         },
         "not run" if why.starts_with("the user was asked") => says.you_said_something_else.into(),

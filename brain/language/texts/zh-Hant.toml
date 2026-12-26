@@ -353,6 +353,8 @@ record_stopped = "macOS 停止了螢幕錄影：{says}"
 needs_accessibility = "要分享螢幕，請先允許「輔助使用」"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "有程式在要求輸入密碼，所以 Dardo 不看螢幕。把它關掉就能繼續，也可以說「按 Esc」。"
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "最前面的 App 正在忙，所以 Dardo 在等：裡面有一個誰都不該看到的欄位。"
 # en: Screen paused: a password field is focused
 in_a_password_field = "已暫停看螢幕：游標在密碼欄位裡"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1399,8 +1401,8 @@ gone = "Claude Code 已經收到你的訊息了。"
 
 # en: It is open.
 is_open = "已經打開了。"
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "已經打開了，不過在你的視窗後面。想看到它，就在 Dardo 的選單裡關掉「在我的視窗後面工作」。"
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "已經打開了，不過在你的視窗後面。想看到它，就在 Dardo 的選單裡關掉「{switch}」。"
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "我拷貝了一張圖片到剪貼板，它取代了你之前拷貝的內容。"
@@ -1604,6 +1606,20 @@ today = "{number}，今天"
 yesterday = "{number}，昨天"
 # en: {number}, {date}
 dated = "{number}，{date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "說「別傳給安娜、西奧和艾達」，三個人都會從清單裡去掉"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "如果可能已經付過款，它會等你說「好的，確認付款」"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "回到某個標籤頁時，Claude 也看不到信用卡號"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "瀏覽器已經填好的密碼，不再向你要"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "又能在 29 種語言的網頁上遮住密碼和信用卡"
+# en: A question and its buttons are always in one language
+better.one_language = "問題和它的按鈕一律是同一種語言"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

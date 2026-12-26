@@ -138,8 +138,9 @@ impl Desk for LiveDesk {
         let wire = &self.place.client.wire;
         match news {
             News::Talking(active) => {
-                if active {
-                    self.place.client.begins();
+                match active {
+                    true => drop(self.place.client.begins()),
+                    false => self.place.client.falls_silent(),
                 }
                 wire.talks(Speaker::User, active);
             }
@@ -151,13 +152,18 @@ impl Desk for LiveDesk {
                 ..
             } => {
                 let wants = means.as_deref().unwrap_or(&words);
-                self.asked.hear(wants, complete, goes_on);
+                let hears = || self.asked.hear(wants, complete, goes_on);
+                match complete && !goes_on {
+                    true => self.place.payments.begin(&self.asked, hears),
+                    false => hears(),
+                }
                 if complete {
                     // The conversation may keep it to itself.
-                    if self.planning.overhears(wants) {
-                        self.planning.hands_on(wants, || self.spoken.trace());
-                    }
+                    self.planning.overhears(wants);
+                    self.planning.hands_on(wants, || self.spoken.trace());
                     self.place.client.overhears(wants);
+                    // Whatever waits to know it goes on now, and it can be a message to somebody.
+                    self.place.client.is_understood();
                 }
                 wire.tell(ev::LIVE_TRANSCRIPT, &said(Speaker::User, &words, complete));
             }
@@ -171,6 +177,7 @@ impl Desk for LiveDesk {
             News::Thinks(thinks) => wire.thinks(thinks),
             News::Through => {
                 self.asked.is_over();
+                self.place.client.is_through();
                 wire.tell(ev::LIVE_TRANSCRIPT, &said(Speaker::Agent, "", true));
             }
             News::Voice(sound) => wire.play(&sound),
@@ -200,7 +207,7 @@ impl Desk for LiveDesk {
             }
             News::Found(at) => wire.tell(ev::INK_DRAW, &circle(at)),
             News::Plan(plan) => {
-                self.asked.list(plan.agreed());
+                self.asked.list(plan.agreed(), &plan.skipped());
                 wire.tell(ev::PLAN_UPDATED, &listed(plan));
             }
             News::Muted => {
@@ -298,7 +305,7 @@ impl Desk for LiveDesk {
     }
 
     fn is_unfinished(&self, words: &str) -> bool {
-        is_unfinished(words)
+        is_unfinished(words, self.place.tongue().other())
     }
 
     fn take_turn(&self) -> Option<Box<dyn ActingTurn>> {
@@ -310,6 +317,7 @@ impl Desk for LiveDesk {
     fn delegate(&self, job: &str) -> Result<Delegated, String> {
         let wanted = Wanted {
             asked: Some(self.asked.cause().asked),
+            open: Some(self.asked.leaves_open()),
             trace: self.spoken.trace(),
             ..Wanted::new(job, Origin::Model)
         };
@@ -317,7 +325,7 @@ impl Desk for LiveDesk {
         let started = started.map_err(|refusal| refusal.to_string())?;
         let (planning, asked, spoken) = (self.planning.clone(), self.asked.clone(), self.spoken.clone());
         let adds: Adds = Box::new(move |more| planning.adds(started.task, more, asked.cause().asked, spoken.trace()));
-        let place = self.place.clone();
+        let (place, planning, asked) = (self.place.clone(), self.planning.clone(), self.asked.clone());
         let working = Working::on(started.task, place.clone(), "Live ended");
         Ok(Delegated {
             task: started.task,
@@ -329,6 +337,9 @@ impl Desk for LiveDesk {
                     // Nobody can take it up again before that.
                     place.floor.is_free().await;
                 }
+                // The model hears now how it ended, whatever they have said since, and can go on with what is left of it.
+                place.payments.known_to(&asked);
+                planning.leaves_to(&asked, |it| it == started.task);
                 how_it_ended(&place.board, started.task)
             }),
         })
@@ -422,6 +433,7 @@ impl Desk for LiveDesk {
         let paying = self.asked.paying().ok_or(NOTHING_TO_PAY)?;
         paying.is_paid(why_not)?;
         self.asked.is_answered(why_not.is_none());
+        self.place.payments.left_by(&self.asked);
         if why_not.is_none() {
             return Ok("ok".into());
         }
@@ -484,6 +496,17 @@ impl Desk for LiveDesk {
 
     fn answer(&self, words: &str, seen: Option<&Question>) {
         self.place.client.hears(words, seen);
+        // That was all of it, also when it was only a cough.
+        self.place.client.is_understood();
+    }
+}
+
+/// A conversation can end in the middle of a sentence, and nobody will know the rest of that.
+impl Drop for LiveDesk {
+    fn drop(&mut self) {
+        if self.turn.is_none() {
+            self.place.client.is_understood();
+        }
     }
 }
 

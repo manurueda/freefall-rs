@@ -114,7 +114,7 @@ mod tests {
         type Happens = fn(&mut World);
         // What is on their list, what happens, and what is large and what small then.
         type Case<'a> = (&'a str, &'a [&'a str], Happens, &'a [&'a str], Option<&'a str>);
-        let cases: [Case; 17] = [
+        let cases: [Case; 18] = [
             ("nothing is on it", &[], |_| {}, &[], None),
             ("one thing is", &["Buy milk"], |_| {}, &[], Some("Buy milk")),
             ("four are", &LIST, |_| {}, &[], Some(MILK)),
@@ -233,6 +233,18 @@ mod tests {
                 },
                 &[],
                 Some(MILK),
+            ),
+            (
+                "and the model thinks between two of its steps",
+                &LIST,
+                |world| {
+                    world.plan(1, 3.0);
+                    world.touch(Touch::DismissPlan, 4.0);
+                    world.stage.label(Label::Listening, world.at(5.0));
+                    world.stage.thinks(true, world.at(5.0));
+                },
+                &[],
+                Some("Find the page 2 of 5"),
             ),
             (
                 "an app has the whole screen",

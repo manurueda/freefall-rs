@@ -201,7 +201,7 @@ async fn what_they_have_deleted_is_in_no_report() {
     let [(title, _)] = &reports(&world)[..] else {
         panic!("one page")
     };
-    assert_eq!(title, "I could not send 16 hidden letters.");
+    assert_eq!(title, "I could not send \"…\".");
 }
 
 /// Their words were written down wrong, or were none at all.

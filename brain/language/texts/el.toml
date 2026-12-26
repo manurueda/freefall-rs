@@ -358,6 +358,8 @@ record_stopped = "Το macOS το σταμάτησε: {says}"
 needs_accessibility = "Επιτρέψτε την Προσβασιμότητα για να μοιραστείτε την οθόνη"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Κάτι ζητά συνθηματικό, οπότε το Dardo δεν κοιτάζει την οθόνη. Κλείστε το για να συνεχίσετε, ή πείτε «πάτα Escape»."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "Η εφαρμογή που βρίσκεται μπροστά είναι απασχολημένη και το Dardo περιμένει: έχει ένα πεδίο που δεν πρέπει να δει κανείς."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Η οθόνη είναι σε παύση: βρίσκεστε σε πεδίο συνθηματικού"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1450,8 +1452,8 @@ gone = "Το Claude Code έχει τώρα το μήνυμά σας."
 
 # en: It is open.
 is_open = "Η εφαρμογή είναι ανοιχτή."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Η εφαρμογή είναι ανοιχτή, αλλά πίσω από τα παράθυρά σας. Για να τη δείτε, απενεργοποιήστε το «Δουλεύει πίσω από τα παράθυρά μου» στο μενού του Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Η εφαρμογή είναι ανοιχτή, αλλά πίσω από τα παράθυρά σας. Για να τη δείτε, απενεργοποιήστε το «{switch}» στο μενού του Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Αντέγραψα μια εικόνα στο πρόχειρό σας. Πήρε τη θέση αυτού που είχατε αντιγράψει πριν."
@@ -1655,6 +1657,20 @@ today = "{number}, σήμερα"
 yesterday = "{number}, χθες"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "«Όχι σε Άννα, Θέο και Άντα» τους βγάζει όλους από τη λίστα"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Αν ίσως πληρώθηκε ήδη, περιμένει το «ναι, πλήρωσέ το»"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Αν γυρίσετε σε καρτέλα, το Claude δεν βλέπει αριθμό κάρτας"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Δεν ζητά κωδικό που συμπλήρωσε το πρόγραμμα περιήγησης"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Κρύβει κωδικούς και κάρτες σε σελίδες 29 ακόμη γλωσσών"
+# en: A question and its buttons are always in one language
+better.one_language = "Ερώτηση και κουμπιά είναι πάντα στην ίδια γλώσσα"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

@@ -5,24 +5,25 @@
 //! the screen. Names come from the app on screen, so they always stand in
 //! quotes.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use dardo_kernel::Platform;
 use dardo_language::Texts;
 use dardo_lines::apps::is_browser;
-use dardo_lines::keys::has_line_break;
+use dardo_lines::itself::names_a_file;
 use dardo_lines::way::titles;
 use dardo_lines::{Button, Command, Deed, Element, Hold, Verb, clean};
 use dardo_protocol::Payment;
-use dardo_text::text::prefix;
+use dardo_text::text::{len, prefix};
 use dardo_text::tongue::Tongue;
 use regex::Regex;
 
 use crate::buttons::{self, BUTTONS, Kind, Named};
 use crate::combos::Combos;
 use crate::effect::{Effect, Effects};
-use crate::fields::{is_mail, is_password, is_row, is_terminal, keeps_return, reader, takes_text};
+use crate::fields::{is_mail, is_password, is_row, is_terminal, keeps_return, reader, sends_with_return, takes_text};
 use crate::keys::{Held, is_delete_key, is_focus_key, keys_of};
 use crate::linear::build;
 use crate::payment::{costs_more_than_a_sum, paid_by};
@@ -107,16 +108,26 @@ impl Line<'_> {
         if let Some(words) = self.shortcut() {
             return words;
         }
-        if self.may(Effect::Itself) {
+        // In its windows. A line about a file of it is told like any other, and says which.
+        if self.may(Effect::Itself) && self.on.is_some_and(Element::is_own) {
             return asks.in_dardo(&self.changes_itself());
         }
-        if let Some(line) = self.runs.map(clean).filter(|line| !line.trim().is_empty()) {
-            return asks.run(&self.text(line.trim()));
+        if let Some(line) = self.runs.filter(|line| !clean(line).is_empty()) {
+            // What names a file of it is a text like any other in a field that is no terminal.
+            let is_a_text = |on: &&Element| self.may(Effect::Itself) && is_written_in(on) && !is_terminal(on);
+            let Some(field) = self.on.filter(is_a_text) else {
+                return asks.run(&self.text(line));
+            };
+            let says_which = self.cmd.typed().is_some_and(names_a_file);
+            // To send a message or to sign in is told as ever.
+            if !says_which && !sends_with_return(field) && !is_password(field) {
+                return self.types(&format!("…{}…", its_folder(line)));
+            }
         }
         match &self.cmd.verb {
             Verb::Type(text) | Verb::Use(_, Deed::Type(text)) => self.types(text),
             Verb::Press(_) | Verb::Hold(Hold::Key(_)) => self.presses_a_key(),
-            Verb::Open { name, .. } => asks.open(&self.name(name)),
+            Verb::Open { name, .. } => asks.open(&self.name(&with_its_file(name, NAME_CHARS))),
             Verb::Drag { .. } => self.to_it(|it| asks.drop(it)),
             Verb::Click {
                 button: Button::Right, ..
@@ -200,15 +211,14 @@ impl Line<'_> {
         if self.on.is_some_and(is_password) {
             return asks.type_password.into();
         }
-        let sends = has_line_break(text) && self.may(Effect::Sends);
-        let text = clean(text);
-        match text.trim() {
+        let sends = self.cmd.presses_return() && self.may(Effect::Sends);
+        match &*clean(text) {
             // As the key for it.
             "" if sends => return self.sends(),
             "" => return self.presses(),
             _ => {}
         }
-        let mut words = asks.types(&self.text(&text));
+        let mut words = asks.types(&self.text(text));
         if let Some(name) = self.on.map(Element::name).filter(|name| !name.is_empty()) {
             words = asks.in_place(&words, &self.name(name));
         }
@@ -348,9 +358,36 @@ impl Line<'_> {
         self.texts.writing.quoted(&short(name, most))
     }
 
+    /// What is typed, on one line.
     fn text(&self, text: &str) -> String {
-        self.texts.writing.quoted(&short(text, TEXT_CHARS))
+        let text = clean(&with_its_file(text, TEXT_CHARS));
+        self.texts.writing.quoted(&short(&text, TEXT_CHARS))
     }
+}
+
+/// All of it, or its beginning and the file of Dardo itself that it names, when that would be cut off: they have to read
+/// what they say yes to.
+fn with_its_file(text: &str, most: usize) -> Cow<'_, str> {
+    let seen = clean(text);
+    if !names_a_file(text) || names_a_file(prefix(&seen, most)) {
+        return text.into();
+    }
+    let file = from_its_file(text);
+    let room = most.saturating_sub(len(file) + 1);
+    format!("{}…{file}", prefix(&seen, room)).into()
+}
+
+/// From the last file of Dardo itself on that it names.
+fn from_its_file(text: &str) -> &str {
+    let mut ends = text.char_indices().rev().map(|(at, _)| &text[at..]);
+    ends.find(|end| names_a_file(end)).unwrap_or_default()
+}
+
+/// Of a whole typed line no more than the path of that folder: the rest can be of another field, and a password.
+fn its_folder(line: &str) -> &str {
+    let file = from_its_file(line);
+    let mut paths = (1..=len(file)).map(|most| prefix(file, most));
+    paths.find(|path| names_a_file(path)).unwrap_or_default()
 }
 
 /// On a PC a chat may be written in a document.
@@ -385,8 +422,10 @@ pub(crate) fn short(text: &str, most: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    use dardo_lines::itself;
+
     use super::*;
-    use crate::testing::{element, line, line_on};
+    use crate::testing::{element, line, line_on, typed};
 
     static NOTHING: Effects = Effects::new();
 
@@ -415,6 +454,7 @@ mod tests {
     fn a_change_in_dardo_is_told_as_one() {
         let own = |role: &str, name: &str, value: &str| Element {
             value: value.into(),
+            app: itself::BUNDLE.into(),
             ..element(role, name)
         };
         let does = [Effect::Itself].into();
@@ -450,6 +490,12 @@ mod tests {
                 "Escribo «Zalando» en «Add a word» en Dardo",
             ),
             (
+                "type \"~/.dardo\"",
+                own("AXTextField", "Search", ""),
+                "Type “~/.dardo” in “Search” in Dardo",
+                "Escribo «~/.dardo» en «Search» en Dardo",
+            ),
+            (
                 "click 5 5",
                 own("AXUnknown", "", ""),
                 "Press something without a name in Dardo",
@@ -458,6 +504,111 @@ mod tests {
         ] {
             let (cmd, held) = (line(text), Held::default());
             assert_eq!(said(on(&cmd, Some(&at), &does, &held)), [english, spanish], "{text}");
+        }
+    }
+
+    #[test]
+    fn a_line_about_a_file_of_dardo_is_told_like_any_other() {
+        let terminal = element("AXTextArea", "Terminal 1, zsh");
+        let (does, held) = ([Effect::Itself].into(), Held::default());
+        for (text, runs, english, spanish) in [
+            (
+                "open \"~/.config/dardo\"",
+                None,
+                "Open “~/.config/dardo”",
+                "Abro «~/.config/dardo»",
+            ),
+            (
+                "type \"nano ~/.dardo\"",
+                None,
+                "Type “nano ~/.dardo” in “Terminal 1, zsh”",
+                "Escribo «nano ~/.dardo» en «Terminal 1, zsh»",
+            ),
+            (
+                "press return",
+                Some("nano ~/.dardo"),
+                "Run “nano ~/.dardo”",
+                "Ejecuto «nano ~/.dardo»",
+            ),
+        ] {
+            let cmd = line(text);
+            let line = Line {
+                runs,
+                ..on(&cmd, Some(&terminal), &does, &held)
+            };
+            assert_eq!(said(line), [english, spanish], "{text}");
+        }
+    }
+
+    /// It is no command there. What else was typed may be a password for another field, and nobody reads that.
+    #[test]
+    fn in_a_field_that_is_no_terminal_it_is_a_text() {
+        const WRITES: &str = "type \"See ~/.config/dardo/config.toml\\n\"";
+        let [message, note] = ["Message", "Note"].map(|name| element("AXTextArea", name));
+        let folder = element("AXTextField", "Go to the folder");
+        let password = element("AXSecureTextField", "Password");
+        let sends = Effects::from([Effect::Itself, Effect::Sends]);
+        let stays = Effects::from([Effect::Itself]);
+        for (text, field, does, english, spanish) in [
+            (
+                WRITES,
+                &message,
+                &sends,
+                "Type “See ~/.config/dardo/config.toml” in “Message” and send it",
+                "Escribo «See ~/.config/dardo/config.toml» en «Message» y lo envío",
+            ),
+            (
+                WRITES,
+                &note,
+                &stays,
+                "Type “See ~/.config/dardo/config.toml” in “Note”",
+                "Escribo «See ~/.config/dardo/config.toml» en «Note»",
+            ),
+            ("press return", &message, &sends, "Send the message", "Envío el mensaje"),
+            ("press return", &password, &stays, "Sign in", "Inicio sesión"),
+            (
+                "press return",
+                &note,
+                &stays,
+                "Type “….config/dardo…” in “Note”",
+                "Escribo «….config/dardo…» en «Note»",
+            ),
+            (
+                "press return",
+                &folder,
+                &sends,
+                "Type “….config/dardo…” in “Go to the folder” and send it",
+                "Escribo «….config/dardo…» en «Go to the folder» y lo envío",
+            ),
+        ] {
+            let (cmd, held) = (line(text), Held::default());
+            let line = Line {
+                runs: Some("hunter2See ~/.config/dardo/config.toml"),
+                ..on(&cmd, Some(field), does, &held)
+            };
+            assert_eq!(said(line), [english, spanish], "{text} in {field:?}");
+        }
+    }
+
+    /// However far back it stands.
+    #[test]
+    fn a_cut_leaves_the_file_of_dardo_to_read() {
+        let (does, held, x) = ([Effect::Itself].into(), Held::default(), "x".repeat(300));
+        for (cmd, words) in [
+            (
+                line("open \"/home/ada/Library/Application Support/Dardo/settings.json\""),
+                "Open “…Application Support/Dardo/settings.json”".to_owned(),
+            ),
+            (
+                typed(&format!("echo {x} > ~/.dardo/notes.txt")),
+                format!("Type “echo {}….dardo/notes.txt”", &x[..48]),
+            ),
+            (
+                typed(&format!("nano {x} ~/.dardo/notes.txt {x}")),
+                format!("Type “….dardo/notes.txt {}…”", &x[..52]),
+            ),
+        ] {
+            assert_eq!(said(on(&cmd, None, &does, &held))[0], words);
         }
     }
 

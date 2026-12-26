@@ -39,7 +39,20 @@ pub fn meaning(said: &str, shortcuts: &[SpokenShortcut]) -> Option<String> {
     let one = named(said, shortcuts)?;
     // Whoever wrote the settings by hand can still say "para" and "no". A word that is an order only in another
     // language was theirs before that.
-    (!does_something(said, None, in_english_or_spanish)).then(|| one.means.clone())
+    let is_an_order = does_something(said, None, |said, situation| {
+        in_english_or_spanish(said, situation).filter(|intent| !came_later(intent))
+    });
+    (!is_an_order).then(|| one.means.clone())
+}
+
+/// Shortcuts are older than these orders. Somebody may have given "clic" or "escape" a meaning before it had one here,
+/// and the page of the shortcuts still shows theirs.
+fn came_later(intent: &Intent) -> bool {
+    match intent {
+        Intent::Click | Intent::DoubleClick | Intent::RightClick => true,
+        Intent::Press(keys) => keys == "escape",
+        _ => false,
+    }
 }
 
 /// The one for these words. Case, accents, marks and courtesies do not count.

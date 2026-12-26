@@ -426,6 +426,7 @@ impl Session {
         let is_answer = !words.is_empty() && self.goes_to_the_work(&wants, &about, By::Voice, &came).await;
         // What waited has heard it, so the app may count down again.
         self.place.client.wire.talks(Speaker::User, false);
+        self.place.client.is_understood();
         if words.is_empty() {
             self.place.orders("", By::Voice, came).fails(ENGLISH.hearing.nothing);
             self.place.error(unheard::CODE, self.place.texts().hearing.nothing);

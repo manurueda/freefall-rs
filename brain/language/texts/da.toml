@@ -358,6 +358,8 @@ record_stopped = "macOS stoppede skærmoptagelsen: {says}"
 needs_accessibility = "Tillad Tilgængelighed for at dele skærmen"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Noget beder om en adgangskode, så Dardo ser ikke på skærmen. Luk det for at fortsætte, eller sig “escape”."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "Appen forrest er optaget, og Dardo venter: Den har et felt, som ingen må se."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Dardo kigger væk: Du er i et adgangskodefelt"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1434,8 +1436,8 @@ gone = "Claude Code har din besked nu."
 
 # en: It is open.
 is_open = "Appen er åben."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Appen er åben, men bag dine vinduer. Slå “Arbejd bag mine vinduer” fra i Dardos menu for at se den."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Appen er åben, men bag dine vinduer. Slå “{switch}” fra i Dardos menu for at se den."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Jeg har kopieret et billede til din udklipsholder. Det erstattede det, du havde kopieret før."
@@ -1639,6 +1641,20 @@ today = "{number}, i dag"
 yesterday = "{number}, i går"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Not to Ana, Theo or Ada” tager alle tre af listen"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Er der måske allerede betalt, venter den på dit “yes, pay”"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Går du tilbage til en fane, ser Claude ikke kortnummeret"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Spørger ikke om en adgangskode, som browseren har udfyldt"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Skjuler adgangskoder og kort på sider på yderligere 29 sprog"
+# en: A question and its buttons are always in one language
+better.one_language = "Et spørgsmål og dets knapper er altid på samme sprog"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

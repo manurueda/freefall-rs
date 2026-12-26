@@ -141,6 +141,7 @@ impl Talk {
             pointer,
             ended: Some(ended),
         }));
+        self.client.falls_silent();
         let client = self.client.clone();
         let (said, unread) = (self.said.clone(), self.unread.clone());
         *transcribing = Some(Job::spawn(async move {
@@ -165,7 +166,9 @@ impl Talk {
 
     /// The microphone is for somebody else now.
     pub fn forget(&self) {
-        self.recording.take();
+        if !self.recording.take().samples.is_empty() {
+            self.client.is_understood();
+        }
     }
 
     /// The user stopped everything: also what they said and is not done.
@@ -174,6 +177,7 @@ impl Talk {
         self.about.take();
         if self.transcribing.take().is_some() {
             self.client.wire.talks(Speaker::User, false);
+            self.client.is_understood();
         }
     }
 }
@@ -379,6 +383,28 @@ mod tests {
         assert!(world.said.borrow().is_empty() && world.unread.borrow().is_empty());
         world.talk.end(None);
         assert_eq!(world.unread.take(), [Unheard::NoSound]);
+    }
+
+    /// A message that is about to go out waits for what they say, unless nobody will know it.
+    #[tokio::test(flavor = "local", start_paused = true)]
+    async fn they_talk_until_it_is_known_what_they_said() {
+        let speech = ScriptedRecognizer::saying(["one"]);
+        speech.delay.set(Duration::from_secs(2));
+        let world = world(&speech, false);
+        let they_talk = || world.client.they_talk().is_some();
+        assert!(!they_talk());
+        world.talk.hear(&sound(500, true));
+        assert!(they_talk());
+        world.talk.forget();
+        assert!(!they_talk(), "the microphone is for somebody else");
+        world.talk.hear(&sound(500, true));
+        world.talk.end(None);
+        sleep(Duration::from_secs(1)).await;
+        assert!(they_talk(), "it is still written down");
+        world.talk.cancel();
+        assert!(!they_talk());
+        world.talk.end(None);
+        assert!(!they_talk(), "it was a short press");
     }
 
     #[tokio::test(flavor = "local", start_paused = true)]

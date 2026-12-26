@@ -363,6 +363,8 @@ record_stopped = "macOS a oprit înregistrarea ecranului: {says}"
 needs_accessibility = "Activați Accesibilitate ca să partajați ecranul"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Ceva cere o parolă, așa că Dardo nu se uită la ecran. Închideți cererea ca să continuați sau spuneți „press escape” (apasă Esc)."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "Aplicația din prim-plan este ocupată, iar Dardo așteaptă: are un câmp pe care nu trebuie să-l vadă nimeni."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Ecran în pauză: sunteți într-un câmp de parolă"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1469,8 +1471,8 @@ gone = "Mesajul dvs. a ajuns la Claude Code."
 
 # en: It is open.
 is_open = "Este deschis."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Este deschis, dar în spatele ferestrelor dumneavoastră. Ca să îl vedeți, dezactivați „Lucrează în spatele ferestrelor mele” în meniul lui Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Este deschis, dar în spatele ferestrelor dumneavoastră. Ca să îl vedeți, dezactivați „{switch}” în meniul lui Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Am copiat o imagine în clipboard. A înlocuit ce copiaserăți înainte."
@@ -1674,6 +1676,20 @@ today = "{number}, astăzi"
 yesterday = "{number}, ieri"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "„Not to Ana, Theo or Ada” îi scoate pe toți trei de pe listă"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Dacă poate s-a plătit deja, așteaptă să spuneți „yes, pay”"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Nici la revenirea într-o filă nu vede Claude numărul cardului"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Nu cere parola pe care browserul a completat-o deja"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Ascunde parole și carduri pe pagini în încă 29 de limbi"
+# en: A question and its buttons are always in one language
+better.one_language = "O întrebare și butoanele ei sunt mereu în aceeași limbă"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

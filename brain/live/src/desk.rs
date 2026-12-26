@@ -118,6 +118,9 @@ pub struct Since {
     pub said: String,
     /// Who has theirs, and the list does not say so yet.
     pub went_to: Vec<String>,
+    /// Those of them whose chat did not say who they are. They were next on the list, and the
+    /// message can have been for another one on it.
+    pub unnamed: Vec<String>,
 }
 
 /// The user's computer and tasks, as far as Live may touch them.

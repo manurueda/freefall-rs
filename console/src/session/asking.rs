@@ -8,11 +8,12 @@
 
 use std::time::{Duration, Instant};
 
-use dardo_gate::{Matter, Question, Reply, to_pay};
+use dardo_gate::{Effect, Matter, Question, Reply, to_pay};
 use dardo_protocol::brain::{ConfirmReply, InputTextAppend};
 use dardo_protocol::{ConfirmRequest, Mode, ev};
 use dardo_text::answers::ToSay;
 use dardo_text::text::{lower, without_stop};
+use dardo_text::tongue::Tongue;
 
 use super::Client;
 use crate::safety::{EVENT_TAG, UserEvent, UserEventKind};
@@ -41,6 +42,8 @@ pub(super) const GO_BACK: Duration = Duration::from_secs(3);
 pub(super) struct Asked {
     question: Question,
     summary: String,
+    /// What `summary` is told in, and so what stands beside it.
+    tongue: Tongue,
     /// What was in front, if that was not the terminal.
     behind: Option<u64>,
     turn: Turn,
@@ -109,10 +112,11 @@ impl Client {
                 name: request.confirm_id.clone(),
                 by_itself,
                 matter,
+                does: request.does.as_deref().map(Effect::named).unwrap_or_default(),
                 tongue: self.tongue,
-                ..Question::default()
             },
             summary: request.summary.clone(),
+            tongue: self.tongue.beside(request.language.as_deref()),
             // They do it in the window that it works in.
             behind: match matter {
                 Matter::Theirs => self.over_the_terminal(),
@@ -181,6 +185,7 @@ impl Client {
         let Asked {
             question,
             summary,
+            tongue,
             turn,
             until,
             types,
@@ -188,7 +193,7 @@ impl Client {
         } = self.asked.as_ref()?;
         let now = types.unwrap_or_else(|| self.link.now());
         let left = until.saturating_duration_since(now).as_secs_f64().ceil().to_string();
-        let ([yes, no], says) = (self.what_to_type(question), &self.tongue.texts().terminal);
+        let ([yes, no], says) = (Client::what_to_type(question, *tongue), &tongue.texts().terminal);
         let line = match turn {
             // Esc twice does it too, but not on every system.
             Turn::Answer if question.by_itself => says.goes_by_itself(&no, &left, summary),
@@ -206,10 +211,10 @@ impl Client {
     }
 
     /// A yes and a no to that, in words of theirs.
-    fn what_to_type(&self, question: &Question) -> [String; 2] {
+    fn what_to_type(question: &Question, tongue: Tongue) -> [String; 2] {
         let &ToSay {
             yes, no, done, leave, ..
-        } = self.tongue.to_say();
+        } = tongue.to_say();
         let words = match question.matter {
             Matter::Theirs => [done, leave],
             _ => [yes, no],
@@ -223,10 +228,10 @@ impl Client {
         self.heed_the_user()?;
         self.sent = self.link.now();
         let waits = self.asked.as_ref().filter(|asked| asked.turn == Turn::Answer);
-        let Some(Asked { question, lasts, .. }) = waits else {
+        let Some(asked) = waits else {
             return Ok(());
         };
-        let (question, lasts) = (question.clone(), *lasts);
+        let (question, tongue, lasts) = (asked.question.clone(), asked.tongue, asked.lasts);
         self.tongue.hears(words);
         let words = in_full(words);
         match question.reply(words, Some(&question)) {
@@ -242,20 +247,22 @@ impl Client {
                 // What is still to come needs them, too.
                 self.write(&words);
             }
-            Some(Reply::Else(words)) => {
+            Some(Reply::Else(words)) if question.by_itself => {
                 // The brain stops that line, and the agent reads them.
                 self.leave_the_question();
                 self.write(&words);
             }
             Some(Reply::No | Reply::Nothing | Reply::Gone) => self.settle(false)?,
-            None => {
+            // A list of messages waits on in the brain, whatever else they ask for: whoever left
+            // the question here would never see it again.
+            Some(Reply::Else(_)) | None => {
                 // Their time begins again, for another try.
                 self.turns(Turn::Answer, lasts);
                 if !question.by_itself {
-                    let [yes, no] = self.what_to_type(&question);
+                    let [yes, no] = Client::what_to_type(&question, tongue);
                     let which = match question.matter {
-                        Matter::Money => to_pay(self.tongue),
-                        _ => self.tongue.texts().terminal.type_yes_or_no(&no, &yes),
+                        Matter::Money => to_pay(tongue),
+                        _ => tongue.texts().terminal.type_yes_or_no(&no, &yes),
                     };
                     self.words.push(which);
                 }

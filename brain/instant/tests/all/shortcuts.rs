@@ -164,6 +164,16 @@ fn they_say_what_a_word_stands_for() {
             "close everything and turn off the wifi",
             &["When I say I'm leaving, close everything and turn off the wifi."],
         ),
+        // An Italian says it once, when something is ready. Here it is "soon".
+        (
+            "pronto",
+            "abre el correo",
+            &[
+                "Cuando diga pronto, abre el correo.",
+                "Cuando diga pronto abre el correo",
+                "Cuando diga «pronto», abre el correo.",
+            ],
+        ),
         // These are for whoever keeps it to refuse.
         ("para", "cierra Safari", &["Cuando diga para, cierra Safari."]),
         ("sí", "envía el correo", &["Cuando diga sí, envía el correo."]),
@@ -179,6 +189,7 @@ fn what_could_be_something_else_is_for_the_model() {
         "Cuando lo diga Ana, envía el correo.",
         "Cuando diga algo Ana, avísame.",
         "Cuando diga ya, envía el correo.",
+        "Cuando diga ya, abre el correo.",
         "Cuando te diga ahora, pulsa enter.",
         "Cuando te diga ahora pulsa enter",
         "Cuando diga “ya”, envía el correo.",
@@ -357,7 +368,7 @@ fn half_of_the_sentence_goes_on() {
         "When I say mail",
         "Whenever I say",
     ] {
-        assert!(is_unfinished(half), "{half}");
+        assert!(is_unfinished(half, None), "{half}");
     }
     for whole in [
         "Cuando diga correo, abre Gmail.",
@@ -366,7 +377,7 @@ fn half_of_the_sentence_goes_on() {
         "Correo.",
         "Abre Gmail",
     ] {
-        assert!(!is_unfinished(whole), "{whole}");
+        assert!(!is_unfinished(whole, None), "{whole}");
     }
 }
 
@@ -479,6 +490,35 @@ fn an_order_of_its_own_is_never_a_shortcut() {
         "next",
     ] {
         assert!(!is_taken(says, Tongue::UNKNOWN), "{says}");
+    }
+}
+
+/// Somebody may have given them a meaning before they had one here, and the page goes on showing it.
+#[test]
+fn words_that_became_an_order_later_stay_the_shortcut_that_they_were() {
+    for says in [
+        "clic",
+        "clica",
+        "pincha",
+        "haz clic",
+        "doble clic",
+        "clic derecho",
+        "escape",
+        "esc",
+        "pulsa escape",
+    ] {
+        let theirs = [shortcut(says, "abre Notas")];
+        assert_eq!(meaning(says, &theirs).as_deref(), Some("abre Notas"), "{says}");
+        assert_eq!(meaning(says, &[]), None, "{says}");
+        assert!(is_taken(says, Tongue::UNKNOWN), "{says}: nobody makes a new one of it");
+    }
+    let theirs = [shortcut("clic", "press cmd+shift+4"), shortcut("pincha", "abre Gmail")];
+    for (said, means) in [("Clic.", "press cmd+shift+4"), ("Pincha, por favor.", "abre Gmail")] {
+        assert_eq!(meaning(said, &theirs).as_deref(), Some(means), "{said}");
+    }
+    // These were orders before there was any shortcut.
+    for says in ["para", "sí", "dos", "baja", "pulsa enter"] {
+        assert_eq!(meaning(says, &[shortcut(says, "abre Notas")]), None, "{says}");
     }
 }
 

@@ -360,6 +360,8 @@ record_stopped = "macOS ha interrotto la registrazione dello schermo: {says}"
 needs_accessibility = "Attiva Accessibilità per condividere lo schermo"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Qualcosa chiede una password, quindi Dardo non guarda lo schermo. Chiudi quella richiesta per continuare, o di’ “premi Esc”."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "L’app in primo piano è occupata e Dardo aspetta: ha un campo che nessuno deve vedere."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Schermo in pausa: sei in un campo per password"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1452,8 +1454,8 @@ gone = "Ora Claude Code ha il tuo messaggio."
 
 # en: It is open.
 is_open = "È aperto."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "È aperto, ma dietro le tue finestre. Per vederlo, disattiva “Lavora dietro le mie finestre” nel menu di Dardo."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "È aperto, ma dietro le tue finestre. Per vederlo, disattiva “{switch}” nel menu di Dardo."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Ho copiato un’immagine nei tuoi appunti. Ha sostituito quello che avevi copiato prima."
@@ -1657,6 +1659,20 @@ today = "{number}, oggi"
 yesterday = "{number}, ieri"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Non ad Ana, Theo o Ada” toglie tutti e tre dalla lista"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Se un pagamento è forse già partito, aspetta “sì, paga”"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Se torni a una scheda, Claude non vede il numero di carta"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Non chiede la password che il browser ha già inserito"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Nasconde password e carte nelle pagine in altre 29 lingue"
+# en: A question and its buttons are always in one language
+better.one_language = "Una domanda e i suoi pulsanti sono sempre nella stessa lingua"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

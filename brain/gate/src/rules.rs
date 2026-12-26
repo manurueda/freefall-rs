@@ -2,9 +2,11 @@
 //! ask, and lines worth a risk score.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use dardo_kernel::Platform;
 use dardo_kernel::config::RiskCheck;
+use dardo_lines::itself::names_a_file;
 use dardo_lines::keys::{has_line_break, is_modifier};
 use dardo_lines::way::titles;
 use dardo_lines::{Command, Deed, Element, Hold, Verb, quote};
@@ -13,6 +15,7 @@ use crate::agent::{Launch, join_continuations, launch};
 use crate::combos::Combos;
 use crate::deny::{deny_text, normalize_for_deny, spells_command, windows_asks, windows_deny_text};
 use crate::effect::Effect;
+use crate::fields::{in_a_quiet_app, keeps_return, return_may_send, takes_text};
 use crate::harmless::only_shows;
 use crate::keys::{Held, is_focus_key, is_safe, keys_of};
 use crate::verdict::{Action, Verdict};
@@ -50,15 +53,20 @@ impl Rules {
         if agent == Some(Launch::Unchecked) {
             return Some(Verdict::deny("starts another Dardo agent with its checks off"));
         }
+        let of_ours = names_a_file(text).then(about_a_file_of_ours);
         if windows && windows_asks(text) {
-            return Some(Verdict::confirm("changes Microsoft Defender's protection"));
+            return Some(Verdict::confirm("changes Microsoft Defender's protection").or_stricter(of_ours));
         }
         if agent == Some(Launch::Checked) {
             return Some(Verdict::confirm("starts another Dardo agent").needing_yes());
         }
         // Escape codes that spell a letter ($'\x73'udo) may hide a command
         // from the readings above, whatever the quoting around them.
-        spells_command(text).then(|| Verdict::confirm("types text spelled in escape codes").needing_yes())
+        let hides = spells_command(text).then(|| Verdict::confirm("types text spelled in escape codes").needing_yes());
+        match of_ours {
+            Some(of_ours) => Some(of_ours.or_stricter(hides)),
+            None => hides,
+        }
     }
 
     /// Never, or only after asking. `None`: the rules have nothing to say.
@@ -68,18 +76,22 @@ impl Rules {
         // or wherever the Tab went. Else it asks where a Return does (`floor`).
         let returns = has_line_break(text) && (!held.is_empty() || text.contains('\t'));
         let returns = returns.then(|| Verdict::confirm("multiline text presses Return").doing([Effect::Sends]));
+        let opens = opened(cmd).is_some_and(names_a_file).then(about_a_file_of_ours);
         let combos = self.combos();
         let chords = held
             .chords(cmd)
             .flat_map(|keys| [combos.never(&keys), combos.asks(&keys)]);
-        let all = self.text_rules(text).into_iter().chain(returns).chain(chords.flatten());
+        let by_text = self.text_rules(text).into_iter().chain(opens);
+        let all = by_text.chain(returns).chain(chords.flatten());
         all.reduce(|first, next| first.or_stricter(Some(next)))
     }
 
     /// What a command of a menu does is known by its name, which the line has when its app did not say in time what is
-    /// there, and by its keys, however it is called: "Safari beenden" is cmd+q.
+    /// there, and by its keys, however it is called: "Safari beenden" is cmd+q. Of a text see `of_return`.
     pub(crate) fn of_command(&self, cmd: &Command, on: Option<&Element>) -> Option<Verdict> {
-        let Verb::Choose(way) = &cmd.verb else { return None };
+        let Verb::Choose(way) = &cmd.verb else {
+            return self.of_return(cmd, on);
+        };
         let by_name = titles(way).last().and_then(|title| {
             let does = button_does(title)?;
             Some(Verdict::confirm(format!("chooses {}", quote(title))).doing([does]))
@@ -89,6 +101,23 @@ impl Rules {
             Some(verdict) => Some(verdict.or_stricter(by_keys)),
             None => by_keys,
         }
+    }
+
+    /// What the Return does in a text that names a file of Dardo. The rule about that answers before anybody asks the
+    /// field (`floor`), and it can be a message or a payment all the same. In a note it is neither, and an app that is
+    /// told that a text goes out expects its field to be empty then.
+    fn of_return(&self, cmd: &Command, on: Option<&Element>) -> Option<Verdict> {
+        cmd.typed().filter(|text| has_line_break(text) && names_a_file(text))?;
+        let field = on.filter(|on| takes_text(on) || keeps_return(on));
+        let sends = |field: &Element| {
+            let is_plain = self.platform == Platform::Macos || in_a_quiet_app(&[Arc::new(field.clone())]);
+            return_may_send(field, is_plain).then_some(Effect::Sends)
+        };
+        Some(Verdict {
+            // Where nobody knows the field it may be anything.
+            does: field.map(|field| sends(field).into_iter().collect()),
+            ..Verdict::confirm("presses Return behind the name of a file of Dardo itself")
+        })
     }
 
     /// Why the line, with the keys held now, quits an app or closes a window
@@ -109,7 +138,8 @@ impl Rules {
         let does = |what: Effect| verdict.does.as_ref().is_some_and(|does| does.contains(&what));
         // As the keys for it would.
         let closes = matches!(cmd.verb, Verb::Choose(_)) && does(Effect::Closes);
-        let is_ours = does(Effect::Itself);
+        // Beside another reason to ask `does` can be `None`: see `or_stricter`.
+        let is_ours = does(Effect::Itself) || cmd.typed().or(opened(cmd)).is_some_and(names_a_file);
         match self.closes(cmd, held) {
             Some(reason) => Verdict { reason, ..verdict },
             None if is_ours || closes => verdict,
@@ -148,10 +178,24 @@ impl Rules {
     }
 }
 
+/// What it may do without asking stands in one: a line about that is like a change in a window of Dardo.
+fn about_a_file_of_ours() -> Verdict {
+    let asks = Verdict::confirm("is about a file of Dardo itself");
+    asks.doing([Effect::Itself]).needing_yes()
+}
+
+/// The name in `open "..."`.
+fn opened(cmd: &Command) -> Option<&str> {
+    match &cmd.verb {
+        Verb::Open { name, .. } => Some(name),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{line, typed};
+    use crate::testing::{element, line, typed};
 
     fn rules(platform: Platform) -> Rules {
         Rules {
@@ -402,5 +446,79 @@ mod tests {
         for text in ["su\\\ndo ls", "su\\\r\ndo ls", "su\\\x0bdo ls", "sudo \\\nls"] {
             assert_eq!(says(MAC, &[], &typed(text)), "deny: dangerous shell text", "{text:?}");
         }
+    }
+
+    #[test]
+    fn a_line_about_a_file_of_dardo_waits_for_a_yes() {
+        let held = Held::default();
+        for (platform, cmd) in [
+            (MAC, line("open \"~/.config/dardo/config.toml\"")),
+            (MAC, typed(r"nano ~/Library/Application\ Support/Dardo/settings.json")),
+            (Platform::Linux, typed("nano ~/.dardo/notes.txt")),
+            (Platform::Windows, typed(r"notepad ~\.config\dardo\config.toml")),
+        ] {
+            let asks = Verdict::confirm("is about a file of Dardo itself");
+            let asks = asks.doing([Effect::Itself]).needing_yes();
+            assert_eq!(rules(platform).rule_check(&cmd, &held), Some(asks.clone()), "{cmd}");
+            let off = rules(platform).without_confirmations(&cmd, asks.clone(), &held);
+            assert_eq!(off, asks, "{cmd}");
+        }
+        for cmd in [line("open \"~/code/dardo\""), typed("nano ~/.dardorc")] {
+            assert_eq!(says(MAC, &[], &cmd), "", "{cmd}");
+        }
+    }
+
+    #[test]
+    fn its_field_says_what_a_return_behind_a_file_of_dardo_does() {
+        let (chat, form) = (element("AXTextArea", "Message"), element("AXTextField", "Reference"));
+        let note = Element {
+            app: "com.apple.Notes".into(),
+            ..element("AXTextArea", "Note")
+        };
+        let cmd = typed("The settings are in ~/.config/dardo/config.toml\n");
+        for (on, does) in [
+            (Some(&chat), Some(&[Effect::Sends][..])),
+            (Some(&form), Some(&[Effect::Sends])),
+            (Some(&note), Some(&[])),
+            // It may be anything.
+            (None, None),
+        ] {
+            let said = rules(MAC).of_command(&cmd, on).unwrap();
+            assert_eq!(said.does, does.map(|does| does.iter().copied().collect()), "{on:?}");
+        }
+        for cmd in [typed("nano ~/.dardo"), typed("Llego tarde\n"), line("press return")] {
+            assert_eq!(rules(MAC).of_command(&cmd, Some(&chat)), None, "{cmd}");
+        }
+    }
+
+    /// Neither reason makes the other one weaker: what asks about a text that they dictate goes on doing so.
+    #[test]
+    fn it_waits_beside_another_reason_to_ask_too() {
+        let held = Held::default();
+        for (platform, text, why) in [
+            (
+                Platform::Windows,
+                r"Set-MpPreference -MAPSReporting 0; notepad ~\.dardo\notes.txt",
+                "changes Microsoft Defender's protection",
+            ),
+            (
+                MAC,
+                "dardo run --text hi; nano ~/.dardo/notes.txt",
+                "starts another Dardo agent",
+            ),
+            (
+                MAC,
+                r"echo $'\x41' > ~/.dardo/notes.txt",
+                "is about a file of Dardo itself",
+            ),
+        ] {
+            let cmd = typed(text);
+            let verdict = rules(platform).rule_check(&cmd, &held).unwrap();
+            assert_eq!(verdict, Verdict::confirm(why).needing_yes(), "{text}");
+            let off = rules(platform).without_confirmations(&cmd, verdict.clone(), &held);
+            assert_eq!(off, verdict, "{text}");
+        }
+        let denied = typed("sudo nano ~/.dardo/notes.txt");
+        assert_eq!(says(MAC, &[], &denied), "deny: dangerous shell text");
     }
 }

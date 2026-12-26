@@ -351,6 +351,8 @@ record_stopped = "macOS가 화면 기록을 중단했어요: {says}"
 needs_accessibility = "화면을 공유하려면 “손쉬운 사용”을 허용하세요"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "비밀번호를 묻는 창이 떠 있어서 Dardo가 화면을 보지 않아요. 계속하려면 그 창을 닫거나 “이스케이프”라고 말하세요."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "맨 앞의 앱이 응답하지 못하고 있어서 Dardo가 기다려요. 그 앱에 아무도 보면 안 되는 칸이 있어요."
 # en: Screen paused: a password field is focused
 in_a_password_field = "비밀번호 칸이 선택되어 있어서 화면을 보지 않아요"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1397,8 +1399,8 @@ gone = "Claude Code에 메시지가 전달됐어요."
 
 # en: It is open.
 is_open = "열었어요."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "열었는데, 쓰고 있는 창들 뒤에 있어요. 보려면 Dardo 메뉴에서 “내 창 뒤에서 일하기”를 끄세요."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "열었는데, 쓰고 있는 창들 뒤에 있어요. 보려면 Dardo 메뉴에서 “{switch}”를 끄세요."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "이미지를 클립보드에 복사했어요. 전에 복사해 둔 것은 이 이미지로 바뀌었어요."
@@ -1602,6 +1604,20 @@ today = "{number}, 오늘"
 yesterday = "{number}, 어제"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“아나, 테오, 에이다한테는 보내지 마”라고 하면 셋 다 목록에서 빠져요"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "이미 결제됐을 수도 있으면 “네, 결제해 주세요”를 기다려요"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "탭으로 돌아와도 카드 번호는 Claude에게 보이지 않아요"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "브라우저가 이미 입력한 비밀번호는 다시 묻지 않아요"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "이제 29개 언어의 페이지에서도 비밀번호와 카드를 가려요"
+# en: A question and its buttons are always in one language
+better.one_language = "질문과 그 버튼은 언제나 같은 언어로 나와요"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

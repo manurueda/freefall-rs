@@ -84,12 +84,6 @@ impl App {
         }
     }
 
-    /// Of a payment that has begun: whoever could tell what comes of it is about to go. `None`: there is none.
-    pub(super) fn is_paid_or_not(&self) -> Option<&'static str> {
-        let is_paying = self.show.stage.is_paying();
-        is_paying.then(|| self.tongue.texts().payment.paid_or_not)
-    }
-
     /// Nothing of the session goes on, and nothing that it brought. Why, if it
     /// was the brain that ended it.
     pub(super) async fn leave(&mut self) -> Option<String> {
@@ -103,8 +97,9 @@ impl App {
         (self.view.doing, self.view.thinks) = (None, false);
         self.tasks.end();
         self.orders.end();
-        if let Some(unknown) = self.is_paid_or_not() {
-            self.is_not_paid(unknown);
+        // Whoever could tell what comes of a payment is about to go.
+        if self.show.stage.is_paying() {
+            self.is_not_paid(self.payment_tongue.texts().payment.paid_or_not);
         }
         let stage = &mut self.show.stage;
         stage.answered(false, now());

@@ -162,6 +162,7 @@ pub(super) fn advice(hold: Hold, texts: &Texts) -> &'static str {
     match hold {
         Hold::NoAccess => texts.needs_accessibility,
         Hold::FocusUnknown => texts.something_asks,
+        Hold::AppIsBusy => texts.app_is_busy,
         Hold::NoBounds => texts.in_a_password_field,
         Hold::PageUnknown => texts.page_unknown,
         Hold::PageTooLarge => texts.page_too_large,
@@ -193,9 +194,10 @@ mod tests {
 
     #[test]
     fn they_hear_of_a_password_field_only_when_there_is_one() {
-        const ALL: [Hold; 8] = [
+        const ALL: [Hold; 9] = [
             Hold::NoAccess,
             Hold::FocusUnknown,
+            Hold::AppIsBusy,
             Hold::NoBounds,
             Hold::PageUnknown,
             Hold::PageTooLarge,
@@ -213,6 +215,10 @@ mod tests {
             assert_eq!(advice(hold, english).contains("a password field"), is_there);
             assert_eq!(advice(hold, spanish).contains("un campo de contraseña"), is_there);
         }
+        // Nothing asks for one while a page is busy, and to close it would be the wrong thing.
+        let busy = advice(Hold::AppIsBusy, english);
+        assert!(!busy.contains("password") && !busy.contains("Close"));
+        assert!(!advice(Hold::AppIsBusy, spanish).contains("contraseña"));
         assert!(advice(Hold::PageUnknown, english).contains("Click into the page"));
         assert!(advice(Hold::CannotFollow, english).ends_with("quit and open Dardo again."));
         let hidden = advice(Hold::PageHidden, english);

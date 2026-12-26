@@ -221,8 +221,7 @@ fn may_be_to(line: &Question, words: &str) -> bool {
 /// What the `line` asks still waits after that. `None`: whoever said yes and not to what
 /// reads in the question itself what to say, and what goes by itself needs nothing.
 fn not_that(line: &Question, words: &str, tongue: Tongue) -> Option<String> {
-    let is_money = line.matter == Matter::Money;
-    if line.says_too_little(words) || is_money && line.by_itself {
+    if line.by_itself || line.says_too_little(words) {
         return None;
     }
     let texts = tongue.texts();

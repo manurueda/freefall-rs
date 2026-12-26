@@ -496,10 +496,15 @@ async fn a_job_that_was_handed_over_hears_what_they_say_to_its_line() {
                         false => desk.ask("may I press enter?"),
                     }
                     call.say().await;
-                    let is_answer = answers.is_some() || ["thanks", "step"].contains(&says);
+                    let is_none = answers.is_none() && ["thanks", "step"].contains(&says);
+                    let is_answer = answers.is_some() || is_none;
                     assert_eq!(desk.answers.take().pop(), answers, "{says}");
-                    let told = call.news().contains(&News::Answered(says.into()));
+                    let news = call.news();
+                    let told = news.contains(&News::Answered(says.into()));
                     assert_eq!(told, is_answer, "{says}: the user reads what was heard");
+                    // "Yes or no?" is for what waits for a yes. Beside a countdown nobody has to answer.
+                    let is_asked_again = news.iter().any(|news| matches!(news, News::NotThat(_)));
+                    assert_eq!(is_asked_again, is_none && !goes_by_itself, "{says}: {news:?}");
                     assert_eq!(desk.stops.get(), usize::from(says == "cancel"), "{says}");
                     let is_for_the_model = says == "save it first" && !is_answer;
                     assert_eq!(call.model.turns(), 1 + usize::from(is_for_the_model), "{says}");

@@ -358,6 +358,8 @@ record_stopped = "macOS એ તેને અટકાવ્યું: {says}"
 needs_accessibility = "સ્ક્રીન શેર કરવા માટે Accessibility ની મંજૂરી આપો"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "કંઈક પાસવર્ડ માગે છે, તેથી Dardo સ્ક્રીન જોતું નથી. આગળ વધવા માટે તેને બંધ કરો, અથવા “escape” બોલો."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "સામેની ઍપ વ્યસ્ત છે, તેથી Dardo રાહ જુએ છે: તેમાં એક એવું ફીલ્ડ છે જે કોઈએ જોવું ન જોઈએ."
 # en: Screen paused: a password field is focused
 in_a_password_field = "સ્ક્રીન જોવાનું અટકેલું છે: તમે પાસવર્ડ ફીલ્ડમાં છો"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1434,8 +1436,8 @@ gone = "Claude Code ને તમારો મેસેજ મળી ગયો �
 
 # en: It is open.
 is_open = "તે ખૂલી ગયું છે."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "તે ખૂલી ગયું છે, પણ તમારી વિન્ડોની પાછળ છે. તેને જોવા માટે Dardo ના મેનૂમાં “મારી વિન્ડોની પાછળ કામ કરો” બંધ કરો."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "તે ખૂલી ગયું છે, પણ તમારી વિન્ડોની પાછળ છે. તેને જોવા માટે Dardo ના મેનૂમાં “{switch}” બંધ કરો."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "મેં તમારા ક્લિપબોર્ડમાં એક ફોટો કૉપિ કર્યો છે. તમે પહેલાં જે કૉપિ કર્યું હતું તેની જગ્યાએ હવે આ ફોટો છે."
@@ -1639,6 +1641,20 @@ today = "{number}, આજે"
 yesterday = "{number}, ગઈકાલે"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Not to Ana, Theo or Ada” કહો તો ત્રણેય યાદીમાંથી નીકળી જાય છે"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "પેમેન્ટ કદાચ થઈ ગયું હોય, તો તમારા “yes, pay” ની રાહ જુએ છે"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "ટૅબ પર પાછા ફરો ત્યારે પણ Claude ને કાર્ડ નંબર દેખાતો નથી"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "બ્રાઉઝરે ભરી દીધેલો પાસવર્ડ હવે માંગતું નથી"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "વધુ 29 ભાષાનાં પેજ પર પાસવર્ડ અને કાર્ડ છુપાવે છે"
+# en: A question and its buttons are always in one language
+better.one_language = "પ્રશ્ન અને તેનાં બટન હંમેશાં એક જ ભાષામાં હોય છે"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

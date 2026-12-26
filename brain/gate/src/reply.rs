@@ -404,6 +404,10 @@ mod tests {
             (&[Sends], "Pulsa enter.", true),
             (&[Sends], "Bórralo.", false),
             (&[Sends], "Sí, bórralo.", false),
+            // In Spain that is "go on", too.
+            (&[Sends], "Tira.", true),
+            (&[SignsIn], "Vale, tira.", true),
+            (&[Sends], "Sí, tíralo.", false),
             (&[Sends], "Delete it.", false),
             (&[Sends], "Ciérralo.", false),
             (&[SignsIn], "Cancel my order.", false),
@@ -437,6 +441,81 @@ mod tests {
                 let is = other.filter(|_| by_itself && !is_yes);
                 assert_eq!(now.reply(words, Some(&before)), is, "{does:?}: {words}");
             }
+        }
+    }
+
+    /// "J'envoie le message à Theo", and their "oui, envoie-le" stopped it.
+    #[test]
+    fn a_word_for_sending_is_a_yes_to_what_sends_in_every_language() {
+        use Effect::{Closes, Deletes, Leaves, Pays, Sends};
+        let asks = |matter, by_itself, does: &[Effect]| Question {
+            name: "ask_2".into(),
+            by_itself,
+            matter,
+            does: does.iter().copied().collect(),
+            ..Question::default()
+        };
+        let list = |talked_since| asks(Matter::Messages { talked_since }, false, &[]);
+        let says = |question: &Question, words: &str| question.reply(words, Some(question));
+        for words in [
+            "Oui, envoie-le.",
+            "Oui, envoie-les.",
+            "Ja, schick sie ab.",
+            "Sì, inviale, grazie.",
+            "Sim, pode mandar.",
+            "Ja, verstuur maar.",
+            "Tak, wyślij je.",
+            "Ναι, στείλε το.",
+            "نعم، أرسله.",
+            "はい、送って。",
+            "네, 보내 주세요.",
+            "好的，发吧。",
+            "Vâng, gửi luôn đi.",
+        ] {
+            for question in [
+                asks(Matter::Line, false, &[Sends]),
+                asks(Matter::Line, true, &[Sends]),
+                list(false),
+                list(true),
+            ] {
+                assert_eq!(says(&question, words), Some(Reply::Yes), "{question:?}: {words}");
+                assert!(question.stays_or_goes(words), "{question:?}: {words}");
+                // They began before it was there.
+                assert_eq!(question.reply(words, None), None, "{question:?}: {words}");
+            }
+            // It takes something away, it is money, or nobody knows what it does.
+            for (matter, does) in [
+                (Matter::Line, &[Deletes][..]),
+                (Matter::Line, &[Sends, Deletes]),
+                (Matter::Line, &[Sends, Closes]),
+                (Matter::Line, &[Leaves]),
+                (Matter::Line, &[Sends, Pays]),
+                (Matter::Line, &[]),
+                (Matter::Money, &[Sends, Pays]),
+                (Matter::Theirs, &[]),
+            ] {
+                for by_itself in [false, true] {
+                    let reply = says(&asks(matter, by_itself, does), words);
+                    assert!(
+                        !reply.is_some_and(|reply| reply.is_a_yes()),
+                        "{matter:?} {does:?}: {words}"
+                    );
+                }
+            }
+            // When nothing waits it is a request.
+            assert!(!is_an_answer(words) && !is_yes_or_no(words), "{words}");
+        }
+        for words in [
+            "Oui, envoie-les à Nora.",
+            "Ja, schick sie an Nora.",
+            "Ja, schick sie nicht.",
+            "Schick mir das.",
+        ] {
+            for question in [asks(Matter::Line, false, &[Sends]), list(false), list(true)] {
+                assert_eq!(says(&question, words), None, "{question:?}: {words}");
+            }
+            let other = Some(Reply::Else(words.into()));
+            assert_eq!(says(&asks(Matter::Line, true, &[Sends]), words), other, "{words}");
         }
     }
 

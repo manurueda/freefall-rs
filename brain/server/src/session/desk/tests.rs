@@ -206,6 +206,21 @@ async fn an_order_that_says_it_all_runs_by_itself() {
     assert_eq!(busy, Ordered::Failed(BUSY.into()));
 }
 
+/// In German "an" ends a whole order, and in English a name comes after it.
+#[tokio::test(flavor = "local", start_paused = true)]
+async fn what_goes_on_is_told_by_the_language_that_they_speak() {
+    for (tongue, whole, half) in [
+        (Tongue::chosen("de", &[]), "Mach das Licht an.", "Schreib Ana und"),
+        (Tongue::ENGLISH, "Schreib Ana und", "Mach das Licht an."),
+    ] {
+        let config = config();
+        *config.tongue.lock() = tongue;
+        let (world, live) = world(json!({}), config);
+        let desk = desk(&world, &live).await;
+        assert!(desk.is_unfinished(half) && !desk.is_unfinished(whole), "{tongue:?}");
+    }
+}
+
 #[tokio::test(flavor = "local", start_paused = true)]
 async fn a_cancel_takes_away_what_an_app_asks() {
     let (world, live) = world(json!({"mode": "drive", "capabilities": ["cancel"]}), config());

@@ -358,6 +358,8 @@ record_stopped = "macOS heeft de schermopname gestopt: {says}"
 needs_accessibility = "Sta Toegankelijkheid toe om het scherm te delen"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Iets vraagt om een wachtwoord, dus kijkt Dardo niet naar het scherm. Sluit het om verder te gaan, of zeg ‘escape’."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "De app vooraan is bezig en Dardo wacht: er zit een veld in dat niemand mag zien."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Dardo kijkt weg: je zit in een wachtwoordveld"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1434,8 +1436,8 @@ gone = "Claude Code heeft je bericht nu."
 
 # en: It is open.
 is_open = "Het is open."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "Het is open, maar achter je vensters. Zet ‘Werk achter mijn vensters’ uit in het menu van Dardo om het te zien."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "Het is open, maar achter je vensters. Zet ‘{switch}’ uit in het menu van Dardo om het te zien."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "Ik heb een afbeelding naar je klembord gekopieerd. Die vervangt wat je eerder had gekopieerd."
@@ -1639,6 +1641,20 @@ today = "{number}, vandaag"
 yesterday = "{number}, gisteren"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "‘Niet aan Ana, Theo of Ada’ haalt alle drie van de lijst"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Misschien al betaald? Dan wacht hij op ‘ja, betaal maar’"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Ook terug op een tabblad ziet Claude geen kaartnummer"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Vraagt niet om een wachtwoord dat je browser al invulde"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Verbergt wachtwoord en bankpas op pagina’s in nog 29 talen"
+# en: A question and its buttons are always in one language
+better.one_language = "Een vraag en de knoppen erbij zijn altijd in dezelfde taal"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

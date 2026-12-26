@@ -1,12 +1,16 @@
-//! Dardo as one more app: how its elements say whose they are, and what `open` calls a window of it: "Dardo
-//! settings", "el historial de Dardo", "Dardoの設定".
+//! Dardo as one more app: how its elements say whose they are, what `open` calls a window of it ("Dardo settings", "el
+//! historial de Dardo", "Dardoの設定"), and where its files are.
+
+use std::sync::LazyLock;
 
 use dardo_language::{Texts, Written};
+use dardo_text::pattern::{Pattern, group};
 use dardo_text::text::{len, strip};
-use dardo_text::unicode::lower_without_marks;
+use dardo_text::unicode::{casefold, lower_without_marks};
 
 use crate::called::{fit, plain};
 use crate::kind::named;
+use crate::links::decoded;
 use crate::settings::SETTINGS;
 
 /// What people call it, in small letters.
@@ -112,6 +116,25 @@ fn titles(texts: &Texts) -> [(&'static str, Part); 6] {
         (window.news, Part::News),
         (texts.list.title, Part::ToDo),
     ]
+}
+
+/// Whether a text names, by its path, a folder where Dardo keeps what is its own, or something in there: what it may do
+/// without asking, and what it has recorded. The address of a page never does, whatever stands in it.
+pub fn names_a_file(text: &str) -> bool {
+    // It ends where no address goes on: at a space, a quote, or a sign of the terminal.
+    static ADDRESS: LazyLock<Pattern> = LazyLock::new(|| Pattern::plain(r#"(https?|file):[^\s"'<>|`]*"#));
+    // Whole parts of a path: ".dardorc" and ".Dardo.app.installing" are something else, and a full stop can end the
+    // sentence. A terminal has a backslash before the space.
+    static FOLDER: LazyLock<Pattern> = LazyLock::new(|| {
+        Pattern::plain(r"(?<![\w.-])(?:(?:application\\* support|\.config)[/\\]+dardo|\.dardo)(?!\.*[\w-])")
+    });
+    let text = ADDRESS.replace(&casefold(text), |found| match group(found, 1) {
+        "file" => decoded(group(found, 0)).unwrap_or_else(|| group(found, 0).into()),
+        _ => String::new(),
+    });
+    let text = text.replace(['"', '\''], "");
+    // Every line that types is read here, and hardly any goes on.
+    text.contains(NAME) && FOLDER.is_in(&text)
 }
 
 #[cfg(test)]
@@ -258,6 +281,58 @@ mod tests {
             "https://dardo.example/settings",
         ] {
             assert_eq!(part_of(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_file_of_dardo_goes_by_its_path() {
+        for text in [
+            "~/.dardo",
+            "~/.dardo/",
+            "~/.dardo/notes.txt",
+            "~/.config/dardo",
+            "~/.config/dardo/config.toml",
+            "~/Library/Application Support/Dardo",
+            "/home/ada/Library/Application Support/Dardo/settings.json",
+            "/HOME/ADA/.DARDO",
+            "~/library/application support/dardo/settings.json",
+            // In a terminal.
+            r"nano ~/Library/Application\ Support/Dardo/settings.json",
+            r#"nano ~/Library/"Application Support"/Dardo/settings.json"#,
+            "nano '/home/ada/Library/Application Support/Dardo/settings.json'",
+            "echo 'pays = true'>~/.config/dardo/config.toml",
+            "cd ~; ls .dardo",
+            r"notepad ~\.config\dardo\config.toml",
+            r"dir .config\dardo",
+            // The address of a file.
+            "file:///home/ada/.config/dardo/config.toml",
+            "FILE:///home/ada/Library/Application%20Support/Dardo/settings.json",
+            "file:///home/ada/.dardo/100%.txt",
+            // In a sentence, and beside the address of a page.
+            "It is in ~/.config/dardo.",
+            "curl https://example.com/new.toml>~/.config/dardo/config.toml",
+        ] {
+            assert!(names_a_file(text), "{text}");
+        }
+        for text in [
+            "",
+            "dardo",
+            "Dardo hears you",
+            "~/code/dardo",
+            "brain/dardo",
+            "~/.dardorc",
+            "~/.dardo-old/notes.txt",
+            "trains.dardo",
+            ".Dardo.app.installing",
+            "~/Library/Application Support/Dardos",
+            "~/Library/Application Support/Trains/dardo",
+            "~/.config/trains/config.toml",
+            "https://example.com/dardo",
+            "https://example.com/.config/dardo/config.toml",
+            "HTTP://example.com/.dardo/",
+            "example.com/.config-dardo",
+        ] {
+            assert!(!names_a_file(text), "{text}");
         }
     }
 }

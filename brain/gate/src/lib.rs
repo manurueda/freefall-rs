@@ -11,7 +11,8 @@
 //! words that name what is pressed (`question`), and what pays always is. When
 //! something cannot be known, it is one, too. Writing into a text field never is,
 //! whatever the field is called: sending it is. So a button like "Reply" asks only
-//! when something is written (`draft`).
+//! when something is written (`draft`), and in the window for a new post only the one
+//! that posts it does (`only_helps_to_write`).
 //!
 //! The user says what becomes of a question (`Asks`): it waits for a yes, or they
 //! are only told, and the line runs unless they say no. "Yes to all" and "don't ask me
@@ -67,6 +68,7 @@ mod reply;
 mod risk;
 mod rows;
 pub mod rules;
+mod said_no;
 mod scripts;
 mod several;
 mod shop;
@@ -96,7 +98,8 @@ pub use keyboard::Keyboard;
 pub use person::asks_for_a_person;
 pub use question::to_pay;
 pub use reply::{Matter, Question, Reply, is_an_answer, is_yes_or_no};
-pub use several::{Others, takes_off, what_of_the_others};
+pub use said_no::{NOT_CONFIRMED, STOPPED, who_said_no};
+pub use several::{Others, is_a_bare_no, takes_off, takes_off_the_list, what_of_the_others};
 pub use stays::{Takes, copies, takes};
 pub use still::{costs_the_same, is_still};
 pub use sum::{is_another_try, pays_for, says_how_it_pays};

@@ -48,6 +48,8 @@ mod taught;
 mod to_do;
 mod words;
 
+/// For the app, which does not know the gate.
+pub use dardo_gate::who_said_no;
 pub use dictation::{Dictation, is_unfinished};
 pub use first::first_step;
 pub use in_english::warm;

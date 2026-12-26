@@ -358,6 +358,8 @@ record_stopped = "macOS அதை நிறுத்திவிட்டது:
 needs_accessibility = "திரையைப் பகிர Accessibility அனுமதி தேவை"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "ஏதோ ஒன்று பாஸ்வேர்ட் கேட்பதால் Dardo திரையைப் பார்க்கவில்லை. தொடர அதை மூடுங்கள், அல்லது “escape” என்று சொல்லுங்கள்."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "முன்னால் உள்ள ஆப் பிஸியாக உள்ளது, அதனால் Dardo காத்திருக்கிறது: யாரும் பார்க்கக் கூடாத ஒரு பெட்டி அதில் உள்ளது."
 # en: Screen paused: a password field is focused
 in_a_password_field = "பாஸ்வேர்ட் பெட்டி: திரையைப் பார்க்காது"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1434,8 +1436,8 @@ gone = "உங்கள் மெசேஜ் இப்போது Claude Code-
 
 # en: It is open.
 is_open = "அது திறந்துள்ளது."
-# en: It is open, but behind your windows. To see it, turn “Work behind my windows” off in the menu of Dardo.
-is_open_behind = "அது திறந்துள்ளது, ஆனால் உங்கள் விண்டோக்களின் பின்னால். அதைப் பார்க்க, Dardo மெனுவில் “விண்டோக்களின் பின்னால் வேலை செய்” என்பதை அணையுங்கள்."
+# en: It is open, but behind your windows. To see it, turn “{switch}” off in the menu of Dardo.
+is_open_behind = "அது திறந்துள்ளது, ஆனால் உங்கள் விண்டோக்களின் பின்னால். அதைப் பார்க்க, Dardo மெனுவில் “{switch}” என்பதை அணையுங்கள்."
 
 # en: I copied a picture to your clipboard. It replaced what you had copied before.
 copied_a_picture = "ஒரு படத்தை உங்கள் கிளிப்போர்டுக்கு நகலெடுத்தேன். நீங்கள் முன்பு நகலெடுத்தது இப்போது அதில் இல்லை."
@@ -1639,6 +1641,20 @@ today = "{number}, இன்று"
 yesterday = "{number}, நேற்று"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Not to Ana, Theo or Ada” மூவரையும் பட்டியலில் நீக்கும்"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "செலுத்தியிருக்கலாம் எனில் “yes, pay”-க்குக் காத்திருக்கும்"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "டேபுக்குத் திரும்பினாலும் கார்டு எண்ணை Claude பார்க்காது"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "பிரவுசர் நிரப்பிய பாஸ்வேர்டை மீண்டும் கேட்காது"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "மேலும் 29 மொழிப் பக்கங்களில் பாஸ்வேர்ட், கார்டை மறைக்கும்"
+# en: A question and its buttons are always in one language
+better.one_language = "கேள்வியும் அதன் பட்டன்களும் எப்போதும் ஒரே மொழியில்"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

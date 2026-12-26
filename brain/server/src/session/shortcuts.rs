@@ -1,10 +1,11 @@
 //! Shortcuts of the user's own: what they stand for, and how somebody gets one.
 //! The user says so, or a model writes it for them.
 
+use std::future::pending;
 use std::rc::Rc;
 
 use dardo_data::End;
-use dardo_gate::AskedFor;
+use dardo_gate::{AskedFor, Effects};
 use dardo_instant::{already_means, is_taken, meaning, named, put, shortcut, taught, why_taken};
 use dardo_kernel::config::{SpokenShortcut, SpokenShortcuts};
 use dardo_kernel::job::unless;
@@ -50,7 +51,8 @@ impl Lesson {
         let new = self.new;
         let tongue = place.tongue().then(self.tongue);
         let (own, texts) = (&place.config.shortcuts, tongue.texts());
-        if is_taken(&new.says, tongue) {
+        // Theirs can be older than an order with that name, and it still works.
+        if means(&new.says, place).is_none() && is_taken(&new.says, tongue) {
             return Ordered::Failed(why_taken(&new.says, texts));
         }
         let before = named(&new.says, &own.list()).cloned();
@@ -59,7 +61,10 @@ impl Lesson {
                 // Whoever acts may ask them something, too.
                 return Ordered::Failed(already_means(&before, texts));
             };
-            let reply = place.client.confirm(None, change_it(&before, texts), false);
+            let question = (change_it(&before, texts), tongue);
+            let reply = place
+                .client
+                .asks(None, question, false, None, Effects::new(), pending());
             if !unless(turn.stopped(), reply).await.is_ok_and(|reply| reply.is_a_yes()) {
                 return Ordered::Nothing;
             }
@@ -145,7 +150,7 @@ mod tests {
     use dardo_kernel::testing::ScriptedModel;
     use dardo_live::News;
     use serde_json::json;
-    use tokio::time::sleep;
+    use tokio::time::{sleep, timeout};
 
     use super::*;
     use crate::session::live::testing::{config, desk};
@@ -225,6 +230,42 @@ mod tests {
             assert_eq!(ended(&world)[0], if changed { "done" } else { "stopped" }, "{answer}");
             assert!(!world.place.floor.is_busy(), "{answer}");
         }
+    }
+
+    /// They paused in the middle, and the end of it alone is in English.
+    #[tokio::test(flavor = "local", start_paused = true)]
+    async fn the_question_about_a_lesson_says_the_language_of_all_of_it() {
+        let world = World::with(json!({"mode": "drive"}), ScriptedModel::new([""; 0]), config());
+        world
+            .place
+            .config
+            .shortcuts
+            .set(vec![one("mi agenda", "abre Calendar")], true);
+        let live = world.session.live.clone();
+        let desk = desk(&world, &live).await;
+        for words in ["Cuando diga mi agenda,", "open Notes."] {
+            desk.tell(News::Heard {
+                words: words.into(),
+                means: None,
+                complete: true,
+                goes_on: false,
+                stops: false,
+            });
+        }
+        let lesson = desk.order("Cuando diga mi agenda, open Notes.").unwrap();
+        let waits = timeout(Duration::from_secs(1), lesson.run).await;
+        assert!(waits.is_err(), "{waits:?}");
+        let asked = &world.app.heard("confirm.request")[0];
+        assert_eq!(asked["summary"], "«Mi agenda» significa «abre Calendar». ¿Lo cambio?");
+        assert_eq!(asked["language"], "es");
+    }
+
+    #[tokio::test(flavor = "local", start_paused = true)]
+    async fn one_that_is_older_than_the_order_of_that_name_changes_too() {
+        let world = world(Some(one("clic", "abre Calendar")));
+        says(&world, "Cuando diga clic, abre Notas.", false).await;
+        says(&world, "sí", false).await;
+        assert_eq!(world.place.config.shortcuts.list(), [one("clic", "abre Notas")]);
     }
 
     #[tokio::test(flavor = "local", start_paused = true)]

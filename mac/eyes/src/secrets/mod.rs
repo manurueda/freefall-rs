@@ -5,11 +5,13 @@
 //! moment than the picture, so it needs one from before that says the same.
 //! The other fields are looked for now and then: they show only dots, and an
 //! app can have too many elements to be sure. Of the few that show what is in
-//! them, as the number of a card, it is asked with every picture where they are.
+//! them, as the number of a card, it is asked with every picture where they are,
+//! and [`tabs`] knows whether their page is in front.
 //! All that is about the app in front. [`behind`] has those of the others.
 
 mod ask;
 mod behind;
+mod busy;
 mod focus;
 mod front;
 mod mac;
@@ -20,6 +22,7 @@ pub(crate) mod played;
 mod probe;
 mod scan;
 mod shown;
+mod tabs;
 mod trees;
 
 use std::time::{Duration, Instant};
@@ -63,7 +66,7 @@ pub(crate) trait Looker {
 
 /// What is asked for one picture.
 pub(crate) struct Look {
-    /// [`Hold::FocusUnknown`] when an app does not say so in time.
+    /// [`Hold::FocusUnknown`] or [`Hold::AppIsBusy`] when an app does not say so in time.
     pub focus: Focus,
     /// Where the fields are now that hide something and can be read, in the
     /// same order as long as they are the same.
@@ -83,17 +86,32 @@ pub(crate) enum Errand {
 /// What came of an [`Errand`].
 #[derive(Clone)]
 pub(crate) enum Found {
-    Fields(i32, Vec<Rect>),
+    Fields {
+        app: i32,
+        with_dots: Vec<Rect>,
+        /// Another one can be read, and no picture knew of it.
+        is_new: bool,
+    },
     /// `None`: that app did not say.
     Behind(i32, Option<Vec<Placed>>),
     InPage(Handle, Page),
 }
 
+/// What it says of the pictures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Learned {
+    Nothing,
+    /// Those that a page held can leave now.
+    CanLeave,
+    /// The last one may show something that is to be hidden.
+    HidesMore,
+}
+
 /// Every field of an app that hides something, for whoever draws over it.
 pub(crate) fn fields_of(app: &Handle, is_late: &dyn Fn() -> bool) -> Vec<Rect> {
     let shown = Shown::new();
-    let with_dots = scan::scan(app, Budget::new(2 * scan::ELEMENTS, is_late), &shown);
-    let open = shown.open(app.pid()).unwrap_or_default();
+    let (with_dots, _) = scan::scan(app, Budget::new(2 * scan::ELEMENTS, is_late), &shown);
+    let open = shown.open(app).unwrap_or_default();
     with_dots.into_iter().chain(open).collect()
 }
 
@@ -152,7 +170,7 @@ impl Secrets {
             Focus::Password(field) => (Some(field), None),
             Focus::Page(page) => (None, self.hold_of(page, now, looker)),
             // It says nothing about any moment.
-            Focus::Unsure(Hold::FocusUnknown) => return Err(Hold::FocusUnknown),
+            Focus::Unsure(hold @ (Hold::FocusUnknown | Hold::AppIsBusy)) => return Err(hold),
             Focus::Unsure(hold) => return self.doubt(hold),
             Focus::HiddenPage(_) => return self.doubt(Hold::PageHidden),
         };
@@ -211,25 +229,34 @@ impl Secrets {
         Err(hold)
     }
 
-    /// Whether pictures that this page held can leave now.
-    pub fn learn(&mut self, found: Found, now: Instant) -> bool {
+    pub fn learn(&mut self, found: Found, now: Instant) -> Learned {
         match found {
-            Found::Fields(app, fields) => {
+            Found::Fields { app, with_dots, is_new } => {
                 self.awaited = self.awaited.saturating_sub(1);
-                self.scan = Some(LastScan { app, fields, at: now });
-                false
+                self.scan = Some(LastScan {
+                    app,
+                    fields: with_dots,
+                    at: now,
+                });
+                match is_new {
+                    true => Learned::HidesMore,
+                    false => Learned::Nothing,
+                }
             }
             Found::Behind(app, fields) => {
                 self.awaited = self.awaited.saturating_sub(1);
                 self.behind.saw(app, fields);
-                false
+                Learned::Nothing
             }
             Found::InPage(page, found) => {
                 if let Some(known) = self.pages.iter_mut().find(|known| known.page.is(&*page)) {
                     known.is_checking = false;
                     known.last = Some((found, now));
                 }
-                found == Page::Clean
+                match found {
+                    Page::Clean => Learned::CanLeave,
+                    Page::HasPassword | Page::TooLarge | Page::Unknown => Learned::Nothing,
+                }
             }
         }
     }
@@ -290,6 +317,15 @@ pub(crate) mod testing {
     use std::mem;
 
     use super::*;
+
+    /// What a look through the app in front tells, when the pictures know all that can be read.
+    pub(crate) fn found_in_front(app: i32, with_dots: &[Rect]) -> Found {
+        Found::Fields {
+            app,
+            with_dots: with_dots.to_vec(),
+            is_new: false,
+        }
+    }
 
     /// What a look through an app behind tells of one field.
     pub(crate) fn found_behind(app: i32, field: Rect, windows: &[Window]) -> Found {
@@ -359,7 +395,7 @@ mod tests {
 
     use dardo_system::testing::FakeElement;
 
-    use super::testing::FakeLooker;
+    use super::testing::{FakeLooker, found_in_front};
     use super::*;
 
     const APP: i32 = 42;
@@ -402,8 +438,7 @@ mod tests {
         }
 
         fn scanned(&mut self, seconds: f64, app: i32, fields: &[Rect]) {
-            let found = Found::Fields(app, fields.to_vec());
-            self.secrets.learn(found, self.at(seconds));
+            self.secrets.learn(found_in_front(app, fields), self.at(seconds));
         }
 
         fn checked(&mut self, seconds: f64, page: &Handle, found: Page) {
@@ -532,7 +567,7 @@ mod tests {
     #[test]
     fn every_doubt_about_the_keys_holds_and_nothing_else_is_asked() {
         let mut pictures = Pictures::new();
-        for hold in [Hold::FocusUnknown, Hold::NoBounds, Hold::NoAccess] {
+        for hold in [Hold::FocusUnknown, Hold::AppIsBusy, Hold::NoBounds, Hold::NoAccess] {
             assert_eq!(pictures.take(0.0, Focus::Unsure(hold), APP), Err(hold));
         }
         assert_eq!(pictures.take(0.0, Focus::HiddenPage(APP), APP), Err(Hold::PageHidden));
@@ -558,8 +593,10 @@ mod tests {
         );
         assert_eq!(pictures.take(1.0, Focus::Harmless, APP), Ok(vec![]));
         // An app that did not answer at all takes nothing back.
-        assert_eq!(pictures.take(1.5, Focus::Unsure(Hold::FocusUnknown), APP), LATE);
-        assert_eq!(pictures.take(2.0, Focus::Harmless, APP), Ok(vec![]));
+        for hold in [Hold::FocusUnknown, Hold::AppIsBusy] {
+            assert_eq!(pictures.take(1.5, Focus::Unsure(hold), APP), Err(hold));
+            assert_eq!(pictures.take(2.0, Focus::Harmless, APP), Ok(vec![]), "{hold:?}");
+        }
 
         assert_eq!(pictures.take(2.5, Focus::Password(FOCUSED), APP), LATE);
         assert_eq!(pictures.take(3.0, Focus::Password(FOCUSED), APP), Ok(vec![FOCUSED]));
