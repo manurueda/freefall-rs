@@ -61,6 +61,13 @@ static SENDS: LazyLock<Regex> = LazyLock::new(|| any_of(tables::SENDS, tables::S
 static PAGES: LazyLock<Regex> =
     LazyLock::new(|| compile(&format!(r"\A(?:{})\Z", tables::PAGES.join("|")), IGNORE_CASE));
 
+/// Before a sum. The wide one is that of Japanese pages, here and below.
+pub(crate) const PLUS: [char; 2] = ['+', '＋'];
+/// Between two numbers each of them is a dash.
+const MINUS: [char; 4] = ['-', '−', '–', '－'];
+/// Before a sum they are a minus on Japanese pages, and never a dash.
+const TRIANGLES: [char; 2] = ['▲', '△'];
+
 /// Any of the words in `whole` on their own, or any in `anywhere`.
 fn any_of(whole: &[&str], anywhere: &[&str], flags: Flags) -> Regex {
     let (whole, anywhere) = (whole.join("|"), anywhere.join("|"));
@@ -210,22 +217,51 @@ pub(crate) fn has_an_amount(text: &str) -> bool {
     AMOUNT.is_match(text)
 }
 
-/// It has a sum with a minus, as "Gift card −20,00 €" and "€ -20,00". "18 - 25 €" has none, and "Express - 9,90 €" has
-/// none either: what stands apart from the number is a dash, unless nothing is before it. So it is behind a sum, as in
-/// "4,95 € - 3 a 5 días".
+/// What stands before the first amount in a text. All of it, when there is none.
+pub(crate) fn before_an_amount(text: &str) -> &str {
+    AMOUNT.find(text).map_or(text, |sum| &text[..sum.start()])
+}
+
+/// A number with one of these signs between it and its currency: "€ -20,00".
+fn behind_its_currency(signs: &[char]) -> Regex {
+    let (currencies, signs) = (tables::CURRENCY_SIGNS, String::from_iter(signs));
+    build(&format!(r"(?:^|[^\d\s])\s*[{currencies}]\s?[{signs}]\s?\d"))
+}
+
+/// It has a sum with a minus, as "Gift card −20,00 €" and "€ -20,00", or it is one in brackets, as bookkeepers write it:
+/// "(20,00 €)". "18 - 25 €" has none, and "Express - 9,90 €" has none either: what stands apart from the number is a dash,
+/// unless nothing is before it. So it is behind a sum, as in "4,95 € - 3 a 5 días".
 pub(crate) fn takes_off(text: &str) -> bool {
-    static BEHIND_ITS_SIGN: LazyLock<Regex> =
-        LazyLock::new(|| build(&format!(r"(?:^|[^\d\s])\s*[{}]\s?[-−–]\s?\d", tables::CURRENCY_SIGNS)));
+    static BEHIND_ITS_CURRENCY: LazyLock<Regex> =
+        LazyLock::new(|| behind_its_currency(&[&MINUS[..], &TRIANGLES].concat()));
     let is_less = |before: &str| {
         let sign = before.trim_end();
         let is_apart = sign.len() < before.len();
-        let first = sign.strip_suffix(['-', '−', '–']);
-        first.is_some_and(|first| match is_apart {
+        let first = sign.strip_suffix(MINUS);
+        let is_a_minus = first.is_some_and(|first| match is_apart {
             true => first.trim().is_empty(),
             false => !first.ends_with(char::is_numeric),
-        })
+        });
+        is_a_minus || sign.ends_with(TRIANGLES)
     };
-    BEHIND_ITS_SIGN.is_match(text) || AMOUNT.find_iter(text).any(|sum| is_less(&text[..sum.start()]))
+    let in_brackets = text
+        .strip_prefix(['(', '（'])
+        .and_then(|text| text.strip_suffix([')', '）']));
+    in_brackets.map(str::trim).is_some_and(|sum| amount(sum) == Some(sum))
+        || BEHIND_ITS_CURRENCY.is_match(text)
+        || AMOUNT.find_iter(text).any(|sum| is_less(&text[..sum.start()]))
+}
+
+/// It is a minus and nothing else.
+pub(crate) fn is_a_minus(text: &str) -> bool {
+    text.strip_suffix(MINUS).or(text.strip_suffix(TRIANGLES)) == Some("")
+}
+
+/// It has a sum with a plus right before it, as "Delivery +4,95 €" and "€ +4,95".
+pub(crate) fn adds(text: &str) -> bool {
+    static BEHIND_ITS_CURRENCY: LazyLock<Regex> = LazyLock::new(|| behind_its_currency(&PLUS));
+    let is_more = |before: &str| before.trim_end().ends_with(PLUS);
+    BEHIND_ITS_CURRENCY.is_match(text) || AMOUNT.find_iter(text).any(|sum| is_more(&text[..sum.start()]))
 }
 
 /// Nobody pays "0,00 €", and what they say yes to there comes later.
