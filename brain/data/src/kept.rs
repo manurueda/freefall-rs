@@ -11,7 +11,8 @@ use dardo_lines::links::is_link;
 use dardo_lines::{drawing, is_verb, quote, said, verb_of};
 use dardo_planner::without_tabs;
 use dardo_text::pattern::{Flags, Pattern, group};
-use dardo_text::text::{len, prefix, squash, strip};
+use dardo_text::text::{digit_value, len, prefix, squash, strip};
+use dardo_text::unicode::is_letter;
 
 /// They say where they do something or to what, by its place or its name.
 const NAMING: [&str; 16] = [
@@ -139,12 +140,46 @@ pub fn without_texts(why: &str, lines: &[String]) -> String {
     without(why, lines.iter().filter_map(text).collect())
 }
 
-/// These texts are only counted in it. Two letters are in every other word.
+/// These texts are only counted in it, but not where one is a part of a longer
+/// word, as "inv" is of "invoice". Two letters are in every other word.
 pub fn without(words: &str, mut texts: Vec<String>) -> String {
     texts.retain(|text| len(text) > 2);
     texts.sort_by_key(|text| Reverse(len(text)));
-    let counted = |words: String, text: &String| words.replace(text, &letters(text));
+    let counted = |words: String, text: &String| without_one(&words, text);
     texts.iter().fold(words.into(), counted)
+}
+
+fn without_one(words: &str, text: &str) -> String {
+    let (mut left, mut at) = (String::with_capacity(words.len()), 0);
+    while let Some(letter) = words[at..].chars().next() {
+        let (before, rest) = words.split_at(at);
+        let is_whole = |after: &&str| !goes_on(before, text) && !goes_on(text, after);
+        match rest.strip_prefix(text).filter(is_whole) {
+            Some(after) => {
+                left.push_str(&letters(text));
+                at = words.len() - after.len();
+            }
+            // Only by one letter: the text can begin once more within what is none.
+            None => {
+                left.push(letter);
+                at += letter.len_utf8();
+            }
+        }
+    }
+    left
+}
+
+/// Whether the last word of the one goes on in the other.
+fn goes_on(one: &str, other: &str) -> bool {
+    let is_of_a_word = |sign: char| digit_value(sign).is_some() || is_letter(sign) && !runs_on(sign);
+    one.chars().next_back().is_some_and(is_of_a_word) && other.chars().next().is_some_and(is_of_a_word)
+}
+
+/// Thai and Lao, Burmese, Khmer, and from the last one on Chinese and Japanese have
+/// no space between two words, so nobody can tell there where one ends. Korean is
+/// among them: it writes "to" and "of" onto the end of a name.
+fn runs_on(letter: char) -> bool {
+    matches!(letter, '\u{e00}'..='\u{eff}' | '\u{1000}'..='\u{109f}' | '\u{1780}'..='\u{17ff}' | '\u{2e80}'..)
 }
 
 /// They stand in place of words.
@@ -381,6 +416,43 @@ mod tests {
             without_texts("Neither hunter2 nor hunter2 it is went in, no.", &lines),
             "Neither (7 letters) nor (13 letters) went in, no."
         );
+    }
+
+    /// Who reads of "the (3 letters)oice" knows neither what was typed nor what was meant.
+    #[test]
+    fn a_text_stays_where_it_is_a_part_of_a_longer_word() {
+        let without = |words: &str, text: &str| without(words, vec![text.into()]);
+        for (words, text, left) in [
+            ("I haven't found the invoice.", "inv", "I haven't found the invoice."),
+            ("Ana, ana and banana", "ana", "Ana, (3 letters) and banana"),
+            ("“train”, trains, 2train", "train", "“(5 letters)”, trains, 2train"),
+            (
+                "It leaves at 17:30, not 7:30.",
+                "7:30",
+                "It leaves at 17:30, not (4 letters).",
+            ),
+            // No word goes on behind a sign.
+            ("Is it (late)or not?", "(late)", "Is it (6 letters)or not?"),
+            // The first one begins in a word, and the next one within that one.
+            ("banana ana ana", "ana ana", "banana (7 letters)"),
+        ] {
+            assert_eq!(without(words, text), left);
+        }
+        // No space says there where a word ends.
+        for (before, text, after) in [
+            ("", "カレンダー", "が見つかりません"),
+            ("找不到", "天气预报", "的页面"),
+            ("在", "weather", "里找不到"),
+            ("", "天气预报", "app没有打开"),
+            ("ไม่พบ", "ปฏิทิน", "ของคุณ"),
+            ("ບໍ່ພົບ", "ປະຕິທິນ", "ຂອງທ່ານ"),
+            ("រកមិនឃើញ", "ប្រតិទិន", "របស់អ្នក"),
+            ("ပြက္ခဒိန် မ", "တွေ့", "ပါ"),
+            ("", "캘린더", "를 찾지 못했어요"),
+        ] {
+            let left = format!("{before}{}{after}", letters(text));
+            assert_eq!(without(&format!("{before}{text}{after}"), text), left);
+        }
     }
 
     #[test]
