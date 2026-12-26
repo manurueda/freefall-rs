@@ -88,16 +88,19 @@ impl App {
             }
             Told::Asks {
                 about,
+                language,
                 by_itself: true,
                 pays,
                 ..
             } if !self.ports.mac.is_locked() => {
+                let tongue = self.tongue.beside(language.as_deref());
                 let lasts = Duration::from_secs(self.view.settings.countdown.into());
-                let how = stops(self.tongue, self.live.is_on() && self.hears());
+                let how = stops(tongue, self.live.is_on() && self.hears());
                 let stage = &mut self.show.stage;
                 match pays {
                     Some(payment) => {
-                        let (words, lasts) = (pay_words(self.tongue), lasts.max(STOPS_MONEY));
+                        self.payment_tongue = tongue;
+                        let (words, lasts) = (pay_words(tongue), lasts.max(STOPS_MONEY));
                         stage.pays_soon(payment, about, words, how, lasts, now());
                     }
                     None => stage.notice(&about, how, lasts, now()),
@@ -105,21 +108,26 @@ impl App {
             }
             Told::Asks {
                 about,
+                language,
                 by_itself,
                 pays,
                 is_theirs,
                 within,
             } => {
+                let tongue = self.tongue.beside(language.as_deref());
                 // It would go by itself, and nobody sees that on a locked Mac. It is no
                 // question yet.
                 let about = match by_itself {
-                    true => self.tongue.texts().asks.asked(&about),
+                    true => tongue.texts().asks.asked(&about),
                     false => about,
                 };
                 let words = if is_theirs { theirs } else { asks };
                 match pays {
-                    Some(payment) => stage.ask_to_pay(payment, about, pay_words(self.tongue), now()),
-                    None => stage.ask(words(self.tongue, about), within, now()),
+                    Some(payment) => {
+                        self.payment_tongue = tongue;
+                        stage.ask_to_pay(payment, about, pay_words(tongue), now());
+                    }
+                    None => stage.ask(words(tongue, about), within, now()),
                 }
             }
             Told::SaysTooLittle => stage.nods(now()),
@@ -263,7 +271,7 @@ impl App {
         match (ended, why) {
             (Paid::Yes, _) => self.show.stage.paid(now()),
             (Paid::No, None) => self.show.stage.not_paid(None, now()),
-            (Paid::No, Some(why)) => self.is_not_paid(&self.tongue.texts().payment.not_paid(why)),
+            (Paid::No, Some(why)) => self.is_not_paid(&self.payment_tongue.texts().payment.not_paid(why)),
             // Nobody has looked, or somebody says it already.
             (Paid::Unknown, None) => self.show.stage.nothing_is_known(now()),
             (Paid::Unknown, Some(why)) => self.is_not_paid(why),
@@ -376,13 +384,14 @@ impl App {
 
     /// Another session opens after a pause, or for the next thing they want.
     async fn lost_brain(&mut self) {
-        let unknown = self.is_paid_or_not();
+        let is_paying = self.show.stage.is_paying();
         let broken = Broken::Stopped(self.leave().await);
         if self.brain_failed() == 1 {
-            let mut notice = broken.notice(&self.shown().notices);
+            let texts = self.shown();
+            let mut notice = broken.notice(&texts.notices);
             // First what is about their money.
-            if let Some(unknown) = unknown {
-                notice.full = self.shown().writing.sentences(unknown, &notice.full);
+            if is_paying {
+                notice.full = texts.writing.sentences(texts.payment.paid_or_not, &notice.full);
             }
             self.give_up(&notice);
         }

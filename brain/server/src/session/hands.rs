@@ -81,8 +81,7 @@ impl RunHands {
         let is_next = self.asked.may_be_paid().is_some();
         let may_be_paid = is_next || self.asked.was_refused();
         let is_shown = self.terms.can("payments");
-        let Client { wire, tongue, .. } = &*self.client;
-        let paying = is_shown.then(|| Rc::new(Paying::new(wire.clone(), tongue.now(), may_be_paid)));
+        let paying = is_shown.then(|| Rc::new(Paying::new(self.client.wire.clone(), may_be_paid)));
         self.asked.pays(paying.clone(), payment.amount.clone());
         // With the sum its card would look like the one before. Without it the question stands
         // there, which says that this can be the second time.
@@ -359,7 +358,7 @@ impl Confirm for RunHands {
                     let (since, id) = (self.clock.now(), self.line.get());
                     self.trace.asks(&ask.summary);
                     let gone = self.leaves(ask.on);
-                    let (says, does) = (ask.summary, ask.does);
+                    let (says, does) = ((ask.summary, ask.told_in), ask.does);
                     let money = ask.pays.zip(ask.payment);
                     let money = money.map(|(again, payment)| self.money(again, payment));
                     let reply = self.client.asks(Some(id), says, ask.by_itself, money, does, gone);

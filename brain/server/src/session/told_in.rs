@@ -48,8 +48,7 @@ impl ToldIn {
 
     /// For a question about what somebody asked for. The words of that tell it, too, and win
     /// ([`AskedFor::told_in`](dardo_gate::AskedFor::told_in)), but not those from before the app said
-    /// another one: they chose it, or answered something in it, which the app alone hears. The
-    /// buttons beside the question are in that one already.
+    /// another one: they chose it, or answered something in it, which the app alone hears.
     pub fn for_a_question(&self) -> Tongue {
         let now = self.now();
         match self.is_newer.get() {

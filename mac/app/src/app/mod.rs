@@ -117,6 +117,9 @@ struct App {
     /// Of what they said or wrote last: it answers them in it. What it shows by
     /// itself is in the language of the windows, see [`App::shown`].
     tongue: Tongue,
+    /// Of the last card about money: what comes of that stands on it, whatever they talk in by
+    /// then.
+    payment_tongue: Tongue,
     wants: Wants,
     /// Why nothing goes on until the user wants something again.
     broken: Option<Broken>,
@@ -287,6 +290,7 @@ impl App {
             welcome: (!welcomed).then(Welcome::default),
             news: welcomed.then(|| News::after(known)).flatten(),
             tongue,
+            payment_tongue: tongue,
             ports,
             wishes,
             seen,
