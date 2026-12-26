@@ -325,9 +325,10 @@
         "keys": {"type": "string", "description": "Only of a command in a closed menu (a query with menus or chooses): the keys that do the same, as a `press` line takes them."},
         "first_text": {"type": "string", "description": "Of a control that has texts in it: the first one that can be read, when the app tells of each by itself, or the first line of a name in several lines. No text is cut at a comma or a space. People call a row by it that says more below."},
         "hidden": {"enum": ["filled", "empty"], "description": "Only of a field for the number, the date or the code of a card, or for a code that was sent to the user: whether something is in it. What it is nobody is told, so there is no value then, and the field is black in every frame."},
+        "in_page": {"type": "boolean", "description": "Only of a field that takes a text, when it is inside of a web page: true. A page can call it as a browser calls its address field, so the brain never reads there who gets the money. Absent: it is in no page, or the client cannot tell."},
         "x": {"type": "integer"}, "y": {"type": "integer"}, "w": {"type": "integer"}, "h": {"type": "integer"}
       },
-      "examples": [{"n": 2, "role": "field", "placeholder": "Search", "enabled": false, "x": 10, "y": 20, "w": 200, "h": 24}, {"n": 3, "role": "AXTextField", "label": "Card number", "hidden": "filled", "x": 10, "y": 60, "w": 200, "h": 24}]
+      "examples": [{"n": 2, "role": "field", "placeholder": "Search", "enabled": false, "x": 10, "y": 20, "w": 200, "h": 24}, {"n": 3, "role": "AXTextField", "label": "Card number", "hidden": "filled", "in_page": true, "x": 10, "y": 60, "w": 200, "h": 24}]
     },
     "AXResult": {
       "x-events": ["ax.result"], "x-direction": "client-to-brain",

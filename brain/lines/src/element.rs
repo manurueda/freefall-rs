@@ -57,6 +57,8 @@ pub struct Element {
     pub keys: String,
     /// Of a control with texts in it the first one: "Deliveries" of a row that says "12 Elm Street" below that.
     pub first_text: String,
+    /// Of a field that takes a text: a web page has it, and can call it what it likes. Not every app says so.
+    pub is_in_a_page: bool,
     /// In pixels of the picture.
     pub area: Area,
 }
@@ -86,6 +88,7 @@ impl Element {
             takes_text: told.takes_text,
             keys: words(told.keys),
             first_text: words(told.first_text),
+            is_in_a_page: told.in_page == Some(true),
             area: Area {
                 x: told.x,
                 y: told.y,
@@ -360,5 +363,17 @@ mod tests {
             assert_eq!(element.is_on(), is_on, "{role} {value:?}");
         }
         assert_eq!(Element::read(AxElement::default()), None, "it has no role");
+    }
+
+    #[test]
+    fn a_field_is_in_a_page_only_when_its_app_says_so() {
+        for (in_page, is_in_a_page) in [(Some(true), true), (Some(false), false), (None, false)] {
+            let told = AxElement {
+                role: "AXTextField".into(),
+                in_page,
+                ..AxElement::default()
+            };
+            assert_eq!(Element::read(told).unwrap().is_in_a_page, is_in_a_page, "{in_page:?}");
+        }
     }
 }

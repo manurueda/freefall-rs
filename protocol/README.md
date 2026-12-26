@@ -94,6 +94,9 @@ before every message, and `signs_in` types a password that they gave.
 With `pays` comes `payment`: how much, who gets it and what else there is to say, as
 which program wants it. What is not in it is not known, so show nothing for it. Without
 an `amount` show the `summary`: it says all that is known.
+Who gets it may stand only in the address field of the browser, and a page can call a
+field of its own as the browser calls that one. An app that can tell says `in_page` of
+each field to write in that is inside of a web page, and the brain takes no name from it.
 An app that shows what becomes of the money says `payments` in its `capabilities`. For
 each question with `pays` it hears one `payment.ended` with the same `confirm_id`.
 `paid` means that the page says that it has the order. `not paid` comes when they said
