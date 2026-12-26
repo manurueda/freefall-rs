@@ -22,7 +22,9 @@ pub const PASSWORDS: &str = "pass|pwd|kennw|wachtw|hasł|hasl|contrase|senha|mot
 /// The names of a password that such a part finds have to be here, or they are no longer hidden.
 const PASSWORDS_SAID: &[&str] = &[
     // "Password" and "Passwort", also mistyped.
-    "pass(?:w|ow|code|phrase|key|port)|passeport|passaport|reisepass|paswoord",
+    "pass(?:w|ow|code|phrase|key|port|nummer)|passeport|passaport|reisepass|paswoord",
+    // "smtpPass=luna", and in Portuguese "a minha passe".
+    r"pass ?[=:]|\b(?:a|minha|tua|sua|nova|da) passe\b",
     "pwd|kennw|wachtw|hasł|contrase|contrassenha|mdp",
     "(?:mots?|phrases?|codes?)[ _-]?de[ _-]?passe|(?:palavras?|frases?)[ _-]?(?:de[ _-]?)?passe",
     // Alone it is a word in Italian: "Cancella l’ultima parola".
@@ -58,7 +60,7 @@ const PASSWORDS_ELSEWHERE: &[&str] = &[
     // Korean: 암호 is a password, 암호화 encryption.
     "비밀 ?번호|비번|암호(?!화)|패스워드|인증 ?번호|인증 ?코드|핀 ?번호",
     // Chinese (simplified, traditional)
-    "密码|密碼|验证码|驗證碼|动态码|動態碼|口令",
+    "密码|密碼|验证码|驗證碼|动态码|動態碼|(?<![绕繞])口令",
 ];
 /// And of the other words for what lets somebody in.
 const KEYS: &str = r"api.?key|secret(?!ar)|token|clave|schlüssel|chiave|c[oóò]d(?:igo|ice)|\b(?:pin|otp)\b";
@@ -74,7 +76,7 @@ const CODES: &[&str] = &[
     // "Tan" alone is also Spanish, for "so".
     r"\b(?:die|meine|deine|eine|neue) tan\b|\b(?:m|sms[ -]?|push|photo|chip)tan\b",
     // Japanese, Korean
-    "認証番号|セキュリティ番号|ワンタイム|일회용",
+    "認証番号|セキュリティ番号|ワンタイム|일회용 ?(?:비밀 ?)?(?:번호|코드|암호)",
     // Chinese (simplified, traditional)
     "确认码|確認碼|认证码|認證碼|通行码|通行碼|检查码|檢查碼|末三[码碼]",
 ];
@@ -658,6 +660,9 @@ mod tests {
             "Qual è la parola giusta?",
             "Masz dobrą passę",
             "Open the Compass app",
+            // A cup that is thrown away, and a tongue twister.
+            "일회용 컵 100개 주문해 줘",
+            "教我一个绕口令",
         ] {
             assert!(!names_a_secret(said), "{said}");
             assert_eq!(without_codes(said), said);
@@ -681,6 +686,8 @@ mod tests {
             "A palavra-passe é lua",
             "A frase-passe é lua",
             "A contrassenha é lua",
+            "A minha passe é lua",
+            "Meine Passnummer ist C01X00T47",
             "Moje hasło to luna",
             "Mijn wachtwoord is maan",
             "WiFiのpassはluna",
@@ -699,6 +706,8 @@ mod tests {
             "Run sshpass -p hunter2",
             "DB_SENHA=lua",
             "moje_haslo=luna",
+            "smtpPass=luna",
+            "mysqlpass: luna",
             // In a language that only the windows speak.
             "Mitt passord er luna",
             "Passkoden min er luna",
