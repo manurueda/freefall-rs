@@ -242,16 +242,25 @@ impl Tongue {
         texts(self.read.or(self.own).or_else(written))
     }
 
+    /// What they are told to say is in this one. `None`: nobody knows theirs, or Dardo hears none
+    /// of them.
+    pub fn speaks(self) -> Option<Language> {
+        match self.speaks {
+            Speaks::Other(language) => Some(language),
+            Speaks::Spanish | Speaks::OnlySpanish => Some(Language::Spanish),
+            Speaks::English | Speaks::OnlyEnglish => Some(Language::English),
+            Speaks::Neither | Speaks::Unknown => None,
+        }
+    }
+
     /// What they can say to it, in words of theirs.
     pub fn to_say(self) -> &'static ToSay {
         let is_traditional = self.own.is_some_and(|own| own.code() == TRADITIONAL_CHINESE);
-        to_say(match self.speaks {
-            Speaks::Other(Language::Chinese) if is_traditional => return &IN_TRADITIONAL_CHINESE,
-            Speaks::Other(language) => language,
-            Speaks::Spanish | Speaks::OnlySpanish => Language::Spanish,
-            // Who speaks neither has to say words of another one than theirs.
-            Speaks::Neither | Speaks::Unknown | Speaks::English | Speaks::OnlyEnglish => Language::English,
-        })
+        match self.speaks() {
+            Some(Language::Chinese) if is_traditional => &IN_TRADITIONAL_CHINESE,
+            // Who speaks none of those has to say words of another one than theirs.
+            language => to_say(language.unwrap_or(Language::English)),
+        }
     }
 }
 
