@@ -13,6 +13,7 @@ mod hands;
 mod instant;
 mod jobs;
 mod limits;
+mod list;
 mod live;
 mod memory;
 mod paying;
@@ -34,6 +35,7 @@ mod to_do;
 mod tokens;
 mod told_in;
 mod trace;
+mod undo;
 mod unheard;
 mod waiting;
 mod wire;
@@ -77,6 +79,8 @@ use crate::services::Services;
 
 /// Why a task ends that nobody waits for any more.
 const GONE: &str = "the app is gone";
+/// Why it ends when they stop it.
+const THEY_STOPPED: &str = "the user stopped it";
 
 /// What the sessions of a brain share.
 pub struct Shared {
@@ -154,8 +158,9 @@ impl Session {
         });
         let talk = Talk::new(speech, phrases, early, place.client.clone(), said, unread);
         let planning = Rc::new(Planning::new(place.clone()));
+        let list = list::of_session(&place);
         let session = Session {
-            live: Rc::new(LiveMode::new(place.clone(), planning.clone())),
+            live: Rc::new(LiveMode::new(place.clone(), planning.clone(), list)),
             talk,
             place,
             planning,
@@ -189,7 +194,7 @@ impl Session {
 
     /// The app is gone, or the brain ends. What goes on for it ends.
     pub fn hang_up(&self) {
-        self.live.stop();
+        self.live.hang_up();
         self.talk.cancel();
         self.place.floor.interrupt(GONE);
     }
@@ -258,6 +263,10 @@ impl Session {
             ClientEvent::SessionCreate(_) => return Err("this is a session already".into()),
             ClientEvent::SessionUpdate(changed) => place.terms.update(changed)?,
             ClientEvent::InputTextAppend(text) => self.wish(Wish::Text(text)),
+            // The app runs nothing more until whoever acts has let go. A task ends with that: it has no list.
+            ClientEvent::InputNack(stopped) if stopped.scope == NackScope::UserInput && self.live.their_hands() => {
+                place.floor.interrupt(THEY_STOPPED);
+            }
             ClientEvent::InputNack(stopped) => self.wish(Wish::Stop(match stopped.scope {
                 NackScope::Escape => End::ByEsc,
                 NackScope::UserInput => End::ByHand,
@@ -332,7 +341,7 @@ impl Session {
         self.place.traces.stopped(how, &Trace::default());
         self.talk.cancel();
         self.live.halt();
-        self.place.halt("the user stopped it").await;
+        self.place.halt(THEY_STOPPED).await;
     }
 
     async fn answer(&self, input: InputTextAppend) -> Result<(), Refusal> {

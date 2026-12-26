@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use dardo_gate::{Matter, Question, asks_first, is_an_answer, to_pay};
 use dardo_kernel::SpeechError;
-use dardo_speech::{is_mute, is_stop, may_be_for_dardo};
+use dardo_speech::{is_cancel, is_mute, is_stop, may_be_for_dardo};
 use dardo_text::answers::ToSay;
 use dardo_text::text::lower;
 use dardo_text::tongue::Tongue;
@@ -153,6 +153,11 @@ impl User {
         self.means.as_deref().unwrap_or(said)
     }
 
+    /// They said something, and nobody could tell what.
+    pub fn was_not_understood(&self) -> bool {
+        self.said.is_err()
+    }
+
     /// The one that they said, and what it stands for.
     pub fn shortcut(&self) -> Option<(&str, &str)> {
         self.said.as_deref().ok().zip(self.means.as_deref())
@@ -199,6 +204,22 @@ impl User {
         let says = says.filter(|words| words.is_empty() || is_answer(words) || is_lost(words));
         self.answer = says.filter(|_| self.asked.is_some());
         self.answer.is_some()
+    }
+
+    /// The same while the model is at work. The work goes on without what they do not want
+    /// to do themselves, and without the line after an "escape". Any other no is for the
+    /// model, too: it may be about the rest of it.
+    pub fn answers_at_work(&mut self, said: &Result<String, SpeechError>) -> bool {
+        let (line, now) = (self.asked.clone(), self.desk.question());
+        let is_answer = |words: &str| {
+            let Some(line) = &line else {
+                return false;
+            };
+            let still_waits = now.as_ref().is_some_and(|now| now.is_same(line));
+            let stops = is_stop(words) || is_cancel(words) || is_mute(words);
+            line.stays_or_goes(words) || still_waits && line.leaves_it(words) && !stops
+        };
+        self.answers(said, is_answer)
     }
 }
 

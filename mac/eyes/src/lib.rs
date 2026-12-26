@@ -26,7 +26,9 @@ mod watch;
 mod watcher;
 
 pub use closed::is_closed;
-pub use elements::{Row, Table, bundle_of, clicked, focus, search, secure_fields, table, under, words_of};
+pub use elements::{
+    Row, Table, bundle_of, clicked, focus, search, secure_fields, table, under, under_with_link, words_of,
+};
 pub use hold::Hold;
 pub use pace::Acted;
 pub use secrets::{Scope, typing};

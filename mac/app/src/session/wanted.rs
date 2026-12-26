@@ -199,13 +199,7 @@ mod tests {
             line: text.into(),
             frame_seq: Some(1),
             mode: Some(Mode::Background),
-            element: None,
-            ax_only: None,
-            image: None,
-            reach: None,
-            sends: None,
-            own: None,
-            to_read: None,
+            ..WireCommand::default()
         }
     }
 

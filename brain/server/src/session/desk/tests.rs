@@ -1,6 +1,7 @@
 //! What a model may do in a session, and what the app hears of it: on the desk
 //! that it gets when Live is on.
 
+mod early;
 mod messages;
 
 use std::future::pending;

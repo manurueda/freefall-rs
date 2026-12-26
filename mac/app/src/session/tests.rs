@@ -1024,6 +1024,41 @@ async fn the_brain_learns_what_a_click_would_press() {
     assert_eq!((&*nothing.query_id, nothing.elements.len()), ("ax_2", 0));
 }
 
+/// An address can hold a key, so none goes out that nobody asked for.
+#[tokio::test(flavor = "local")]
+async fn the_brain_learns_where_a_link_leads_only_when_it_asks_for_that() {
+    let mut world = World::new(|_| {});
+    let element = |role| FakeElement::new(role).of(EDITOR);
+    let address = |address: &str| Attribute::Text(address.into());
+    let link = element("AXLink")
+        .titled("Trains")
+        .placed(Rect::new(20.0, 20.0, 40.0, 20.0));
+    let link = link.with("AXURL", address("https://example.org/trains?at=night"));
+    let page = element("AXWebArea").placed(SCREEN).around(&[link]);
+    let page = page.with("AXURL", address("https://example.org/"));
+    let window = element("AXWindow").placed(SCREEN).around(&[page]);
+    let windows = Attribute::Elements(vec![window]);
+    world
+        .desk
+        .describe(EDITOR, element("AXApplication").with("AXWindows", windows));
+    world.seen().await;
+    let at = json!({"x": 20, "y": 15, "frame_seq": 1});
+    let both = (
+        Some("https://example.org/trains?at=night"),
+        Some("https://example.org/"),
+    );
+    for (asks, told) in [
+        (json!({"query_id": "ax_1", "at": at}), (None, None)),
+        (json!({"query_id": "ax_1", "at": at, "leads": false}), (None, None)),
+        (json!({"query_id": "ax_1", "at": at, "leads": true}), both),
+    ] {
+        world.says(ev::AX_QUERY, asks);
+        let found = world.found().await.elements.remove(0);
+        assert_eq!((&*found.role, found.title.as_deref()), ("AXLink", Some("Trains")));
+        assert_eq!((found.link.as_deref(), found.page.as_deref()), told);
+    }
+}
+
 /// The brain asks for that while the user looks for their card.
 #[tokio::test(flavor = "local")]
 async fn the_brain_hears_when_a_button_is_gone() {

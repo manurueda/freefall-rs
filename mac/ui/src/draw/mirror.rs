@@ -9,7 +9,6 @@ use objc2_foundation::{NSPoint, NSRect};
 use super::field;
 use super::menu::Menu;
 use super::ways::Ways;
-use super::well::Well;
 
 pub fn is_from_right(view: &NSView) -> bool {
     view.userInterfaceLayoutDirection() == NSUserInterfaceLayoutDirection::RightToLeft
@@ -27,8 +26,7 @@ pub fn turn(view: &NSView, is_from_right: bool) {
         false => NSUserInterfaceLayoutDirection::LeftToRight,
     };
     // Which side a new one has is up to the language of the Mac.
-    let is_other = view.userInterfaceLayoutDirection() != side;
-    if is_other {
+    if view.userInterfaceLayoutDirection() != side {
         view.setUserInterfaceLayoutDirection(side);
         view.setNeedsLayout(true);
         view.setNeedsDisplay(true);
@@ -41,10 +39,6 @@ pub fn turn(view: &NSView, is_from_right: bool) {
         }
     }
     view.subviews().iter().for_each(|part| turn(&part, is_from_right));
-    // After what is in it.
-    if let Some(well) = view.downcast_ref::<Well>().filter(|_| is_other) {
-        well.place();
-    }
 }
 
 /// All that a view draws, as if one read from the left.

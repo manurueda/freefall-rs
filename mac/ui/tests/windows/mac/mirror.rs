@@ -82,7 +82,6 @@ fn parts(all: &NSView) -> Vec<Retained<NSView>> {
 pub fn all_of_a_window_stands_as_in_a_mirror(mtm: MainThreadMarker) {
     let windows = windows(mtm);
     windows.menu_box.open(None, Mac::default().display);
-    let mut wrong = vec![];
     for shown in ALL {
         let places = |is_from_right: bool| {
             show(&windows, shown, is_from_right);
@@ -94,20 +93,15 @@ pub fn all_of_a_window_stands_as_in_a_mirror(mtm: MainThreadMarker) {
         let wide = window(&windows, shown).frame().size.width;
         let (parts, usual) = places(false);
         assert!(parts.len() > 3, "{shown:?}");
-        // AppKit makes the rows of a long list anew.
-        let (_, turned) = places(true);
-        assert_eq!(turned.len(), usual.len(), "{shown:?}");
+        let (same, turned) = places(true);
+        assert_eq!(same, parts, "{shown:?}");
         for (part, ([left, top, width, height], now)) in parts.iter().zip(usual.iter().zip(&turned)) {
             let there = [wide - left - width, *top, *width, *height];
-            if there.iter().zip(now).any(|(there, now)| (there - now).abs() > 0.5) {
-                wrong.push(format!("{shown:?}: {part:?} at {now:?} and not {there:?}"));
-            }
+            let is_there = there.iter().zip(now).all(|(there, now)| (there - now).abs() <= 0.5);
+            assert!(is_there, "{shown:?}: {part:?} at {now:?} and not {there:?}");
         }
-        if places(false).1 != usual {
-            wrong.push(format!("{shown:?} is not as it was"));
-        }
+        assert_eq!(places(false).1, usual, "{shown:?} is as it was again");
     }
-    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 pub fn the_language_says_from_where_one_reads_and_the_window_stays(mtm: MainThreadMarker) {

@@ -8,14 +8,17 @@ use std::rc::Rc;
 
 use dardo_kernel::config::split_spec;
 use dardo_kernel::egress::{self, ON_DEVICE_SPEECH};
+use dardo_kernel::noted::NoNotes;
 use dardo_kernel::redact::redact;
 use dardo_kernel::speech::Samples;
 use dardo_kernel::{Config, Job};
-use dardo_live::Finder;
+use dardo_list::{Keeper, Work};
+use dardo_live::{Finder, Listed};
 use dardo_protocol::brain::LiveState;
 use dardo_protocol::{Label, ev};
 use dardo_text::text::{prefix, squash};
 
+use super::asked::Asked;
 use super::desk::LiveDesk;
 use super::planning::Planning;
 use super::spoken::Spoken;
@@ -28,6 +31,8 @@ const MAX_PROBLEM: usize = 300;
 pub struct LiveMode {
     place: Rc<Workplace>,
     planning: Rc<Planning>,
+    /// Of the session: it is there before a conversation begins, and after it has ended.
+    list: Option<Listed>,
     state: RefCell<State>,
 }
 
@@ -36,19 +41,52 @@ enum State {
     #[default]
     Off,
     /// The user talks already. The conversation begins with what they said.
-    Starting { heard: Vec<Samples>, _start: Job<()> },
-    On {
-        call: Box<dyn Call>,
-        /// Notices when the other side hangs up.
-        _end: Job<()>,
+    Starting {
+        heard: Vec<Samples>,
+        _start: Job<()>,
+    },
+    On(Open),
+    /// Nobody hears them any more, and the conversation goes on with what is on the list.
+    Finishing {
+        open: Open,
+        /// Ends it once all of that is done.
+        _through: Job<()>,
     },
 }
 
+impl State {
+    /// They are, or will be as soon as somebody answers.
+    fn is_heard(&self) -> bool {
+        matches!(self, State::Starting { .. } | State::On(_))
+    }
+}
+
+/// A conversation that has begun.
+struct Open {
+    /// The model that was asked for.
+    spec: String,
+    call: Box<dyn Call>,
+    /// What it works from. `None`: all that it does ends with it.
+    keeper: Option<Rc<Keeper>>,
+    /// What the app is told whenever it begins to hear them.
+    is_on: LiveState,
+    /// Notices when the other side hangs up.
+    _end: Job<()>,
+}
+
+impl Open {
+    /// It does or asks something, or has something left to do.
+    fn is_at_work(&self) -> bool {
+        self.call.is_at_work() || self.keeper.as_ref().is_some_and(|keeper| keeper.is_open())
+    }
+}
+
 impl LiveMode {
-    pub fn new(place: Rc<Workplace>, planning: Rc<Planning>) -> LiveMode {
+    pub fn new(place: Rc<Workplace>, planning: Rc<Planning>, list: Option<Listed>) -> LiveMode {
         LiveMode {
             place,
             planning,
+            list,
             state: RefCell::default(),
         }
     }
@@ -56,7 +94,7 @@ impl LiveMode {
     /// Turn it on, with the model the user picked in the app. `speak`: the app
     /// plays the model's voice.
     pub fn start(self: &Rc<Self>, picked: Option<String>, speak: bool) {
-        if !matches!(*self.state.borrow(), State::Off) {
+        if self.state.borrow().is_heard() {
             return;
         }
         let config = &self.place.config;
@@ -69,6 +107,9 @@ impl LiveMode {
         if let Err(why) = allowed {
             return self.failed(&spec, &why);
         }
+        if self.hears_again(&spec) {
+            return;
+        }
         let this = self.clone();
         let start = Job::spawn(async move {
             let place = &this.place;
@@ -78,6 +119,7 @@ impl LiveMode {
                 speak,
                 ours: place.terms.ours,
                 past: this.planning.memory.past.clone(),
+                list: this.list_for(&spec),
             };
             match place.services.live(&spec, parts).await {
                 Ok(call) => this.started(&spec, call),
@@ -88,6 +130,23 @@ impl LiveMode {
             heard: vec![],
             _start: start,
         });
+    }
+
+    /// Whether that model is still at what they asked it for: then the same conversation goes on. One with another
+    /// model ends here, before the next one begins with what was said in it.
+    fn hears_again(&self, spec: &str) -> bool {
+        if let State::Finishing { open, .. } = self.state.take()
+            && open.spec == spec
+        {
+            self.hears(open);
+            return true;
+        }
+        false
+    }
+
+    /// What a conversation with that model works from. One that hears them by itself knows nothing of a list.
+    fn list_for(&self, spec: &str) -> Option<Listed> {
+        self.list.clone().filter(|_| egress::gets_words(spec))
     }
 
     /// Whether the voice and the screen may go to that model.
@@ -114,11 +173,13 @@ impl LiveMode {
         // Claude Code points by itself, in the screenshot that it gets when
         // something was not found.
         let pointer = (!egress::gets_words(spec)).then_some(&place.config.grounder);
+        // With it each line knows what it is for, and whether they have finished.
+        let list = self.list_for(spec).map(|list| list.keeper as Rc<dyn Work>);
         let desk = LiveDesk {
             place: place.clone(),
             planning: self.planning.clone(),
             turn: None,
-            asked: Rc::default(),
+            asked: Asked::new(list, Rc::new(NoNotes)).into(),
             spoken: Spoken::new(place.clone(), Trace::default()).into(),
             live: Rc::downgrade(self),
         };
@@ -130,16 +191,27 @@ impl LiveMode {
             heard.into_iter().for_each(|samples| call.hear(samples));
         }
         let provider = redact(call.provider().unwrap_or(spec));
-        let fps = call.fps();
-        let (this, ended, with) = (self.clone(), call.ended(), provider.clone());
-        let end = Job::spawn(async move { this.failed(&with, &ended.await) });
-        self.state.replace(State::On { call, _end: end });
-        self.tell(LiveState {
+        let is_on = LiveState {
             on: true,
-            provider: Some(provider),
-            fps,
+            provider: Some(provider.clone()),
+            fps: call.fps(),
             ..LiveState::default()
+        };
+        let (this, ended) = (self.clone(), call.ended());
+        let end = Job::spawn(async move { this.failed(&provider, &ended.await) });
+        self.hears(Open {
+            spec: spec.into(),
+            call,
+            keeper: self.list_for(spec).map(|list| list.keeper),
+            is_on,
+            _end: end,
         });
+    }
+
+    /// From now on this one hears them.
+    fn hears(&self, open: Open) {
+        self.tell(open.is_on.clone());
+        self.state.replace(State::On(open));
         // The app drops the line that runs when it hears that nothing does.
         if !self.place.floor.is_busy() {
             self.place.client.rest(Label::Listening);
@@ -157,21 +229,51 @@ impl LiveMode {
         });
     }
 
-    /// Turn it off, and with it what the conversation is doing.
-    pub fn stop(&self) {
-        if !matches!(self.state.take(), State::Off) {
+    /// Turn it off, and with it what the conversation is doing, unless that is on a list.
+    pub fn stop(self: &Rc<Self>) {
+        if self.hears_no_more() {
             self.tell(LiveState::default());
         }
     }
 
     /// The user said that nobody is to listen any more. The app hears of it, so
     /// that it does not begin again by itself.
-    pub fn mute(&self) {
-        self.state.take();
+    pub fn mute(self: &Rc<Self>) {
+        self.hears_no_more();
         self.tell(LiveState {
             muted: Some(true),
             ..LiveState::default()
         });
+    }
+
+    /// The conversation ends, now or once it is through with what is on its list. False: nobody heard them before.
+    fn hears_no_more(self: &Rc<Self>) -> bool {
+        if !self.state.borrow().is_heard() {
+            return false;
+        }
+        if let State::On(open) = self.state.take()
+            && open.keeper.is_some()
+            && open.is_at_work()
+        {
+            let (this, is_through) = (self.clone(), open.call.finishes());
+            let through = Job::spawn(async move {
+                is_through.await;
+                // The app has heard long ago that it is off.
+                this.state.take();
+            });
+            self.state.replace(State::Finishing {
+                open,
+                _through: through,
+            });
+        }
+        true
+    }
+
+    /// The session ends, and the conversation with it, whatever is still on the list.
+    pub fn hang_up(&self) {
+        if self.state.take().is_heard() {
+            self.tell(LiveState::default());
+        }
     }
 
     /// The user stopped everything. The conversation goes on after that, with
@@ -180,21 +282,42 @@ impl LiveMode {
         match &mut *self.state.borrow_mut() {
             State::Off => {}
             State::Starting { heard, .. } => heard.clear(),
-            State::On { call, .. } => call.stop(),
+            State::On(open) | State::Finishing { open, .. } => return open.call.stop(),
         }
+        // Nobody else tells the list, and the next conversation would do what is left on it.
+        if let Some(list) = &self.list {
+            list.keeper.stops();
+        }
+    }
+
+    /// They took the mouse or a key while something was done in front of them. Who talks may only point at something:
+    /// then the conversation makes room, and goes on once they have finished. False: they want everything stopped.
+    pub fn their_hands(&self) -> bool {
+        match &*self.state.borrow() {
+            State::On(Open {
+                call,
+                keeper: Some(keeper),
+                ..
+            }) if keeper.goes_on() => call.their_hands(),
+            _ => return false,
+        }
+        true
     }
 
     /// Whether somebody who types "cancel" may mean what it does or asks.
     pub fn is_at_work(&self) -> bool {
-        matches!(&*self.state.borrow(), State::On { call, .. } if call.is_at_work())
+        match &*self.state.borrow() {
+            State::On(open) | State::Finishing { open, .. } => open.is_at_work(),
+            State::Off | State::Starting { .. } => false,
+        }
     }
 
     /// False: it is off, and what the microphone hears is not for it.
     pub fn hear(&self, samples: &Samples) -> bool {
         match &mut *self.state.borrow_mut() {
-            State::Off => return false,
+            State::Off | State::Finishing { .. } => return false,
             State::Starting { heard, .. } => heard.push(samples.clone()),
-            State::On { call, .. } => call.hear(samples.clone()),
+            State::On(open) => open.call.hear(samples.clone()),
         }
         true
     }
@@ -214,6 +337,8 @@ fn kept_here_by(config: &Config) -> String {
 
 #[cfg(test)]
 mod tests {
+    mod with_a_list;
+
     use std::time::Duration;
 
     use dardo_live::News;

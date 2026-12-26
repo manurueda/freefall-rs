@@ -12,7 +12,7 @@ use dardo_kernel::connection::Message;
 use dardo_kernel::speech::Samples;
 use dardo_kernel::testing::{ScriptedDecider, ScriptedModel, ScriptedRecognizer};
 use dardo_kernel::{Config, Conversation, Frame, Job, Model, ModelError, Recognizer, StreamTiming, Tokens};
-use dardo_live::Finder;
+use dardo_live::{Finder, Listed};
 use dardo_picture::Picture;
 use dardo_planner::{AppNotes, Ids, Journal};
 use dardo_protocol::brain::Unread;
@@ -23,7 +23,7 @@ use futures_util::stream::LocalBoxStream;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 use tokio::time::{Instant, sleep, sleep_until};
 
 use super::workplace::Workplace;
@@ -55,6 +55,8 @@ pub struct FakeServices {
     pub call: Rc<FakeCall>,
     /// What the live conversation got.
     pub finder: RefCell<Option<Finder>>,
+    /// The list that each of them is to work from.
+    pub lists: RefCell<Vec<Option<Listed>>>,
     /// The specs it was asked for.
     pub asked: RefCell<Vec<String>>,
     pub tokens: watch::Sender<Tokens>,
@@ -76,6 +78,7 @@ impl FakeServices {
             speech: ScriptedRecognizer::saying([]),
             call: Rc::default(),
             finder: RefCell::default(),
+            lists: RefCell::default(),
             asked: RefCell::default(),
             tokens: watch::Sender::default(),
             asks_limits: Cell::default(),
@@ -115,6 +118,7 @@ impl Services for FakeServices {
 
     fn live<'a>(&'a self, _: &'a str, parts: LiveParts) -> LocalBoxFuture<'a, Result<Box<dyn Call>, String>> {
         self.finder.replace(Some(parts.finder));
+        self.lists.borrow_mut().push(parts.list);
         Box::pin(async {
             sleep(self.call.starts_in.get()).await;
             match self.call.fails.take() {
@@ -194,6 +198,10 @@ pub struct FakeCall {
     pub ended: Cell<usize>,
     /// The other side hangs up: why.
     pub hangs_up: RefCell<Option<tokio::sync::oneshot::Receiver<String>>>,
+    /// Told, all is done that was left to do when nobody heard them any more.
+    pub through: Notify,
+    /// So often it heard that they took the mouse while they talk.
+    pub hands: Cell<usize>,
 }
 
 struct Caller(Rc<FakeCall>);
@@ -209,6 +217,15 @@ impl Call for Caller {
 
     fn is_at_work(&self) -> bool {
         self.0.at_work.get()
+    }
+
+    fn finishes(&self) -> LocalBoxFuture<'static, ()> {
+        let call = self.0.clone();
+        Box::pin(async move { call.through.notified().await })
+    }
+
+    fn their_hands(&self) {
+        self.0.hands.set(self.0.hands.get() + 1);
     }
 
     fn provider(&self) -> Option<&str> {

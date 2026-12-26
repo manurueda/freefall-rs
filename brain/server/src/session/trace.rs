@@ -244,6 +244,11 @@ impl Trace {
         self.with(|draft, _| draft.hides_words());
     }
 
+    /// They named one. Where that goes shows only later.
+    pub fn hides_a_secret(&self) {
+        self.with(|draft, _| draft.hides_a_secret());
+    }
+
     /// Something of it goes into a field for a card or for a code.
     pub fn hides_numbers(&self) {
         self.with(|draft, _| draft.hides_numbers());

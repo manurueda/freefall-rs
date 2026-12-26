@@ -8,9 +8,11 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use dardo_gate::Reply;
+use dardo_gate::early::Why;
 use dardo_kernel::{Frame, Job};
 use dardo_language::Texts;
 use dardo_lines::{Grammar, quote};
+use dardo_list::{self as list, Id};
 use dardo_planner::{Ended, why_unread};
 use dardo_text::text::prefix;
 use futures_util::FutureExt;
@@ -21,6 +23,7 @@ use crate::desk::{ActingTurn, Adds, Before, Delegated, Desk, News, Note, Order, 
 use crate::eyes::Eyes;
 use crate::failure::Failure;
 use crate::history::{LIST_LASTS, Past};
+use crate::in_hand::InHand;
 use crate::matching::{names_it, share_most};
 use crate::plan::{self, BrokenOff, End, Plan, Step};
 use crate::targets::{Targets, has_to_look};
@@ -132,6 +135,9 @@ pub struct Tools {
     in_claude_code: Cell<bool>,
     /// It knows what ends that.
     was_warned: Cell<bool>,
+    /// What the hand that works with these has of the list of all that they want. `None`: it works from no list, so they
+    /// have finished whenever anything runs.
+    in_hand: RefCell<Option<Rc<InHand>>>,
 }
 
 impl Drop for Tools {
@@ -163,6 +169,7 @@ impl Tools {
             past: Past::default(),
             in_claude_code: Cell::default(),
             was_warned: Cell::default(),
+            in_hand: RefCell::default(),
         }
     }
 
@@ -170,6 +177,54 @@ impl Tools {
     pub fn goes_on_from(mut self, past: Past) -> Tools {
         self.past = past;
         self
+    }
+
+    /// All that these do from now on is for what that hand has. `None`: for no list.
+    pub fn works_from(&self, in_hand: Option<Rc<InHand>>) {
+        self.in_hand.replace(in_hand);
+    }
+
+    fn in_hand(&self) -> Option<Rc<InHand>> {
+        self.in_hand.borrow().clone()
+    }
+
+    /// They have said all of what is done now, so it may go out, and they may be told things. Work from the list begins
+    /// before that.
+    pub fn they_have_finished(&self) -> bool {
+        self.in_hand().is_none_or(|in_hand| in_hand.has_finished())
+    }
+
+    /// Ends as soon as they have.
+    pub async fn until_they_finish(&self) {
+        if let Some(in_hand) = self.in_hand() {
+            in_hand.finishes().await;
+        }
+    }
+
+    /// A command has to wait until then, for this reason. This ends when it may be tried again.
+    pub async fn holds(&self, why: Why) {
+        if let Some(in_hand) = self.in_hand() {
+            in_hand.holds(why).await;
+        }
+    }
+
+    /// See [`InHand::gives_way`].
+    pub async fn gives_way(&self) {
+        if let Some(in_hand) = self.in_hand() {
+            in_hand.gives_way().await;
+        }
+    }
+
+    /// See [`InHand::unticked`].
+    pub fn unticked(&self) -> Option<String> {
+        self.in_hand()?.unticked()
+    }
+
+    /// The model means this one of what the hand has, by its number. While it is at a numbered list of its own, the
+    /// numbers are of that. One that waits for an answer is of a request before this one.
+    pub fn entry(&self, which: Option<&str>) -> Option<Id> {
+        let is_at_its_own = self.is_in_a_procedure() && !self.list_waits();
+        self.in_hand().filter(|_| !is_at_its_own)?.named(which?)
     }
 
     /// The model that writes the lines, by its name.
@@ -227,15 +282,19 @@ impl Tools {
         Some((name, found.label))
     }
 
-    /// A message in the bubble.
+    /// A message in the bubble, unless they still talk.
     pub fn say(&self, text: &str) {
-        self.desk.tell(News::Says(text.chars().take(MAX_SAID).collect()));
+        if self.they_have_finished() {
+            self.desk.tell(News::Says(text.chars().take(MAX_SAID).collect()));
+        }
     }
 
-    /// What the user asked for did not work.
+    /// What the user asked for did not work. They hear it, unless they still talk.
     pub fn give_up(&self, failure: &Failure) {
         self.end_plan();
-        self.desk.tell(News::Failed(failure.clone()));
+        if self.they_have_finished() {
+            self.desk.tell(News::Failed(failure.clone()));
+        }
     }
 
     /// See [`Desk::is_paying`].
@@ -256,6 +315,11 @@ impl Tools {
     /// See [`Desk::is_in_a_terminal`].
     pub fn is_in_a_terminal(&self) -> bool {
         self.desk.is_in_a_terminal()
+    }
+
+    /// See [`Desk::front_app`].
+    pub fn front_app(&self) -> Option<String> {
+        self.desk.front_app()
     }
 
     /// What an app asks by now that the model has not seen. Nobody waits for it.
@@ -308,7 +372,7 @@ impl Tools {
     fn shows_that_it_waits(&self, yes: bool) {
         let did = replace(&mut self.plan.borrow_mut().waits, yes);
         if did != yes && !self.left().is_empty() {
-            self.desk.tell(News::Plan(self.plan.borrow().clone()));
+            self.shows_the_list();
         }
     }
 
@@ -648,6 +712,16 @@ impl Tools {
     /// A part of the list ended so: the next one, when none is named. The answer
     /// and the error are for the model, as those of [`Tools::plan`].
     pub fn end(&self, which: Option<&str>, end: End) -> Result<Option<String>, String> {
+        if let Some((in_hand, id)) = self.in_hand().zip(self.entry(which)) {
+            in_hand.crosses_off(
+                id,
+                match end {
+                    End::Done | End::Skipped(_) => list::Ended::Done(String::new()),
+                    End::Failed(why) => list::Ended::Failed(why),
+                },
+            );
+            return Ok(None);
+        }
         let is_left = self.plan.borrow_mut().end(which, end)?;
         // Not before that: a tick without a name is for the first that is open.
         let is_left = self.tells_the_lists(&self.desk.since_their_yes()) || is_left;
@@ -838,7 +912,14 @@ impl Tools {
 
     fn show_plan(&self) {
         self.planned.set(Instant::now());
-        self.desk.tell(News::Plan(self.plan.borrow().clone()));
+        self.shows_the_list();
+    }
+
+    /// Unless they still talk.
+    fn shows_the_list(&self) {
+        if self.they_have_finished() {
+            self.desk.tell(News::Plan(self.plan.borrow().clone()));
+        }
     }
 
     /// Hand a job over. When one is at work already, that is something more for
@@ -993,6 +1074,16 @@ impl Turn<'_> {
         self.turn.act(&placed).await
     }
 
+    /// See [`ActingTurn::only_waits`].
+    pub fn only_waits(&self, yes: bool) {
+        self.turn.only_waits(yes);
+    }
+
+    /// See [`ActingTurn::stopped`].
+    pub async fn stopped(&self) {
+        self.turn.stopped().await;
+    }
+
     /// Only the user can do `what`, and it shows `at` that place when they have. `None`: it does
     /// so nowhere. An error: there is no such place.
     pub async fn leaves_to_them(&self, eyes: &Eyes, at: Option<&str>, what: &str) -> Result<Became, String> {
@@ -1028,6 +1119,7 @@ mod tests {
     use tokio::time::{sleep, timeout};
 
     use super::*;
+    use crate::operator::stage::{HAND, Stage};
     use crate::testing::{World, button};
 
     #[tokio::test(start_paused = true)]
@@ -1066,6 +1158,37 @@ mod tests {
 
     fn tick(tools: &Tools) {
         assert_eq!(tools.end(None, End::Done), Ok(None));
+    }
+
+    /// All that they are told is told at once, and a number is of the model's own list. The same when a hand is there and
+    /// has nothing in hand.
+    #[tokio::test(start_paused = true)]
+    async fn who_works_from_no_list_does_all_as_ever() {
+        for has_a_hand in [false, true] {
+            let stage = Stage::new(["DONE"]);
+            let in_hand = InHand::new(HAND, stage.keeper.clone(), stage.session.clone());
+            let (world, tools) = (&stage.world, &stage.mind.tools);
+            tools.works_from(Some(Rc::new(in_hand)).filter(|_| has_a_hand));
+            assert!(tools.they_have_finished() && tools.until_they_finish().now_or_never().is_some());
+            assert_eq!((tools.unticked(), tools.entry(Some("3"))), (None, None));
+            let none = "that one is not on the list: name it as it stands there";
+            assert_eq!(tools.end(Some("3"), End::Done), Err(none.into()));
+            write(tools, &["1. Find it", "2. Copy it", "3. Send it"]).unwrap();
+            assert_eq!(shown(world), Some(("1. Find it, 2. Copy it, 3. Send it".into(), 0)));
+            tools.end(Some("1"), End::Done).unwrap();
+            tools.end(Some("3"), End::Skipped("nobody wants it".into())).unwrap();
+            assert_eq!(tools.left(), ["2. Copy it"]);
+            world.desk.news.take();
+            let failure = Failure::because("No.");
+            tools.say("Here.");
+            tools.give_up(&failure);
+            let told = [
+                News::Says("Here.".into()),
+                News::Plan(Plan::default()),
+                News::Failed(failure),
+            ];
+            assert_eq!(world.desk.news.take(), told);
+        }
     }
 
     #[tokio::test(start_paused = true)]

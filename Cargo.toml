@@ -20,7 +20,12 @@ members = [
   "brain/kernel",
   "brain/http",
   "brain/picture",
+  "brain/undo",
   "brain/gate",
+  "brain/writer",
+  "brain/list",
+  "brain/director",
+  "brain/scouts",
   "brain/decide",
   "brain/models",
   "brain/speech",
@@ -29,6 +34,7 @@ members = [
   "brain/realtime",
   "brain/server",
   "brain/cli",
+  "brain/score",
   "mac/app",
   "mac/eyes",
   "mac/hands",
@@ -44,7 +50,7 @@ members = [
 [workspace.package]
 # Of the programs alone: with a version of its own each crate below them would
 # be built again for every new one.
-version = "0.5.0"
+version = "0.4.89"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
@@ -56,6 +62,11 @@ dardo-protocol = { path = "protocol" }
 # Without the engine for speech models: a program that listens asks for it.
 dardo = { path = "brain/cli", default-features = false }
 dardo-gate = { path = "brain/gate" }
+dardo-undo = { path = "brain/undo" }
+dardo-writer = { path = "brain/writer" }
+dardo-list = { path = "brain/list" }
+dardo-director = { path = "brain/director" }
+dardo-scouts = { path = "brain/scouts" }
 dardo-text = { path = "brain/text" }
 dardo-language = { path = "brain/language" }
 dardo-translate = { path = "brain/translate" }

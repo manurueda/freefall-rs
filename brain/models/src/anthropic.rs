@@ -11,7 +11,7 @@ use dardo_http::Http;
 use dardo_http::image::{Base64, MIME};
 use dardo_kernel::config::MissingKey;
 use dardo_kernel::price::{Price, Read};
-use dardo_kernel::{Frame, Model, ModelError, Role, StreamTiming, Turn};
+use dardo_kernel::{Frame, Model, ModelError, Role, StreamTiming, Tokens, Turn};
 use futures_util::Stream;
 use futures_util::stream::LocalBoxStream;
 use serde::Serialize;
@@ -170,15 +170,7 @@ pub fn read(event: &Value, timing: &StreamTiming) -> Result<Said, ModelError> {
                 Said::Text(text.into())
             });
         }
-        Some("message_start") => {
-            let usage = &event["message"]["usage"];
-            let read = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"];
-            count(&timing.input_tokens, usage, &read);
-            count(&timing.cached_tokens, usage, &["cache_read_input_tokens"]);
-            // More than these only when nobody stops the reply.
-            count(&timing.output_tokens, usage, &["output_tokens"]);
-            timing.price.set(price(&event["message"]));
-        }
+        Some("message_start") => count_message(&event["message"], timing),
         Some("message_delta") => {
             count(&timing.output_tokens, &event["usage"], &["output_tokens"]);
             let how = &event["delta"];
@@ -196,6 +188,23 @@ pub fn read(event: &Value, timing: &StreamTiming) -> Result<Said, ModelError> {
         _ => {}
     }
     Ok(Said::Nothing)
+}
+
+fn count_message(message: &Value, timing: &StreamTiming) {
+    let usage = &message["usage"];
+    let read = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"];
+    count(&timing.input_tokens, usage, &read);
+    count(&timing.cached_tokens, usage, &["cache_read_input_tokens"]);
+    // More than these only when nobody stops the reply.
+    count(&timing.output_tokens, usage, &["output_tokens"]);
+    timing.price.set(price(message));
+}
+
+/// What a message took that does not come in pieces.
+pub fn tokens(message: &Value) -> Tokens {
+    let timing = StreamTiming::start();
+    count_message(message, &timing);
+    timing.tokens()
 }
 
 /// Of the model that answers, whatever name it was asked by.

@@ -176,6 +176,10 @@ pub struct Config {
     /// Silence that ends an utterance before the live model answers. Claude
     /// Code waits for at least half a second.
     pub live_silence_ms: u32,
+    /// Claude Code begins while they still talk, with what can be taken back, and
+    /// all that they want is on one list. Off: it waits until they have finished,
+    /// and what they say while it works breaks that off.
+    pub works_while_talking: bool,
 
     // Models that run as programs or servers of the user's.
     /// An absolute path; empty: a `codex` in a trusted folder.
@@ -275,6 +279,7 @@ impl Default for Config {
             live_provider: CLAUDE.into(),
             grounder: String::new(),
             live_silence_ms: 300,
+            works_while_talking: false,
             codex_bin: String::new(),
             codex_effort: "low".into(),
             ollama: Ollama::default(),

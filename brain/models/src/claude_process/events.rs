@@ -69,7 +69,7 @@ pub fn read(line: &Value, timing: &StreamTiming) -> Result<Event, ModelError> {
 }
 
 /// Anything but nothing, `false` or an empty list.
-fn is_on(value: &Value) -> bool {
+pub fn is_on(value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(false) => false,
         Value::Array(items) => !items.is_empty(),
@@ -77,7 +77,8 @@ fn is_on(value: &Value) -> bool {
     }
 }
 
-fn result_error(line: &Value) -> ModelError {
+/// Why there is no answer, by the line that ends the turn.
+pub fn result_error(line: &Value) -> ModelError {
     let text = ["result", "subtype"]
         .iter()
         .find_map(|k| line[*k].as_str().filter(|t| !t.is_empty()));

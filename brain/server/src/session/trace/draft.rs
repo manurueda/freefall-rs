@@ -87,6 +87,12 @@ impl Draft {
         }
     }
 
+    pub fn hides_a_secret(&mut self) {
+        if names_a_secret(&self.said) {
+            self.hides_words();
+        }
+    }
+
     pub fn hides_numbers(&mut self) {
         if !replace(&mut self.has_a_code, true) {
             self.goes_on();

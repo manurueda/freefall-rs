@@ -23,6 +23,8 @@ use crate::tools::{AFTER_A_FAILURE, Tools};
 pub const MAX_COMMANDS: usize = 40;
 /// Of a command that began and of which nothing more was heard.
 pub const BROKEN_OFF: &str = "broken off: it may be done, or a part of it";
+/// Of one that points at what may be something else by now, or whose keys would go elsewhere.
+const CHANGED: &str = "not run: the screen changed after that screenshot. Here it is now.";
 
 #[derive(Debug, Default)]
 pub struct Reply {
@@ -229,7 +231,8 @@ pub async fn read(
     Ok(())
 }
 
-/// Run the commands one after another, once the user has finished talking.
+/// Run the commands one after another, once the user has finished talking. From the list they begin before that: then
+/// one that nobody can take back is held here, with all behind it, and tried again when they have finished.
 pub async fn run(
     mut commands: UnboundedReceiver<Result<Command, String>>,
     limits: &Limits<'_>,
@@ -242,33 +245,45 @@ pub async fn run(
     let mut n = 0;
     while let Some(command) = commands.recv().await {
         limits.sure.wait().await;
-        if !stuck && command.as_ref().is_ok_and(Command::acts) {
-            // Before the look: a job would go on changing the screen.
-            doer.make_room().await;
-        }
+        let acts = !stuck && command.as_ref().is_ok_and(Command::acts);
         let is_theirs = command.as_ref().is_ok_and(Command::is_theirs);
         if is_theirs {
             // They may be quicker than the lines before it.
             to_recheck = limits.shown.filter(|_| limits.recheck);
         }
         let points = command.as_ref().map(Command::points).unwrap_or_default();
-        if let Some(shown) = to_recheck.filter(|_| !points.is_empty()) {
-            // What it opened covers what is in the screenshot.
-            if is_theirs || doer.acted.is_some_and(|act| act.opened) {
-                doer.looks().await;
-            }
-            if eyes.moved(shown, points).await {
-                let why = "not run: the screen changed after that screenshot. Here it is now.";
-                return Err(Halt::Look(why, doer.acted));
-            }
-            to_recheck = None;
-        }
         let line = reply.borrow().commands[n].0.clone();
-        reply.borrow_mut().commands[n].1 = Some(Outcome::new(&line, false, BROKEN_OFF));
-        let outcome = match &command {
-            Err(why) => doer.refused(&line, why),
-            Ok(_) if stuck => doer.refused(&line, AFTER_A_FAILURE),
-            Ok(command) => doer.run(&line, command).await,
+        let outcome = loop {
+            if acts {
+                // Before the look: a job would go on changing the screen.
+                doer.make_room().await;
+            }
+            if let Some(shown) = to_recheck.filter(|_| !points.is_empty()) {
+                // What it opened covers what is in the screenshot.
+                if is_theirs || doer.acted.is_some_and(|act| act.opened) {
+                    doer.looks().await;
+                }
+                if eyes.moved(shown, points.clone()).await {
+                    return Err(Halt::Look(CHANGED, doer.acted));
+                }
+                to_recheck = None;
+            }
+            reply.borrow_mut().commands[n].1 = Some(Outcome::new(&line, false, BROKEN_OFF));
+            let outcome = match &command {
+                Err(why) => doer.refused(&line, why),
+                Ok(_) if stuck => doer.refused(&line, AFTER_A_FAILURE),
+                Ok(command) => doer.run(&line, command).await,
+            };
+            let Some(why) = outcome.waits else {
+                break outcome;
+            };
+            // Nothing of it ran.
+            reply.borrow_mut().commands[n].1 = None;
+            let is_elsewhere = doer.holds(why).await;
+            if is_elsewhere && acts && points.is_empty() {
+                return Err(Halt::Look(CHANGED, doer.acted));
+            }
+            to_recheck = limits.shown;
         };
         if is_theirs {
             // It was their screen until now.

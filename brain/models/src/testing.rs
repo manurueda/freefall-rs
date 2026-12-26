@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use dardo_http::testing::{Answer, StubServer};
 use dardo_kernel::config::Env;
+use dardo_kernel::lookup::{Back, Rules, Use};
 use dardo_kernel::{Frame, Message, Model, ModelError, Role, StreamTiming, Turn};
 use futures_util::TryStreamExt;
 use serde_json::Value;
@@ -63,6 +64,40 @@ pub fn events(events: &[Value]) -> Answer {
 /// The bodies a server was sent.
 pub fn sent(server: &StubServer) -> Vec<Value> {
     server.requests().iter().map(|r| r.json()).collect()
+}
+
+/// Rules that let every search pass, and a page once a search has found it.
+#[derive(Default)]
+pub struct OnlyFound {
+    pub heard: Vec<Heard>,
+}
+
+/// What rules are asked and told.
+#[derive(Debug, PartialEq)]
+pub enum Heard {
+    Wants(Use),
+    Came(Back),
+}
+
+/// What the model hears of any other page.
+pub const NOT_FOUND: &str = "No search has found this page. Search for it first.";
+
+impl Rules for OnlyFound {
+    fn may(&mut self, wants: &Use) -> Result<(), String> {
+        self.heard.push(Heard::Wants(wants.clone()));
+        let mut lists = self.heard.iter().filter_map(|heard| match heard {
+            Heard::Came(back) => Some(&back.found),
+            Heard::Wants(_) => None,
+        });
+        match wants {
+            Use::Page(page) if !lists.any(|found| found.contains(page)) => Err(NOT_FOUND.into()),
+            _ => Ok(()),
+        }
+    }
+
+    fn came(&mut self, back: &Back) {
+        self.heard.push(Heard::Came(back.clone()));
+    }
 }
 
 /// An executable shell script called `name` in `folder`. Another process writes
@@ -131,6 +166,13 @@ impl Stub {
     /// error), and `interrupted`, which goes on until it is interrupted and
     /// ends as the CLI does then. An interrupt between two turns gets `heard`.
     /// `wait_for NAME` waits until the test tells it NAME.
+    ///
+    /// One that looks something up has other words. `looks` is its start.
+    /// `asks ID TOOL INPUT` is a use from the model (`uses`), the question
+    /// whether it may (`wants`), and waiting for the answer (`hear`). Then
+    /// comes `back ID CONTENT RESULT`, or `nothing ID TEXT` if it failed or
+    /// was refused, and in the end `over TEXT`. INPUT, CONTENT and RESULT are
+    /// JSON.
     pub fn claude(turn: &str) -> Stub {
         Stub::new("claude", &include_str!("testing/claude.sh").replace("TURN", turn))
     }

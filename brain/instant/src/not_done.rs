@@ -63,6 +63,8 @@ fn said(code: NotDone, why: &not_done::Texts) -> &'static str {
         NotDone::NothingToCancel => why.nothing_asks,
         NotDone::OffTargetApp | NotDone::OffTargetElement => why.another_app,
         NotDone::OffTargetWindow => why.covered,
+        // It was held back, and they never came to an end.
+        NotDone::OnlyAfterTheEnd => why.interrupted,
         NotDone::OnlyTheirs => why.only_you,
         NotDone::OpenFailed => why.did_not_open,
         NotDone::OpenInvalidUrl => why.wrong_address,

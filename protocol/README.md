@@ -105,6 +105,10 @@ An app that can tell what is under a point or what has the keyboard says so in
 `capabilities` (`ax.at`, `ax.focus`). The brain asks it with `ax.query` before a
 click, a Return or a text, and judges the line by what it hears. It types
 nothing where the app says that no text would take it (`takes_text`).
+With `leads` it asks also where a link at that point leads (`link`) and which page
+that is on (`page`), to find out whether a press on it only shows a page. Only a
+rule in its code reads these two, and no model and no log ever gets them, since an
+address can hold a key.
 
 One that can keep hold of an element says `ax.kept`. While a payment waits, the brain
 asks once what is there with `keeps`, and then now and then with `kept` whether that
@@ -207,6 +211,16 @@ of them into that one, one after another, and closes it on `order.ended`. It lea
 it open when the user has done something in it, when it is the last tab of its
 window, and when it is not certain that it is that very tab. To any other app it is
 an `open` like all others.
+
+An app that can put back what a line has changed says `undo` in its `capabilities`.
+Before it does a line with `keeps`, it keeps how things are: in memory only, for ten
+minutes at most, and never what a field for a password, a card or a code holds. With
+`what_it_can` the line runs in any case, with `everything` only when all of it can go
+back. A command with `undoes` has no line: it names earlier ones, and the app puts back
+what they changed, from the last change to the first, and looks whether it is as it was.
+What the user has changed since then stays. `taken` in `observed` says what became of
+each thing. With `untouched` the app does nothing once the user has pressed a key or a
+button since, and says `touched`.
 
 "Do you want to save the changes?" comes up some 100 to 500 ms after the line that
 brought it, when its result is long sent and nobody waits for anything any more. An

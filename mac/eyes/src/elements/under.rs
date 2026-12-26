@@ -1,6 +1,7 @@
 //! What a click at a place would press. Nobody lists the elements of a whole
 //! screen, and the brain asks the user before it presses "Delete".
 
+use dardo_lines::closed::is_closed_page;
 use dardo_protocol::brain::{AxElement, Hidden};
 use dardo_system::{Desk, Facts, Handle, Mapping, Point};
 
@@ -8,10 +9,12 @@ use super::context::{NAME, cut, dialog_around, is_panel, name, own_name};
 use super::walk::{Around, describe, is_only_named};
 use super::{bundle_of, icons, is_ours};
 use crate::closed::closed;
-use crate::secrets::{Scope, as_it_was, is_on_a_closed_page};
+use crate::secrets::{Scope, WEB_AREA, as_it_was, is_on_a_closed_page};
 
 /// How far up from the one that takes the click the group that names it is.
 const NAMES: usize = 12;
+/// How far up from a link its page is looked for.
+const PAGE: usize = 60;
 /// The buttons that every window has.
 const FRAME: [&str; 4] = [
     "AXCloseButton",
@@ -23,6 +26,17 @@ const FRAME: [&str; 4] = [
 /// The control or the field that takes the click, and its app, without what is
 /// written in it. `None`: there is none, or nothing says what it is.
 pub fn under(desk: &dyn Desk, scope: Scope, place: Point, picture: Mapping) -> Option<AxElement> {
+    find(desk, scope, place, picture, false)
+}
+
+/// The same, and of a link where it leads and which page it is on. Its app is asked
+/// more for that, and an address can hold a key: only for whoever wants to know.
+pub fn under_with_link(desk: &dyn Desk, scope: Scope, place: Point, picture: Mapping) -> Option<AxElement> {
+    find(desk, scope, place, picture, true)
+}
+
+/// `leads`: whether a link says where it leads.
+fn find(desk: &dyn Desk, scope: Scope, place: Point, picture: Mapping, leads: bool) -> Option<AxElement> {
     let app = app_there(desk, scope, place)?;
     if let Some(closed) = closed(desk, app) {
         return Some(closed);
@@ -32,7 +46,7 @@ pub fn under(desk: &dyn Desk, scope: Scope, place: Point, picture: Mapping) -> O
         return Some(AxElement {
             app: bundle_of(desk, app),
             hidden: Some(Hidden::Filled),
-            ..with_role("AXWebArea")
+            ..with_role(WEB_AREA)
         });
     }
     let clicked = there.clone().and_then(|there| there.clicked());
@@ -56,15 +70,40 @@ pub fn under(desk: &dyn Desk, scope: Scope, place: Point, picture: Mapping) -> O
     };
     let found = match is_ours(app) {
         true => in_ours(there, clicked, tell),
-        false => clicked.and_then(|(element, facts)| {
+        false => {
+            let (element, facts) = clicked?;
             let written = is_only_named(&facts).then(|| element.value()).flatten();
-            tell(&element, &facts, written)
-        })?,
+            let found = tell(&element, &facts, written)?;
+            match leads && facts.role == "AXLink" {
+                true => with_addresses(found, &element),
+                false => found,
+            }
+        }
     };
     Some(AxElement {
         app: bundle_of(desk, app),
         ..found
     })
+}
+
+/// With where that link leads and which page it is on: the nearest one around it, which
+/// can be a frame. A page for passwords may be there before [`is_on_a_closed_page`]
+/// knows of it, and nothing is said of its links either.
+fn with_addresses(found: AxElement, link: &Handle) -> AxElement {
+    let address = |of: &Handle| of.text("AXURL").filter(|address| !address.is_empty());
+    let mut around = link.clone().outwards().skip(1).take(PAGE);
+    let page = around.find(|(_, facts)| facts.role == WEB_AREA);
+    let page = page.and_then(|(page, _)| address(&page));
+    if page.as_deref().is_some_and(is_closed_page) {
+        return found;
+    }
+    // Without its own nobody knows where it leads, and that of the page says nothing.
+    let Some(leads) = address(link) else { return found };
+    AxElement {
+        link: Some(leads),
+        page,
+        ..found
+    }
 }
 
 /// The same one by itself, to see later whether it still exists.
@@ -148,22 +187,52 @@ mod tests {
         scale: 1.0,
     };
     const HERE: Point = Point::new(110.0, 110.0);
+    const TRAINS: &str = "https://example.org/trains?at=night#seats";
+    const START: &str = "https://example.org/";
 
     /// At the same place all of them.
     fn some(role: &str, size: f64) -> Arc<FakeElement> {
         FakeElement::new(role).placed(Rect::new(100.0, 100.0, size, size))
     }
 
-    /// A click here, in a window with this.
-    fn click(inside: Arc<FakeElement>) -> Option<AxElement> {
+    /// An app with this in its window.
+    fn desk_with(app: i32, inside: Arc<FakeElement>) -> FakeDesk {
         let window = some("AXWindow", 800.0).titled("Delete it").around(&[inside]);
         let desk = FakeDesk::new();
-        desk.describe(EDITOR, some("AXApplication", 900.0).around(&[window]));
-        click_on(&desk, Scope::App(EDITOR))
+        desk.describe(app, some("AXApplication", 900.0).around(&[window]));
+        desk
+    }
+
+    /// A click here, in a window with this.
+    fn click(inside: Arc<FakeElement>) -> Option<AxElement> {
+        click_on(&desk_with(EDITOR, inside), Scope::App(EDITOR))
     }
 
     fn click_on(desk: &FakeDesk, scope: Scope) -> Option<AxElement> {
         under(desk, scope, HERE, DISPLAY.picture_of(DISPLAY.area, 720))
+    }
+
+    /// The same, when the brain asks where a link leads.
+    fn follow_on(desk: &FakeDesk, scope: Scope) -> Option<AxElement> {
+        under_with_link(desk, scope, HERE, DISPLAY.picture_of(DISPLAY.area, 720))
+    }
+
+    /// Where what takes a click here leads, and which page it is on.
+    fn leads(inside: Arc<FakeElement>) -> (Option<String>, Option<String>) {
+        let found = follow_on(&desk_with(EDITOR, inside), Scope::App(EDITOR)).unwrap();
+        (found.link, found.page)
+    }
+
+    fn at_address(element: Arc<FakeElement>, address: &str) -> Arc<FakeElement> {
+        element.with("AXURL", Attribute::Text(address.into()))
+    }
+
+    fn link() -> Arc<FakeElement> {
+        at_address(some("AXLink", 40.0).titled("Trains"), TRAINS)
+    }
+
+    fn page(inside: &[Arc<FakeElement>]) -> Arc<FakeElement> {
+        at_address(some(WEB_AREA, 600.0), START).around(inside)
     }
 
     #[test]
@@ -348,5 +417,80 @@ mod tests {
         };
         assert_eq!(told("4242 4242 4242 4242"), Some(Hidden::Filled));
         assert_eq!(told(""), Some(Hidden::Empty));
+    }
+
+    #[test]
+    fn a_link_says_where_it_leads_and_which_page_it_is_on() {
+        let told = |page: Option<&str>| (Some(TRAINS.to_string()), page.map(str::to_string));
+        assert_eq!(leads(page(&[link()])), told(Some(START)));
+        let picture = some("AXGroup", 30.0).around(&[some("AXImage", 20.0)]);
+        let text = some("AXStaticText", 20.0).holding("Trains");
+        for inside in [picture, text] {
+            let link = link().around(&[inside]);
+            assert_eq!(leads(page(&[link])), told(Some(START)), "it presses the link");
+        }
+        let frame = at_address(some(WEB_AREA, 300.0), "https://example.org/frame").around(&[link()]);
+        let around_it = page(&[some("AXGroup", 400.0).around(&[frame])]);
+        assert_eq!(leads(around_it), told(Some("https://example.org/frame")));
+        // Nobody says which page it is on.
+        let nameless = some(WEB_AREA, 300.0).around(&[link()]);
+        assert_eq!(leads(page(&[nameless])), told(None), "and not that of another page");
+        assert_eq!(leads(link()), told(None), "in a note there is no page");
+    }
+
+    #[test]
+    fn what_has_no_address_or_is_no_link_leads_nowhere() {
+        let button = some("AXButton", 20.0).titled("Save");
+        for inside in [
+            link().around(&[button]),
+            some("AXLink", 40.0).titled("Trains"),
+            at_address(some("AXLink", 40.0).titled("Trains"), ""),
+        ] {
+            assert_eq!(leads(page(&[inside])), (None, None));
+        }
+    }
+
+    #[test]
+    fn a_page_is_looked_for_only_so_far_out() {
+        let page_of = |steps: usize| {
+            let deep = (1..steps).fold(link(), |inner, _| some("AXGroup", 100.0).around(&[inner]));
+            let (link, page) = leads(page(&[deep]));
+            assert_eq!(link.as_deref(), Some(TRAINS));
+            page
+        };
+        assert_eq!(page_of(PAGE).as_deref(), Some(START));
+        assert_eq!([page_of(PAGE + 1), page_of(70)], [None, None]);
+    }
+
+    #[test]
+    fn nobody_is_asked_for_an_address_unless_the_brain_wants_to_know() {
+        type Asks = fn(&FakeDesk, Scope) -> Option<AxElement>;
+        let all: [(&str, Asks); 3] = [("AXLink", click_on), ("AXButton", click_on), ("AXButton", follow_on)];
+        for (role, asks) in all {
+            let control = at_address(some(role, 40.0).titled("Trains"), TRAINS);
+            let page = page(std::slice::from_ref(&control));
+            let found = asks(&desk_with(EDITOR, page.clone()), Scope::App(EDITOR)).unwrap();
+            assert_eq!((&*found.role, found.link, found.page), (role, None, None));
+            assert!(!control.was_asked("AXURL") && !page.was_asked("AXURL"), "{role}");
+            // As often as before anybody asked where a link leads.
+            assert_eq!([control.reads(), page.reads()], [6, 4], "{role}");
+        }
+    }
+
+    #[test]
+    fn what_is_closed_and_what_is_ours_says_nothing_of_a_link() {
+        let us = std::process::id() as i32;
+        for (app, bundle) in [(CHAT, "com.bitwarden.desktop"), (us, itself::BUNDLE)] {
+            let link = link();
+            let desk = desk_with(app, page(std::slice::from_ref(&link)));
+            desk.open_app(app, "Chat", bundle);
+            let found = follow_on(&desk, Scope::App(app));
+            assert!(found.is_some() && found == click_on(&desk, Scope::App(app)), "{bundle}");
+            assert!(!link.was_asked("AXURL"), "{bundle}");
+        }
+        let link = link();
+        let passwords = at_address(some(WEB_AREA, 600.0), "chrome://password-manager/passwords");
+        assert_eq!(leads(passwords.around(std::slice::from_ref(&link))), (None, None));
+        assert!(!link.was_asked("AXURL"));
     }
 }

@@ -265,7 +265,10 @@ impl Session {
             match (query.unread, query.focus, query.at, query.opens) {
                 (Some(true), ..) => (found.unread, found.read) = self.unread().await.unwrap_or_default(),
                 (_, Some(true), ..) => found.elements.extend(self.focused().await.map(Typing::element)),
-                (_, _, Some(at), _) => found.elements.extend(self.under(at).await),
+                (_, _, Some(at), _) => {
+                    let leads = query.leads == Some(true);
+                    found.elements.extend(self.under(at, leads).await);
+                }
                 (.., Some(name)) => found.elements.extend(self.worker.finds(name).await.map(app)),
                 _ if query.menus == Some(true) || query.chooses.is_some() => {
                     let commands = self.in_menus(query.chooses).await;
@@ -327,11 +330,11 @@ impl Session {
         }
     }
 
-    async fn under(&self, at: AxPlace) -> Option<AxElement> {
+    async fn under(&self, at: AxPlace, leads: bool) -> Option<AxElement> {
         let picture = self.screen.frames.borrow().mapping(Some(at.frame_seq))?;
         let place = picture.on_screen(at.x as f64, at.y as f64);
         let scope = self.place().sees(&*self.devices.desk)?;
-        self.screen.under(scope, place, picture).await
+        self.screen.under(scope, place, picture, leads).await
     }
 
     /// The commands of the app that a line would press them in, or only the one at

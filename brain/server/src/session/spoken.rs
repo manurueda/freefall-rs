@@ -7,6 +7,7 @@ use std::rc::Rc;
 use dardo_data::{By, End};
 use dardo_live::{Answer, Eyes, News, Note, Ordered};
 
+use super::list;
 use super::trace::{Came, LETTERS, Part, Talk, Trace, WORDS};
 use super::workplace::Workplace;
 
@@ -145,6 +146,10 @@ impl Spoken {
             return self.trace.borrow().says(words);
         }
         let before = self.trace.borrow().undone();
+        if before.is_none() && list::is_there(&self.place) {
+            // The work goes on, and a password that it types for them now goes with what they say next.
+            self.trace.borrow().hides_a_secret();
+        }
         self.ends(End::WentOn);
         let trace = self.orders(words);
         if let Some(before) = before {
@@ -209,11 +214,16 @@ mod tests {
     use super::*;
     use crate::session::testing::{HEIGHT, WIDTH, World, came};
 
-    /// A conversation, and a user who wants a record of it.
     async fn live() -> (World, Rc<dyn Desk>) {
+        conversation(false).await
+    }
+
+    /// A conversation, and a user who wants a record of it.
+    async fn conversation(works_while_talking: bool) -> (World, Rc<dyn Desk>) {
         let config = Config {
             live_provider: "claude-code:m".into(),
             risk_threshold: 1.1,
+            works_while_talking,
             ..Config::default()
         };
         let model = ScriptedModel::new(["press tab\ndone \"did it\"\n"]);
@@ -483,6 +493,19 @@ mod tests {
         );
         let why = |order: usize| world.orders().remove(order).why;
         assert!(why(3).is_some() && why(2).as_deref() == Some("Where?"));
+    }
+
+    /// The page with the field may come up only now.
+    #[tokio::test(flavor = "local", start_paused = true)]
+    async fn who_talks_on_while_it_logs_them_in_leaves_no_password_in_the_record() {
+        for has_a_list in [false, true] {
+            let (world, desk) = conversation(has_a_list).await;
+            desk.tell(heard("Log me in, my password is hunter2.", true));
+            desk.note(Note::Did("wait 5"));
+            desk.tell(heard("And then open the mail.", true));
+            let said = &ended(&world)[0].0;
+            assert_eq!(!said.contains("hunter2"), has_a_list, "{said}");
+        }
     }
 
     /// "Para Dardo" can be both. Who heard it knows whether it was a stop.

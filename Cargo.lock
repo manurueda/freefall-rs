@@ -485,10 +485,11 @@ dependencies = [
 
 [[package]]
 name = "dardo"
-version = "0.5.0"
+version = "0.4.89"
 dependencies = [
  "dardo-data",
  "dardo-decide",
+ "dardo-director",
  "dardo-http",
  "dardo-kernel",
  "dardo-live",
@@ -591,6 +592,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "dardo-director"
+version = "0.0.0"
+dependencies = [
+ "async-stream",
+ "dardo-director",
+ "dardo-gate",
+ "dardo-kernel",
+ "dardo-lines",
+ "dardo-list",
+ "dardo-text",
+ "dardo-writer",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "dardo-eyes"
 version = "0.0.0"
 dependencies = [
@@ -625,6 +644,7 @@ dependencies = [
  "dardo-lines",
  "dardo-protocol",
  "dardo-text",
+ "dardo-undo",
  "fancy-regex",
  "futures-util",
  "regex",
@@ -632,6 +652,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "url",
 ]
 
 [[package]]
@@ -721,7 +742,7 @@ dependencies = [
 
 [[package]]
 name = "dardo-linux"
-version = "0.5.0"
+version = "0.4.89"
 dependencies = [
  "dardo",
  "dardo-console",
@@ -738,18 +759,35 @@ dependencies = [
 ]
 
 [[package]]
-name = "dardo-live"
+name = "dardo-list"
 version = "0.0.0"
 dependencies = [
  "dardo-gate",
  "dardo-kernel",
+ "dardo-lines",
+ "dardo-text",
+ "dardo-undo",
+ "dardo-writer",
+ "futures-util",
+ "tokio",
+]
+
+[[package]]
+name = "dardo-live"
+version = "0.0.0"
+dependencies = [
+ "dardo-director",
+ "dardo-gate",
+ "dardo-kernel",
  "dardo-language",
  "dardo-lines",
+ "dardo-list",
  "dardo-picture",
  "dardo-planner",
  "dardo-protocol",
  "dardo-speech",
  "dardo-text",
+ "dardo-undo",
  "futures-util",
  "regex",
  "serde_json",
@@ -758,7 +796,7 @@ dependencies = [
 
 [[package]]
 name = "dardo-mac"
-version = "0.5.0"
+version = "0.4.89"
 dependencies = [
  "dardo",
  "dardo-app",
@@ -872,6 +910,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "dardo-score"
+version = "0.0.0"
+dependencies = [
+ "dardo",
+ "dardo-http",
+ "dardo-kernel",
+ "dardo-lines",
+ "dardo-protocol",
+ "dardo-server",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "dardo-scouts"
+version = "0.0.0"
+dependencies = [
+ "dardo-kernel",
+ "dardo-lines",
+ "dardo-list",
+ "dardo-protocol",
+ "dardo-text",
+ "futures-util",
+ "regex",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "dardo-server"
 version = "0.0.0"
 dependencies = [
@@ -882,12 +953,14 @@ dependencies = [
  "dardo-kernel",
  "dardo-language",
  "dardo-lines",
+ "dardo-list",
  "dardo-live",
  "dardo-picture",
  "dardo-planner",
  "dardo-protocol",
  "dardo-speech",
  "dardo-text",
+ "dardo-undo",
  "futures-util",
  "getrandom 0.4.4",
  "rustix",
@@ -1009,6 +1082,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dardo-undo"
+version = "0.0.0"
+dependencies = [
+ "dardo-lines",
+ "dardo-text",
+ "futures-util",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "dardo-update"
 version = "0.0.0"
 dependencies = [
@@ -1055,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "dardo-windows"
-version = "0.5.0"
+version = "0.4.89"
 dependencies = [
  "dardo-console",
  "dardo-lines",
@@ -1063,6 +1147,15 @@ dependencies = [
  "dardo-protocol",
  "tempfile",
  "windows",
+]
+
+[[package]]
+name = "dardo-writer"
+version = "0.0.0"
+dependencies = [
+ "dardo-kernel",
+ "dardo-text",
+ "tokio",
 ]
 
 [[package]]

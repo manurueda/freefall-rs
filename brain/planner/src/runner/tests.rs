@@ -1,18 +1,23 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dardo_gate::{AskedFor, Asks};
+use dardo_gate::early::{Early, Seen, of_line};
+use dardo_gate::keys::Held;
+use dardo_gate::{Action, AskedFor, Asks};
 use dardo_kernel::job::unless;
 use dardo_lines::{Element, itself};
-use dardo_protocol::Mode;
 use dardo_protocol::brain::{AxElement, AxElements, Unread};
+use dardo_protocol::{Mode, NotDone};
 use futures_util::future::join;
 use tokio::task::LocalSet;
 use tokio::time::{Instant, sleep};
 
 use super::*;
+use crate::obstacles::Came;
 use crate::repeats::Repeat;
-use crate::testing::{LINE_TAKES, World, element, frame_at, line, screen, settings};
+use crate::story::How;
+use crate::testing::{LINE_TAKES, World, element, frame_at, line, line_on, screen, settings};
 use crate::unread::why_unread;
 
 async fn on(world: &World, lines: &[&str]) -> Vec<String> {
@@ -550,6 +555,64 @@ async fn who_is_never_asked_waits_only_for_the_field_of_a_text() {
         world.hands.keys.replace(keys("AXTextField", Some(true)));
         on(&world, &["press tab", line]).await;
         assert_eq!(world.hands.asked_keys.get() > 0, needs, "{line} {asks:?}");
+    }
+}
+
+/// Each question to the app takes a moment, and who has finished waits for none that is not needed.
+#[tokio::test(start_paused = true)]
+async fn the_app_is_asked_only_what_a_line_needs() {
+    for (lines, keys, there) in [
+        (&["click 300 300"][..], 0, 1),
+        (&["drag 300 300 500 500"], 0, 2),
+        (&["move 300 300", "hold mouse"], 0, 1),
+        (&["scroll 300 300 down"], 0, 0),
+        // What has the keys, and then whether the text went into something.
+        (&["type \"hello\""], 2, 0),
+        (&["press return"], 1, 0),
+        (&["press cmd+w"], 0, 0),
+        (&["press #1"], 0, 0),
+        (&["type #1 \"hello\""], 0, 0),
+        (
+            &["open \"Notes\"", "tab \"Timetable\"", "say \"Open.\"", "wait 100"],
+            0,
+            0,
+        ),
+    ] {
+        let world = World::new(settings());
+        form(&world);
+        let log = on(&world, lines).await;
+        assert!(log.iter().all(|line| line.contains("(ok")), "{log:?}");
+        let asked = (world.hands.asked_keys.get(), world.hands.asked_there.get());
+        assert_eq!(asked, (keys, there), "{lines:?}");
+    }
+}
+
+/// Then it also says what is there in the turn of a line: once, and never for one that lands on
+/// nothing.
+#[tokio::test(start_paused = true)]
+async fn while_they_talk_the_app_is_asked_what_a_line_lands_on_now() {
+    for (line, keys, there) in [
+        ("click 300 300", 0, 2),
+        ("drag 300 300 500 500", 0, 4),
+        ("scroll 300 300 down", 0, 1),
+        ("move 300 300", 0, 1),
+        ("press #1", 0, 1),
+        ("type #1 \"hello\"", 0, 1),
+        ("type \"hello\"", 2, 0),
+        ("press return", 2, 0),
+        ("press cmd+w", 1, 0),
+        ("open \"Notes\"", 0, 0),
+        ("tab \"Timetable\"", 0, 0),
+        ("choose \"File > Save\"", 0, 0),
+        ("say \"Open.\"", 0, 0),
+        ("wait 100", 0, 0),
+    ] {
+        let world = World::new(settings());
+        form(&world);
+        world.user.still_talks.set(true);
+        on(&world, &[line]).await;
+        let asked = (world.hands.asked_keys.get(), world.hands.asked_there.get());
+        assert_eq!(asked, (keys, there), "{line}");
     }
 }
 
@@ -1126,6 +1189,22 @@ async fn a_long_reply_goes_on_the_card_too() {
     assert!(runner.turned().asks(), "no model wrote the card");
 }
 
+/// Its card would end the run if it had to wait, and nobody wrote that.
+#[tokio::test(start_paused = true)]
+async fn what_comes_behind_a_long_reply_runs_while_they_talk_too() {
+    let world = World::new(Settings {
+        draw: true,
+        ..settings()
+    });
+    world.user.still_talks.set(true);
+    let long = format!("say \"{}\"", "word ".repeat(30));
+    let log = on(&world, &[&*long, "open \"Notes\""]).await;
+    assert!(log.iter().all(|line| line.contains("(ok")), "{log:?}");
+    let ran = world.hands.ran();
+    assert!(ran.iter().any(|line| line.starts_with("answer")), "{ran:?}");
+    assert!(ran.iter().any(|line| line == "open \"Notes\""), "{ran:?}");
+}
+
 #[tokio::test(start_paused = true)]
 async fn pointing_at_an_element_uses_its_place() {
     let world = World::new(settings());
@@ -1188,4 +1267,255 @@ async fn a_stop_ends_the_question_the_user_was_asked() {
         .unwrap();
     assert!(log.is_empty());
     assert_eq!(*world.hands.calls.borrow(), ["withdraw click 10 10"]);
+}
+
+/// They still talk. Whoever wrote the line reads that it waits, and nothing else comes of it: no
+/// question, no advice, nothing in the way, and it is no repeat when it is written again.
+#[tokio::test(start_paused = true)]
+async fn what_cannot_be_taken_back_waits_until_they_have_finished() {
+    for line in ["press return", "press cmd+w", "click 40 40"] {
+        let world = World::new(settings());
+        world.user.still_talks.set(true);
+        let runner = world.runner();
+        let lines = ["open \"Notes\"", line, "say \"Done.\""].map(str::to_owned);
+        let log = LocalSet::new().run_until(runner.act(&lines)).await.unwrap();
+        let [opens, waits] = &log[..] else { panic!("{log:?}") };
+        assert_eq!(opens.to_string(), "open \"Notes\" (ok)");
+        assert_eq!(
+            waits.to_string(),
+            format!("{line} (not run: it waits until they have finished)")
+        );
+        let How::Denied(code) = &waits.how else {
+            panic!("{waits:?}")
+        };
+        assert_eq!(NotDone::of(code), Some(NotDone::OnlyAfterTheEnd), "{code}");
+        assert!(line != "press return" || code == "only_after_the_end: sends", "{code}");
+        assert_eq!(
+            *world.hands.calls.borrow(),
+            ["run open \"Notes\"".to_owned(), format!("withdraw {line}")]
+        );
+        assert_eq!(*world.user.decided.borrow(), [Action::Allow], "nobody heard of {line}");
+        assert!(world.user.asked.borrow().is_empty());
+        assert!(runner.story.take_news().is_empty());
+        assert_eq!(runner.turned().came(false), Some(Came::Through));
+        assert_eq!(runner.repeats.borrow().did().as_deref(), Some("open \"Notes\""));
+        assert!(runner.halt.stopped().is_some());
+
+        world.user.still_talks.set(false);
+        assert_eq!(on(&world, &[line]).await, [format!("{line} (ok)")]);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn where_the_app_puts_nothing_back_nothing_opens_before_their_end() {
+    let world = World::new(settings());
+    world.user.still_talks.set(true);
+    world.user.takes_nothing_back.set(true);
+    let log = on(&world, &["say \"One moment.\"", "open \"Notes\""]).await;
+    assert_eq!(
+        log,
+        [
+            "say \"One moment.\" (ok)",
+            "open \"Notes\" (not run: it waits until they have finished)"
+        ]
+    );
+}
+
+/// The list knows an empty note. By the turn of the line something else may be in its place, or
+/// words in it, or nobody can say.
+#[tokio::test(start_paused = true)]
+async fn while_they_talk_counts_what_is_there_in_the_turn_of_a_line() {
+    let in_notes = |role: &str, title: &str, value: &str| {
+        Arc::new(Element {
+            app: "com.apple.Notes".into(),
+            value: value.into(),
+            ..element(role, title)
+        })
+    };
+    let (empty, written) = (
+        in_notes("AXTextArea", "Note", ""),
+        in_notes("AXTextArea", "Note", "bread"),
+    );
+    let delete = in_notes("AXButton", "Delete", "");
+    for (text, by_now, goes) in [
+        ("type #1 \"milk\"", Some(&empty), true),
+        ("type #1 \"milk\"", Some(&written), false),
+        ("type #1 \"milk\"", Some(&delete), false),
+        ("type #1 \"milk\"", None, false),
+        ("type \"milk\"", Some(&empty), true),
+        ("type \"milk\"", Some(&written), false),
+        ("type \"milk\"", None, false),
+        // Of a field that only gets the keys the list is enough, unless something else is there.
+        ("press #1", Some(&empty), true),
+        ("press #1", None, true),
+        ("press #1", Some(&delete), false),
+    ] {
+        let world = World::new(settings());
+        world.user.still_talks.set(true);
+        let shows = |what: Option<&Arc<Element>>| {
+            world.hands.there.replace(what.cloned());
+            world.hands.keys.replace(what.cloned());
+        };
+        let (runner, frame) = (world.runner(), world.ring.newest().unwrap());
+        let work = async {
+            shows(Some(&empty));
+            let step = runner.plan(line_on(text, &empty), &frame, Marks::at(0.0, 0.0));
+            shows(by_now);
+            runner.run(step, &frame).await;
+        };
+        LocalSet::new().run_until(work).await;
+        assert_eq!(!world.hands.ran().is_empty(), goes, "{text}: {by_now:?}");
+    }
+}
+
+/// The app reads what is there before it changes it, and this time it could not.
+#[tokio::test(start_paused = true)]
+async fn what_the_app_could_not_put_back_waits_too() {
+    let world = World::new(settings());
+    world.user.still_talks.set(true);
+    let code = "only_after_the_end: unknown";
+    world.hands.fails.borrow_mut().push_back(Some(code));
+    let runner = world.runner();
+    let lines = ["open \"Notes\"", "say \"Open.\""].map(str::to_owned);
+    let log = LocalSet::new().run_until(runner.act(&lines)).await.unwrap();
+    let [waits] = &log[..] else { panic!("{log:?}") };
+    assert_eq!(waits.how, How::Denied(code.into()));
+    assert!(runner.story.take_news().is_empty());
+    assert_eq!(runner.repeats.borrow().did(), None);
+    assert!(runner.halt.stopped().is_some());
+    world.user.still_talks.set(false);
+    assert_eq!(on(&world, &["open \"Notes\""]).await, ["open \"Notes\" (ok)"]);
+}
+
+/// They had finished when it went out without a judgment. The field took no keys, so the gate has to
+/// judge it after all, and by then they talk again.
+#[tokio::test(start_paused = true)]
+async fn a_line_that_is_judged_again_waits_when_they_talk_again() {
+    let world = World::new(settings());
+    form(&world);
+    world.hands.fails.borrow_mut().push_back(Some("ax_focus_failed"));
+    let runner = world.runner();
+    let lines = ["type #1 \"hello\"".to_owned()];
+    let they_go_on = async {
+        sleep(LINE_TAKES / 2).await;
+        world.user.still_talks.set(true);
+    };
+    let (log, ()) = LocalSet::new().run_until(join(runner.act(&lines), they_go_on)).await;
+    let waits = "type #1 \"hello\" (not run: it waits until they have finished)";
+    assert_eq!(log.unwrap()[0].to_string(), waits);
+    assert_eq!(*world.hands.calls.borrow(), ["try type #1 \"hello\""]);
+    assert_eq!(runner.repeats.borrow().did(), None);
+}
+
+/// They said yes to the first price, and that one is gone.
+#[tokio::test(start_paused = true)]
+async fn nobody_is_asked_about_another_price_while_they_talk() {
+    let world = World::new(settings());
+    let costs = |sum: &str| {
+        let button = element("AXButton", &format!("Pagar {sum} €"));
+        world.hands.there.replace(Some(button.into()));
+    };
+    costs("41,20");
+    world.user.thinks.set(Duration::from_secs(60));
+    let they_go_on = async {
+        sleep(Duration::from_secs(30)).await;
+        costs("43,20");
+        world.user.still_talks.set(true);
+    };
+    let (log, ()) = join(on(&world, &["click 10 10"]), they_go_on).await;
+    assert_eq!(log, ["click 10 10 (not run: it waits until they have finished)"]);
+    assert_eq!(*world.hands.calls.borrow(), ["withdraw click 10 10"]);
+    assert_eq!(*world.user.asked.borrow(), ["Pay 41,20 €? Say “yes, pay”"]);
+}
+
+/// They had finished when it went down.
+#[tokio::test(start_paused = true)]
+async fn a_button_comes_up_where_it_went_down_when_they_talk_again() {
+    let world = World::new(settings());
+    let runner = world.runner();
+    let lines = ["move 10 10", "hold mouse", "click 40 40", "say \"Done.\""].map(str::to_owned);
+    let they_go_on = async {
+        // While the button goes down.
+        sleep(LINE_TAKES * 3 / 2).await;
+        world.user.still_talks.set(true);
+    };
+    let (log, ()) = LocalSet::new().run_until(join(runner.act(&lines), they_go_on)).await;
+    assert_eq!(
+        world.hands.ran(),
+        ["move 10 10", "hold mouse", "move 10 10", "release mouse"]
+    );
+    let waits = "click 40 40 (not run: it waits until they have finished)";
+    assert_eq!(log.unwrap()[2].to_string(), waits);
+    assert!(runner.halt.stopped().is_some());
+}
+
+/// Whether a line reached the app, and what the gate said of it before it asked.
+async fn reaches_the_app(text: &str, listed: &Element, still_talks: bool) -> (bool, Vec<Action>) {
+    let world = World::new(Settings {
+        draw: true,
+        ..settings()
+    });
+    world.user.still_talks.set(still_talks);
+    let (runner, frame) = (world.runner(), world.ring.newest().unwrap());
+    let work = async {
+        let step = runner.plan(line_on(text, listed), &frame, Marks::at(0.0, 0.0));
+        runner.run(step, &frame).await;
+    };
+    LocalSet::new().run_until(work).await;
+    let calls = world.hands.calls.take();
+    let reaches = calls.iter().any(|call| !call.starts_with("withdraw "));
+    (reaches, world.user.decided.take())
+}
+
+/// Every kind of line, with ten kinds of things in the list, and nobody can say what is there now.
+#[tokio::test(start_paused = true)]
+async fn before_their_end_nothing_gets_past_the_gate_and_the_rule() {
+    #[rustfmt::skip]
+    const ROLES: &[&str] = &[
+        "AXButton", "AXCheckBox", "AXLink", "AXMenuItem", "AXPopUpButton", "AXRow", "AXSecureTextField", "AXTextArea",
+        "AXTextField", "AXWebArea",
+    ];
+    #[rustfmt::skip]
+    const LINES: &[&str] = &[
+        "move 40 40", "click 40 40", "rightclick 40 40", "click 40 40 x3", "double 40 40", "drag 40 40 90 90",
+        "scroll 40 40 down", "type \"milk\"", "type \"milk\\n\"", "type \"sudo ls\"", "press return", "press space",
+        "press tab", "press escape", "press delete", "press left", "press a", "press cmd+w", "press cmd+a",
+        "press cmd+v", "press cmd+return", "press cmd+2", "press volumeup", "hold cmd", "hold mouse", "release cmd",
+        "release mouse", "release all", "press #1", "focus #1", "type #1 \"milk\"", "type #1 \"milk\\n\"",
+        "open \"Notes\"", "open \"https://example.org/order\"", "open \"https://example.org\" to read",
+        "open \"~/notes/plan.pdf\"", "tab \"Timetable\"", "tab 3", "choose \"File > Save\"", "cancel", "cancel any",
+        "copy 40 40 90 90", "wait 100", "inspect 40 40 90 90", "say \"One moment.\"", "note \"milk\"",
+        "task add \"next\"", "point 40 40", "point #1", "circle 40 40 5", "erase @here", "clear", "report",
+    ];
+    let mut went = BTreeSet::new();
+    for role in ROLES {
+        let listed = Arc::new(Element {
+            app: "com.apple.Notes".into(),
+            ..element(role, "Note")
+        });
+        for &text in LINES {
+            let cmd = line_on(text, &listed);
+            // A text wants to know what is there now, and only the list says anything.
+            let known = cmd.target().filter(|_| cmd.typed().is_none()).map(|_| listed.clone());
+            let seen = Seen {
+                on: known.as_slice(),
+                app: None,
+                held: &Held::default(),
+                before: &[],
+            };
+            let may = matches!(of_line(&cmd, &seen), Early::Yes(_));
+            let (_, as_ever) = reaches_the_app(text, &listed, false).await;
+            let (reaches, _) = reaches_the_app(text, &listed, true).await;
+            assert!(!reaches || may && as_ever == [Action::Allow], "{text} on {role}");
+            went.extend(reaches.then_some(text));
+        }
+    }
+    let harmless = [
+        "open \"Notes\"",
+        "press #1",
+        "say \"One moment.\"",
+        "tab \"Timetable\"",
+        "wait 100",
+    ];
+    assert!(harmless.iter().all(|text| went.contains(text)), "{went:?}");
 }

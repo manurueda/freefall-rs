@@ -38,9 +38,11 @@ impl Runner {
     async fn undo(&self, cmd: &Command, frame: &Rc<Frame>) -> bool {
         let Parts { gate, hands, .. } = &self.parts;
         let id = hands.begin(cmd, frame);
-        let verdict = gate
-            .finalize(cmd, Verdict::allow("let go where the button went down"))
-            .await;
+        let checked = Verdict {
+            lets_go: true,
+            ..Verdict::allow("let go where the button went down")
+        };
+        let verdict = gate.finalize(cmd, checked).await;
         if verdict.action == Action::Deny {
             return false;
         }
