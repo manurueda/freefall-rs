@@ -4,14 +4,28 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use dardo_http::Http;
 use dardo_http::testing::{Answer, StubServer};
 use dardo_kernel::config::Env;
-use dardo_kernel::{Frame, Message, Model, ModelError, Role, StreamTiming, Turn};
+use dardo_kernel::{Config, Frame, Message, Model, ModelError, Role, StreamTiming, Turn, split_spec};
+use dardo_providers::find;
 use futures_util::TryStreamExt;
 use serde_json::Value;
 
 pub fn env(vars: &[(&str, &str)]) -> Env {
     vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+}
+
+/// The model that `spec` names, at `address` instead of where it is, with these
+/// variables set.
+pub fn made(spec: &str, address: String, vars: &[(&str, &str)]) -> Rc<dyn Model> {
+    let provider = find(&split_spec(spec).0).expect(spec);
+    let config = Config {
+        env: env(vars),
+        base_urls: [(provider.place().to_owned(), address)].into(),
+        ..Config::default()
+    };
+    crate::make(spec, &config, &Http::new()).unwrap()
 }
 
 /// A screenshot whose bytes are not a picture: no adapter looks inside.
@@ -26,11 +40,11 @@ pub async fn reply_to(
     images: &[Rc<Frame>],
     timing: &StreamTiming,
 ) -> Result<Vec<String>, ModelError> {
-    let messages = [Message::new(Role::System, "SYS"), Message::new(Role::User, text)];
+    let asks = Message::new(Role::User, text).showing(images);
+    let messages = [Message::new(Role::System, "SYS"), asks];
     model
         .stream(Turn {
             messages: &messages,
-            images,
             max_tokens: 800,
             timing,
         })
@@ -58,6 +72,12 @@ pub fn counted(timing: &StreamTiming) -> (Option<u64>, Option<u64>, Option<u64>)
 pub fn events(events: &[Value]) -> Answer {
     let lines: String = events.iter().map(|e| format!("data: {e}\n\n")).collect();
     Answer::ok(lines + "data: [DONE]\n\n")
+}
+
+/// The same of Ollama: a line for each event, and nothing else.
+pub fn lines(events: &[Value]) -> Answer {
+    let lines: String = events.iter().map(|event| format!("{event}\n")).collect();
+    Answer::ok(lines).header("content-type", "application/x-ndjson")
 }
 
 /// The bodies a server was sent.
@@ -137,8 +157,8 @@ impl Stub {
 
     /// `turn` is run for every turn, in shell. It can use `$thread` and
     /// these: `lines ID CALL LINES` (a call of the tool, and its answer),
-    /// `ask ID METHOD PARAMS`, `note METHOD PARAMS`, `chat TEXT`, `finish`
-    /// and `wait_for NAME`.
+    /// `ask ID METHOD PARAMS`, `note METHOD PARAMS`, `chat TEXT`, `finish`,
+    /// `interrupted`, which goes on until it is interrupted, and `wait_for NAME`.
     pub fn codex(turn: &str) -> Stub {
         Stub::new("codex", &include_str!("testing/codex.sh").replace("TURN", turn))
     }

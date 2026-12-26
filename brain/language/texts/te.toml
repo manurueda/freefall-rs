@@ -1410,8 +1410,8 @@ slow_model = "ఈ కంప్యూటర్‌లోని AI మోడల్ 
 slow_model_on_linux = "ఈ సైజ్ స్క్రీన్‌షాట్‌లకు ఈ కంప్యూటర్‌లోని AI మోడల్ చాలా నెమ్మదిగా ఉంది: చిన్న స్క్రీన్‌షాట్‌లు పంపడానికి Linux క్లయింట్‌ను --max-width 1280 జోడించి స్టార్ట్ చేయండి, లేదా చిన్న మోడల్‌ను ఎంచుకోండి."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "మీరు చెప్పింది వినిపించింది. Claude నెమ్మదిగా ఉంది."
+# en: I heard you. {who} is slow.
+slow = "మీరు చెప్పింది వినిపించింది. {who} నెమ్మదిగా ఉంది."
 # en: No internet. I'll go on when it's back.
 offline = "ఇంటర్నెట్ లేదు. అది తిరిగి రాగానే కొనసాగిస్తాను."
 # en: Stopped

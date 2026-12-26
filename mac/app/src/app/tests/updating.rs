@@ -283,7 +283,7 @@ async fn it_waits_until_its_speech_model_is_here() {
 async fn it_waits_while_they_sign_in_to_claude() {
     let claude = |missing: Option<Missing>| Provider {
         missing,
-        ..provider("claude-code", missing.map(|_| "Sign in to Claude Code."))
+        ..provider("claude-code", missing.map(|_| signed_out("Claude Code")))
     };
     let mut world = World::live();
     world.brains.providers.replace(vec![claude(Some(Missing::SignIn))]);

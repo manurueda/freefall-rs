@@ -9,11 +9,16 @@ usage: dardo <command> [options]
 
   serve           a brain for a front end of your own, at ws://127.0.0.1:PORT/v1/session
     --port PORT                 8765 unless you say another
+  models          who can think for Dardo and what each one needs, or the models of NAME
+    --vision                    only those that take images
+    --tools                     only those that call tools (openrouter, vercel)
+    --refresh                   a new list and not the one of the last day (openrouter, vercel)
+  use             who thinks from now on: NAME or NAME:MODEL
+    --at ADDRESS                where that is, such as a server of your own
+  key             save the key of NAME: you are asked for it, and it is not shown
+    --forget                    take it away again
   speech-model    speech-to-text on this computer: list, install MODEL or remove MODEL
   notes           what the model should know in one app only: list, add APP TEXT, remove APP or clear
-  models          the public models of --vendor openrouter or vercel
-    --vision --tools            only those that take images, only those that call tools
-    --refresh                   ask again instead of using the copy of the last day
   tried           what you asked for lately, where it looks as if that had not worked
     --since TIME                only of that time until now, as in 2h, 30m or 7d
     --json                      for a program: a line for each
@@ -34,6 +39,8 @@ pub enum Command {
     SpeechModel(SpeechModel),
     Notes(Notes),
     Models(Models),
+    Use(Use),
+    Key(Key),
     Tried(Tried),
     Doctor(Doctor),
     Mcp,
@@ -71,10 +78,26 @@ pub enum Change {
 #[derive(Debug, PartialEq)]
 pub struct Models {
     pub settings: Settings,
-    pub vendor: String,
+    /// Whose. `None`: who has any.
+    pub of: Option<String>,
     pub vision: bool,
     pub tools: bool,
     pub refresh: bool,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Use {
+    pub settings: Settings,
+    /// `vendor:model`, or a vendor alone.
+    pub spec: String,
+    pub at: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Key {
+    pub settings: Settings,
+    pub name: String,
+    pub forget: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -134,15 +157,43 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             })
         }
         "models" => {
-            let mut given = options(command, rest, &["vendor"], &["vision", "tools", "refresh"])?;
-            let vendor = given
-                .option("vendor")
-                .ok_or("models needs --vendor openrouter or --vendor vercel")?;
+            let mut given = Given::read(rest, &[], &["vision", "tools", "refresh"])?;
+            let of = match &given.words()[..] {
+                [] => None,
+                [name] => Some(name.to_string()),
+                _ => return Err("models takes one name, such as openrouter".into()),
+            };
             Command::Models(Models {
-                vendor,
+                of,
                 vision: given.flag("vision"),
                 tools: given.flag("tools"),
                 refresh: given.flag("refresh"),
+                settings: given.settings(),
+            })
+        }
+        "use" => {
+            let mut given = Given::read(rest, &["at"], &[])?;
+            let spec = match &given.words()[..] {
+                [spec] => spec.to_string(),
+                _ => return Err("use takes who thinks from now on, such as openai: see dardo models".into()),
+            };
+            Command::Use(Use {
+                spec,
+                at: given.option("at"),
+                settings: given.settings(),
+            })
+        }
+        "key" => {
+            let mut given = Given::read(rest, &[], &["forget"])?;
+            let name = match &given.words()[..] {
+                [name] => name.to_string(),
+                [] => return Err("key takes whose it is, such as openai: see dardo models".into()),
+                // Nor is it said again here.
+                _ => return Err("key takes whose it is and nothing else: the key itself you are asked for".into()),
+            };
+            Command::Key(Key {
+                name,
+                forget: given.flag("forget"),
                 settings: given.settings(),
             })
         }
@@ -227,6 +278,52 @@ mod tests {
     }
 
     #[test]
+    fn whoever_thinks_and_their_key_are_named_after_the_command() {
+        let settings = Settings::default;
+        let (spec, at) = ("vllm:my/model".to_owned(), Some("http://localhost:8000/v1".to_owned()));
+        for (line, command) in [
+            (
+                "models",
+                Command::Models(Models {
+                    settings: settings(),
+                    of: None,
+                    vision: false,
+                    tools: false,
+                    refresh: false,
+                }),
+            ),
+            (
+                "models vercel --vision --tools",
+                Command::Models(Models {
+                    settings: settings(),
+                    of: Some("vercel".into()),
+                    vision: true,
+                    tools: true,
+                    refresh: false,
+                }),
+            ),
+            (
+                "use vllm:my/model --at http://localhost:8000/v1",
+                Command::Use(Use {
+                    settings: settings(),
+                    spec,
+                    at,
+                }),
+            ),
+            (
+                "key openai --forget",
+                Command::Key(Key {
+                    settings: settings(),
+                    name: "openai".into(),
+                    forget: true,
+                }),
+            ),
+        ] {
+            assert_eq!(parsed(line), Ok(command), "{line}");
+        }
+    }
+
+    #[test]
     fn a_time_is_so_many_minutes_hours_or_days() {
         for (time, minutes) in [("30m", 30), ("2h", 120), ("7d", 7 * 24 * 60)] {
             let Ok(Command::Tried(tried)) = parsed(&format!("tried --since {time} --json")) else {
@@ -247,12 +344,9 @@ mod tests {
             ("run", "there is no command \"run\": see dardo --help"),
             ("serve --pointer x", "there is no option --pointer: see dardo --help"),
             // Nor a short form of one.
+            ("models vercel --vis", "there is no option --vis: see dardo --help"),
             (
-                "models --vendor vercel --vis",
-                "there is no option --vis: see dardo --help",
-            ),
-            (
-                "models --vendor vercel --vision=no",
+                "models vercel --vision=no",
                 "there is no option --vision=no: see dardo --help",
             ),
             ("serve --port", "--port needs a value"),
@@ -262,12 +356,18 @@ mod tests {
                 "speech-model takes list, install MODEL or remove MODEL",
             ),
             ("notes add Mail", "notes takes list, add APP TEXT, remove APP or clear"),
-            ("models", "models needs --vendor openrouter or --vendor vercel"),
-            ("serve 8767", "serve does not take \"8767\": see dardo --help"),
+            ("models vercel free", "models takes one name, such as openrouter"),
             (
-                "models --vendor vercel free",
-                "models does not take \"free\": see dardo --help",
+                "use",
+                "use takes who thinks from now on, such as openai: see dardo models",
             ),
+            ("use vllm --at", "--at needs a value"),
+            ("key", "key takes whose it is, such as openai: see dardo models"),
+            (
+                "key openai sk-abc",
+                "key takes whose it is and nothing else: the key itself you are asked for",
+            ),
+            ("serve 8767", "serve does not take \"8767\": see dardo --help"),
             ("tried 2h", "tried does not take \"2h\": see dardo --help"),
             (
                 "doctor --ping -- again",

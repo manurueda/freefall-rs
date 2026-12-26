@@ -1,6 +1,7 @@
 //! The whole app, with a Mac, a brain and a user that the tests play.
 
 mod bringing;
+mod choosing;
 mod diary;
 mod hearing;
 mod internet;
@@ -33,6 +34,7 @@ use dardo_kernel::{Config, Job};
 use dardo_language::{ENGLISH, Written, texts};
 use dardo_protocol::Mode;
 use dardo_protocol::brain::{ClientEvent, DrawKind};
+use dardo_providers::{Program, Trouble};
 use dardo_stage::keys::{Cap, Keys};
 use dardo_stage::testing::Read;
 use dardo_stage::{Scene, Speed, TextSize};
@@ -378,13 +380,22 @@ fn asked(text: &str) -> impl Fn(&ClientEvent) -> bool {
     move |event| matches!(event, ClientEvent::InputTextAppend(said) if said.text == text)
 }
 
-fn provider(vendor: &str, problem: Option<&str>) -> Provider {
+fn provider(vendor: &str, problem: Option<Trouble>) -> Provider {
     Provider {
         vendor: vendor.into(),
         name: vendor.to_uppercase(),
-        problem: problem.map(String::from),
+        problem,
         missing: None,
     }
+}
+
+/// Nobody is signed in to this one.
+fn signed_out(name: &'static str) -> Trouble {
+    Trouble::NoSignIn(Program {
+        name,
+        page: "https://example.org",
+        sign_in: "claude auth login",
+    })
 }
 
 fn speech_model(spec: &str, is_here: bool) -> SpeechModel {
@@ -845,8 +856,8 @@ async fn a_brain_that_cannot_start_needs_another_model() {
 #[tokio::test(flavor = "local")]
 async fn a_provider_that_is_not_ready_is_said_and_does_not_stop_anybody() {
     let mut world = World::new();
-    let sign_in = provider("claude-code", Some("Sign in to Claude Code."));
-    world.brains.providers.replace(vec![sign_in, provider("ollama", None)]);
+    let claude = provider("claude-code", Some(signed_out("Claude Code")));
+    world.brains.providers.replace(vec![claude, provider("ollama", None)]);
     world.start();
     let view = world.until(|view| view.problem.is_some()).await;
     let problem = view.problem.unwrap();
@@ -1619,10 +1630,10 @@ async fn live_begins_by_itself_once_nothing_is_missing() {
         },
         Missing {
             without: |world| {
-                let signed_out = provider("claude-code", Some("Sign in to Claude Code."));
-                world.brains.providers.replace(vec![signed_out]);
+                let claude = provider("claude-code", Some(signed_out("Claude Code")));
+                world.brains.providers.replace(vec![claude]);
             },
-            says: |view| view.problem.as_ref().unwrap().notice.full == "Sign in to Claude Code.",
+            says: |view| view.problem.as_ref().unwrap().notice.full == signed_out("Claude Code").to_string(),
             comes: |world| {
                 world.brains.providers.replace(vec![provider("claude-code", None)]);
             },
@@ -1663,10 +1674,22 @@ async fn live_begins_by_itself_once_nothing_is_missing() {
 }
 
 #[tokio::test(flavor = "local", start_paused = true)]
-async fn nobody_hears_them_when_no_model_runs_live() {
+async fn whoever_thinks_answers_in_live_too() {
     let mut world = World::live();
     world.settings.model = None;
     world.set("provider = 'ollama:qwen3-vl:4b'");
+    world.start();
+    world.until(|view| view.doing.is_some()).await;
+    settle().await;
+    assert_eq!((world.view().live_waits, world.sound.is_open()), (None, true));
+    world.speak(&[1]).await;
+    assert_eq!(begins(&world), 1);
+}
+
+#[tokio::test(flavor = "local", start_paused = true)]
+async fn nobody_hears_them_when_no_model_runs_live() {
+    let mut world = World::live();
+    world.set("live_provider = 'off'");
     world.start();
     sleep(Duration::from_secs(60)).await;
     let view = world.view();
@@ -1805,12 +1828,15 @@ async fn live_says_why_it_stopped_and_tries_again() {
 async fn whoever_was_signed_out_meanwhile_hears_what_to_do() {
     let world = World::hearing().await;
     let claude = |problem| world.brains.providers.replace(vec![provider("claude-code", problem)]);
-    claude(Some("Sign in to Claude Code."));
+    claude(Some(signed_out("Claude Code")));
     world
         .say("live.state", json!({"on": false, "error": "Claude Code answered 401."}))
         .await;
     let view = world.view();
-    assert_eq!(view.problem.unwrap().notice.full, "Sign in to Claude Code.");
+    assert_eq!(
+        view.problem.unwrap().notice.full,
+        "Nobody is signed in to Claude Code. Type “claude auth login” in a terminal and sign in."
+    );
     let opened = world.sound.opened.borrow().len();
     sleep(Duration::from_secs(60)).await;
     assert_eq!(world.sound.opened.borrow().len(), opened);
@@ -1828,7 +1854,8 @@ async fn whoever_answers_in_live_has_to_be_ready_too() {
     world.set("live_provider = 'openai:gpt-realtime'\ndecider = 'local'");
     world.give_key("OPENAI_API_KEY");
     world.settings.speech = Some("off".into());
-    let openai = provider("openai", Some("OpenAI does not answer."));
+    let away = Trouble::Unreached { of: "OpenAI" };
+    let openai = provider("openai", Some(away.clone()));
     world
         .brains
         .providers
@@ -1836,7 +1863,7 @@ async fn whoever_answers_in_live_has_to_be_ready_too() {
     world.start();
     sleep(Duration::from_secs(60)).await;
     let view = world.view();
-    assert_eq!(view.problem.unwrap().notice.full, "OpenAI does not answer.");
+    assert_eq!(view.problem.unwrap().notice.full, away.to_string());
     assert!(view.doing.is_some() && !world.sound.is_open());
     world.wish(Wish::Live(false)).await;
     assert_eq!(world.view().problem, None, "nobody needs it");

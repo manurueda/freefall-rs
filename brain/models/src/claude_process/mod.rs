@@ -12,6 +12,7 @@ mod kept;
 mod launch;
 mod limits;
 mod output;
+mod problem;
 mod setup;
 mod usage;
 
@@ -34,11 +35,12 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time::{Instant, timeout, timeout_at};
 
 use crate::anthropic::Content;
-pub(crate) use events::SIGN_IN_HINT;
-use events::{Event, exit_error, read};
+use events::{Event, read};
 pub use kept::KeptClaude;
 pub use launch::ClaudeCode;
 pub(crate) use launch::or_default;
+pub(crate) use problem::SIGN_IN_HINT;
+use problem::{Known, broke_off, exit_error, late, turn_error};
 pub use setup::SetupError;
 pub use usage::ask_limits;
 
@@ -72,6 +74,8 @@ pub(crate) struct ClaudeProcess {
     turns: u32,
     /// How long the last reply took to begin.
     began_after: Duration,
+    /// For what a turn says that failed.
+    known: Known,
     /// Empty, and gone with the process.
     _folder: TempDir,
 }
@@ -183,7 +187,8 @@ impl ClaudeProcess {
                     Event::Refused(why) => refused = Some(why),
                     Event::Answered if refused.is_some() => {}
                     Event::Answered => return Ok(Piece::End),
-                    Event::Over(how) => return refused.map_or(how, Err).map(|()| Piece::End),
+                    Event::Over(Err(said)) if refused.is_none() => return Err(turn_error(&said, &self.known)),
+                    Event::Over(_) => return refused.map_or(Ok(Piece::End), Err),
                     Event::Started => {
                         timing.mark_headers();
                         started = may_be_late.then(Instant::now);
@@ -192,7 +197,7 @@ impl ClaudeProcess {
                     // the two in one would be other commands.
                     Event::Begins if timing.first_token().is_some() => {
                         let why = "Claude Code lost the connection in the middle of its reply";
-                        return Err(ModelError::network(why));
+                        return Err(ModelError::network(why).means(broke_off()));
                     }
                     Event::Begins => {
                         refused = None;
@@ -200,15 +205,15 @@ impl ClaudeProcess {
                             self.began_after = at.elapsed();
                         }
                     }
+                    Event::Plan { full_until } => self.known.full_until = full_until,
                     Event::Other => {}
                 }
             }
         });
         let piece = piece.await.unwrap_or_else(|_| {
             let limit = TURN_LIMIT.as_secs();
-            Err(ModelError::other(format!(
-                "Claude Code gave no answer within {limit} s"
-            )))
+            let e = ModelError::other(format!("Claude Code gave no answer within {limit} s"));
+            Err(e.means(late(TURN_LIMIT, timing.first_token().is_some())))
         });
         if piece.is_err() {
             self.state = State::Failed;
@@ -239,6 +244,12 @@ impl ClaudeProcess {
         }
     }
 
+    fn begin_turn(&mut self) {
+        self.state = State::Answering;
+        // What it said of the plan until now belongs to the one before.
+        self.known.full_until = None;
+    }
+
     fn end_turn(&mut self) {
         self.state = State::Idle;
         self.turns += 1;
@@ -256,18 +267,18 @@ impl ClaudeProcess {
             let event = read(&line, timing)?;
             if self.state == State::Asked {
                 match &event {
-                    Event::Other => {}
-                    Event::Started => self.state = State::Answering,
+                    Event::Plan { .. } | Event::Other => {}
+                    Event::Started => self.begin_turn(),
                     // It closes the turn before, which was left at the end of
                     // its answer.
                     Event::Over(_) if self.turns > 0 => continue,
-                    Event::Over(Err(error)) => return Err(error.clone()),
+                    Event::Over(Err(said)) => return Err(turn_error(said, &self.known)),
                     _ if self.turns == 0 => {
                         let why = "Claude Code did not report how it started; refusing to plan";
                         return Err(ModelError::other(why));
                     }
                     // It said in an earlier turn how it started.
-                    _ => self.state = State::Answering,
+                    _ => self.begin_turn(),
                 }
             }
             return Ok(event);
@@ -279,7 +290,7 @@ impl ClaudeProcess {
         let _ = timeout(EXIT_LIMIT, self.child.wait()).await;
         let mut errors = vec![];
         let _ = self.errors.rewind().and_then(|()| self.errors.read_to_end(&mut errors));
-        exit_error(strip(&String::from_utf8_lossy(&errors)))
+        exit_error(strip(&String::from_utf8_lossy(&errors)), &self.known)
     }
 }
 
@@ -326,9 +337,13 @@ mod tests {
     use super::*;
     use crate::testing::{Stub, counted, frame, stand_still, until};
     use dardo_kernel::{Config, Limit};
+    use dardo_language::ENGLISH;
+    use dardo_providers::Trouble;
     use futures_util::future::join;
     use futures_util::{StreamExt, TryStreamExt};
     use tokio::time::sleep;
+
+    const BROKE_OFF: Trouble = Trouble::BrokeOff { of: "Claude Code" };
 
     fn started(stub: &Stub) -> ClaudeProcess {
         ClaudeCode::new(&stub.env()).start("m", None, "SYS").unwrap()
@@ -340,13 +355,17 @@ mod tests {
 
     /// The error of the first turn of a program that answers like this. It
     /// gets no other turn, whatever else it writes.
-    async fn error(turn: &str) -> String {
+    async fn failure(turn: &str) -> ModelError {
         let stub = Stub::claude(turn);
         let mut process = started(&stub);
         let error = ask(&mut process, "x").await.unwrap_err();
         assert!(!process.ready().await);
         until("it stops", || process.child.try_wait().unwrap().is_some()).await;
-        error.to_string()
+        error
+    }
+
+    async fn error(turn: &str) -> String {
+        failure(turn).await.to_string()
     }
 
     #[tokio::test]
@@ -384,7 +403,7 @@ mod tests {
         ));
         let (mut process, timing) = (started(&stub), StreamTiming::start());
         let pieces: Vec<_> = process.ask("x", &[], &timing).collect().await;
-        let lost = ModelError::network("Claude Code lost the connection in the middle of its reply");
+        let lost = ModelError::network("Claude Code lost the connection in the middle of its reply").means(BROKE_OFF);
         assert_eq!(pieces, [Ok("press tab\n".into()), Ok("press sp".into()), Err(lost)]);
     }
 
@@ -446,6 +465,42 @@ mod tests {
             ask(&mut process, "x").await.unwrap();
         }
         assert_eq!(*heard.borrow(), None);
+    }
+
+    /// A line before it can say when. Otherwise only its own words do.
+    #[tokio::test]
+    async fn whoever_is_at_a_limit_reads_when_there_is_more() {
+        let until = limits::now() + 7200.0;
+        let says = |status: &str| {
+            let info = json!({"status": status, "rateLimitType": "five_hour", "resetsAt": until});
+            format!(
+                "event '{}'",
+                json!({"type": "rate_limit_event", "rate_limit_info": info})
+            )
+        };
+        let (full, more) = (says("rejected"), says("allowed"));
+        let limit = "fail '\"result\":\"You have hit your session limit · resets 3:45pm\"'";
+        let no_more = "Claude Code gives you no more for now.";
+        let known = format!("{no_more} Try again in 2 hours.");
+        let unknown = format!(
+            "{no_more} Try again later, or take another model. The model failed: Claude Code error: You have hit your \
+             session limit · resets 3:45pm"
+        );
+        for (turn, told) in [
+            (format!("start; {full}; {limit}"), &known),
+            (format!("start; {limit}"), &unknown),
+            // The last one counts.
+            (format!("start; {full}; {more}; {limit}"), &unknown),
+        ] {
+            assert_eq!(failure(&turn).await.told(ENGLISH), *told, "{turn}");
+        }
+        // What follows an answer belongs to its turn.
+        let stub = Stub::claude(&format!(
+            "start; if [ \"$n\" = 1 ]; then say x; stop; {full}; result; else {limit}; fi"
+        ));
+        let mut process = started(&stub);
+        assert_eq!(ask(&mut process, "x").await.unwrap(), "x");
+        assert_eq!(ask(&mut process, "x").await.unwrap_err().told(ENGLISH), unknown);
     }
 
     #[tokio::test]
@@ -645,9 +700,20 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_turn_has_a_time_limit() {
-        assert_eq!(
-            error("exec cat > /dev/null").await,
-            "Claude Code gave no answer within 120 s"
-        );
+        let late = ModelError::other("Claude Code gave no answer within 120 s");
+        let slow = Trouble::Slow {
+            of: "Claude Code",
+            minutes: 2,
+        };
+        assert_eq!(failure("exec cat > /dev/null").await, late.clone().means(slow));
+
+        // Some of it has come. Its output stays open, or it would have ended.
+        let clock = stand_still();
+        let stub = Stub::claude("start; say 1; cat > /dev/null; exit");
+        let (mut process, timing) = (started(&stub), StreamTiming::start());
+        let mut reply = Box::pin(process.ask("x", &[], &timing));
+        assert_eq!(reply.next().await, Some(Ok("1".into())));
+        drop(clock);
+        assert_eq!(reply.next().await, Some(Err(late.means(BROKE_OFF))));
     }
 }

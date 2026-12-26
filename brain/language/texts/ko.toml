@@ -1373,8 +1373,8 @@ slow_model = "이 컴퓨터에서 도는 모델이 너무 느려요. 더 작은 
 slow_model_on_linux = "이 컴퓨터에서 도는 모델이 이 크기의 스크린샷에는 너무 느려요. Linux 클라이언트를 --max-width 1280 옵션으로 시작해서 더 작은 스크린샷을 보내거나, 더 작은 모델을 고르세요."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "들었어요. Claude의 답이 늦어지고 있어요."
+# en: I heard you. {who} is slow.
+slow = "들었어요. {who}의 답이 늦어지고 있어요."
 # en: No internet. I'll go on when it's back.
 offline = "인터넷이 안 돼요. 다시 연결되면 이어서 할게요."
 # en: Stopped

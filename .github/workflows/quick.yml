@@ -61,7 +61,7 @@ jobs:
           # choice of crates they threw each other out, and those of the tests too.
           case "$WHAT $(cat "$RUNNER_TEMP/$WHAT") " in
             lints*) cache=lints ;;
-            *" dardo-linux "* | *" dardo-windows "*) cache=program ;;
+            *" dardo-linux "* | *" dardo-windows "* | *" dardo-vault "*) cache=program ;;
             *) cache=brain ;;
           esac
           echo "cache=$cache" >> "$GITHUB_OUTPUT"
@@ -81,10 +81,11 @@ jobs:
         timeout-minutes: 20
         run: |
           read -r -a what < "$RUNNER_TEMP/tests"
-          # Who names one test program wants to see it act, on the screen too.
+          # Who names one test program wants to see it act, on the real thing too.
           case " ${what[*]} " in
             *" --test xvfb_e2e "*) .github/screen-linux.sh ;;
             *" --test e2e_windows "*) .github/screen-windows.sh ;;
+            *" --test keyring "*) .github/keyring-linux.sh ;;
             *) .github/test.sh "${what[@]}" ;;
           esac
       # Red or green: what others wrote is built. Only while main has none of it.

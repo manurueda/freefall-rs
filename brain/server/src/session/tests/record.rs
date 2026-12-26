@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use dardo_data::Entry;
+use dardo_providers::Where;
 
 use super::*;
 use crate::session::testing::came;
@@ -286,6 +287,8 @@ async fn what_they_say_with_the_keys_held_is_there_also_when_nobody_could_read_i
 async fn an_order_that_could_not_begin_says_why() {
     let config = Config {
         provider: "openai:gpt".into(),
+        // As in the app, which is the only one that keeps a record.
+        choose_in: Where::Settings,
         ..Config::default()
     };
     let world = World::with(json!({}), ScriptedModel::new([""; 0]), config).recorded();

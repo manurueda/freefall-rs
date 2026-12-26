@@ -363,8 +363,9 @@ pub fn a_row_that_is_one_button_has_all_that_others_have(mtm: MainThreadMarker) 
         look::ink(&button, before_the_time)
     };
     assert!(sign("Mail, Not done, 15:04") > 0.5);
-    let without = line("Mail").noted("15:04").cut().opens(|_| {});
-    shown.sheet.show(Page::from([without]), true);
+    shown
+        .sheet
+        .show(Page::from([line("Mail").noted("15:04").opens(|_| {})]), true);
     assert_eq!(sign("Mail, 15:04"), 0.0);
 }
 

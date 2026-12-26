@@ -1375,8 +1375,8 @@ slow_model = "這台電腦上的模型太慢：請選一個小一點的模型。
 slow_model_on_linux = "截圖這麼大，這台電腦上的模型處理起來太慢：啟動 Linux 用戶端時加上 --max-width 1280，傳送小一點的截圖，或是選一個小一點的模型。"
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "聽到了。Claude 有點慢。"
+# en: I heard you. {who} is slow.
+slow = "聽到了。{who} 有點慢。"
 # en: No internet. I'll go on when it's back.
 offline = "沒有網路。恢復後我會接著做。"
 # en: Stopped

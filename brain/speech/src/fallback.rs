@@ -64,6 +64,7 @@ impl Recognizer for Fallback {
 
 #[cfg(test)]
 mod tests {
+    use dardo_kernel::Config;
     use dardo_kernel::testing::ScriptedRecognizer;
 
     use super::*;
@@ -84,10 +85,7 @@ mod tests {
     }
 
     fn no_key() -> SpeechError {
-        SpeechError::MissingKey {
-            service: "OpenAI".into(),
-            env: "OPENAI_API_KEY".into(),
-        }
+        SpeechError::MissingKey(Config::default().key_of("openai").unwrap_err())
     }
 
     #[tokio::test]

@@ -30,8 +30,9 @@ usage: dardo [--text "what to do"] [options]
 Some seconds before it does what you did not ask for, such as to send or delete
 something, it tells you here: type no and press Enter, and it stays undone.
 
-dardo doctor says which model works here and what to fix. dardo help tells about
-the other commands: models, notes, serve, mcp.
+dardo doctor says which model works here and what to fix. dardo models lists who
+else can think for you, dardo key saves a key, and dardo use takes one from now on.
+dardo help tells about these and about notes, serve and mcp.
 "#;
 
 const WIDTHS: RangeInclusive<usize> = 320..=7680;

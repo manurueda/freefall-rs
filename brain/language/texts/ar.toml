@@ -1550,8 +1550,8 @@ slow_model = "النموذج على هذا الكمبيوتر بطيء جدًا:
 slow_model_on_linux = "النموذج على هذا الكمبيوتر بطيء جدًا مع لقطات شاشة بهذا الحجم: شغّل عميل Linux (--max-width 1280) لإرسال لقطات أصغر، أو اختر نموذجًا أصغر."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "سمعتُك. يتأخر Claude في الرد."
+# en: I heard you. {who} is slow.
+slow = "سمعتُك. يتأخر {who} في الرد."
 # en: No internet. I'll go on when it's back.
 offline = "لا يوجد إنترنت. سأكمل عند عودته."
 # en: Stopped

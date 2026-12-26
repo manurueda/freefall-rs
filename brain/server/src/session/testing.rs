@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use dardo_data::{Entry, Record};
 use dardo_kernel::connection::Message;
+use dardo_kernel::model::{Space, System};
 use dardo_kernel::speech::Samples;
 use dardo_kernel::testing::{ScriptedDecider, ScriptedModel, ScriptedRecognizer};
 use dardo_kernel::{Config, Conversation, Frame, Job, Model, ModelError, Recognizer, StreamTiming, Tokens};
@@ -91,7 +92,7 @@ impl Services for FakeServices {
         Ok(self.model.borrow().clone())
     }
 
-    fn conversation(&self, _: &str, _: &str) -> Option<Box<dyn Conversation>> {
+    fn conversation(&self, _: &str, _: System) -> Option<Box<dyn Conversation>> {
         let model = self.kept.borrow().clone()?;
         Some(Box::new(Starting {
             model,
@@ -158,6 +159,14 @@ struct Starting {
 impl Conversation for Starting {
     fn name(&self) -> &str {
         Conversation::name(&self.model)
+    }
+
+    fn space(&self) -> Space {
+        Conversation::space(&self.model)
+    }
+
+    fn reads_ahead(&self) -> bool {
+        self.model.reads_ahead()
     }
 
     fn ready(&mut self) -> LocalBoxFuture<'_, Result<bool, ModelError>> {

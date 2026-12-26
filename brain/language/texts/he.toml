@@ -1448,8 +1448,8 @@ slow_model = "המודל במחשב הזה איטי מדי: כדאי לבחור 
 slow_model_on_linux = "המודל במחשב הזה איטי מדי לצילומי מסך בגודל כזה: אפשר להפעיל את התוכנה ל-Linux (--max-width 1280) כדי לשלוח צילומים קטנים יותר, או לבחור מודל קטן יותר."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "שמעתי אותך. התשובה של Claude מתעכבת."
+# en: I heard you. {who} is slow.
+slow = "שמעתי אותך. התשובה של {who} מתעכבת."
 # en: No internet. I'll go on when it's back.
 offline = "אין אינטרנט. אמשיך כשהחיבור יחזור."
 # en: Stopped

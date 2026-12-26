@@ -333,6 +333,43 @@ async fn it_shows_nothing_ahead_without_internet() {
     }
 }
 
+/// It would be one request more each time that they say something.
+#[tokio::test(start_paused = true)]
+async fn it_shows_nothing_ahead_where_each_request_is_counted() {
+    for (is_paid, turns) in [(false, 3), (true, 2)] {
+        let world = World::new();
+        let model = ScriptedModel::new(["DONE"; 9]);
+        model.is_paid.set(is_paid);
+        let mut mind = mind(&world, &model);
+        for i in 0..2 {
+            world.push_screen(i as f64, Some((20 * i, 90)));
+            talks(&mut mind, "go on", true, || {}).await;
+        }
+        assert_eq!(model.turns(), turns, "{is_paid}");
+    }
+}
+
+/// A model that counts on a grid hears no number that it has not written.
+#[tokio::test(start_paused = true)]
+async fn one_on_a_grid_clicks_where_it_means() {
+    let world = World::new();
+    world.desk.shows([button("Send", 100, 100)]);
+    let mut model = ScriptedModel::new(["click 500 500\nclick @\"Send\"", "click 320 20", "DONE Sent."]);
+    Rc::get_mut(&mut model).unwrap().space = Space::Norm1000;
+    answer(&world, &model, "send it", true).await;
+    assert_eq!(
+        *world.desk.lines.borrow(),
+        ["click 160 120", "click 120 109", "click 102 4"]
+    );
+    assert!(
+        model
+            .prompt(0)
+            .ends_with("\n\n[A screenshot of the screen as it is now is attached.]")
+    );
+    let came = "[what came of your commands]\nclick 500 500 (ok)\nclick @\"Send\" (ok)\n\n[A ";
+    assert!(model.prompt(1).starts_with(came), "{}", model.prompt(1));
+}
+
 /// It would have pointed at the other one: that has its sign in there.
 #[tokio::test(start_paused = true)]
 async fn a_name_is_for_what_is_not_in_its_screenshot() {

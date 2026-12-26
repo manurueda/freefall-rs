@@ -3,6 +3,7 @@
 pub mod accounts;
 mod anthropic;
 pub mod catalog;
+pub mod choose;
 mod claude_code;
 pub mod claude_process;
 mod codex;
@@ -14,14 +15,23 @@ pub mod first_model;
 mod gemini;
 mod json;
 mod make;
+mod manners;
+mod meant;
+#[cfg(test)]
+mod never_said;
+pub mod offers;
+mod ollama;
 mod openai_compatible;
 mod openai_responses;
-mod openrouter;
+pub mod ping;
 mod program;
 mod prompt;
-pub mod servers;
+pub mod survey;
+pub mod take;
+mod talk;
 #[cfg(test)]
 mod testing;
 mod thinking;
+mod thoughts;
 
-pub use make::make;
+pub use make::{conversation, make, unknown};

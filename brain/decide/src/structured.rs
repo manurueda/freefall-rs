@@ -43,9 +43,9 @@ impl Structured {
             questions: questions.iter().map(Asked::from).collect(),
         };
         let payload = serde_json::to_string(&payload).expect("text, numbers and names are JSON");
+        let asks = Message::new(Role::User, payload).showing(about.images);
         let turn = Turn {
-            messages: &[Message::new(Role::System, PROMPT), Message::new(Role::User, payload)],
-            images: about.images,
+            messages: &[Message::new(Role::System, PROMPT), asks],
             max_tokens: MIN_TOKENS.max(ANSWER_TOKENS * questions.len() as u32),
             timing: &StreamTiming::start(),
         };
@@ -162,7 +162,10 @@ mod tests {
         assert_eq!(answers[0].backend, "structured:fake:scripted");
         let sent = &model.sent.borrow()[0];
         assert_eq!((sent.images, sent.messages.len()), (1, 2));
-        assert_eq!(sent.messages[0], Message::new(Role::System, PROMPT));
+        assert_eq!(
+            (sent.messages[0].role, &*sent.messages[0].content),
+            (Role::System, PROMPT)
+        );
         let asked = |name, kind, options: Value, levels: Value| json!({"name": name, "type": kind, "instructions": "Which one?", "options": options, "levels": levels});
         assert_eq!(
             serde_json::from_str::<Value>(&sent.messages[1].content).unwrap(),

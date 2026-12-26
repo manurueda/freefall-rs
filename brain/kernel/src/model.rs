@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use dardo_language::Texts;
 use dardo_protocol::brain::Tokens;
+use dardo_providers::Trouble;
 use dardo_text::text::prefix;
 use futures_util::future::{LocalBoxFuture, ready};
 use futures_util::stream::LocalBoxStream;
@@ -36,11 +37,13 @@ impl Role {
     }
 }
 
-/// One chat message. Images travel separately ([`Turn::images`]).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One chat message.
+#[derive(Debug, Clone)]
 pub struct Message {
     pub role: Role,
     pub content: String,
+    /// What the user shows with it, the newest last.
+    pub images: Vec<Rc<Frame>>,
 }
 
 impl Message {
@@ -48,6 +51,15 @@ impl Message {
         Message {
             role,
             content: content.into(),
+            images: vec![],
+        }
+    }
+
+    /// The same with these pictures.
+    pub fn showing(self, images: &[Rc<Frame>]) -> Message {
+        Message {
+            images: images.to_vec(),
+            ..self
         }
     }
 }
@@ -61,14 +73,25 @@ pub enum Space {
     Norm1000,
 }
 
+/// What a model is told before a conversation begins, for the space that it writes
+/// X Y in. It may be another text later.
+pub type System = Box<dyn Fn(Space) -> String>;
+
 /// What one call sends to the model.
 #[derive(Clone, Copy)]
 pub struct Turn<'a> {
     pub messages: &'a [Message],
-    pub images: &'a [Rc<Frame>],
     pub max_tokens: u32,
     /// Filled in by the adapter while the reply streams.
     pub timing: &'a StreamTiming,
+}
+
+impl<'a> Turn<'a> {
+    /// The newest picture, which is the one that the reply is about.
+    pub fn shown(&self) -> Option<&'a Frame> {
+        let newest = self.messages.iter().rev().find_map(|message| message.images.last());
+        newest.map(|frame| &**frame)
+    }
 }
 
 /// When the parts of one streamed reply happened, so the time on the wire can
@@ -186,6 +209,18 @@ pub trait Conversation {
     /// `vendor:model`.
     fn name(&self) -> &str;
 
+    /// The space it writes X Y in.
+    fn space(&self) -> Space {
+        Space::Pixels
+    }
+
+    /// Whether to show it the screen while the user still talks: it has read that
+    /// when their words come. That is one request more, and not worth it where each
+    /// of them is counted.
+    fn reads_ahead(&self) -> bool {
+        true
+    }
+
     /// Get ready for the next turn, so that it does not wait: a reply that was
     /// dropped ends here, and what has to start starts. True when the model
     /// remembers nothing, so the next turn has to say what happened before.
@@ -206,6 +241,8 @@ pub trait Conversation {
 pub struct ModelError {
     message: String,
     pub cause: Cause,
+    /// What stands in the way, where anybody knows it. The user hears that then.
+    pub trouble: Option<Trouble>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -224,7 +261,7 @@ pub enum Cause {
 
 /// Statuses of a busy or failing server: planning the turn once more usually
 /// works. A refused key, a bad request or a missing model is not retried.
-const BLIPS: [u16; 5] = [429, 500, 502, 503, 504];
+const BLIPS: [u16; 6] = [429, 500, 502, 503, 504, 529];
 const BLIP_WAIT_S: f64 = 1.0;
 const BLIP_MAX_WAIT_S: f64 = 5.0;
 /// Of what a server answered, for the user.
@@ -236,6 +273,14 @@ impl ModelError {
         ModelError {
             message: redact(message.as_ref()),
             cause,
+            trouble: None,
+        }
+    }
+
+    pub fn means(self, trouble: Trouble) -> ModelError {
+        ModelError {
+            trouble: Some(trouble),
+            ..self
         }
     }
 
@@ -260,6 +305,10 @@ impl ModelError {
     /// Seconds to wait before planning the turn once more, or `None` when the
     /// failure is not a passing one.
     pub fn blip_delay(&self) -> Option<f64> {
+        // It comes with the number of a busy server, too.
+        if matches!(self.trouble, Some(Trouble::NoMoney { .. })) {
+            return None;
+        }
         match self.cause {
             Cause::Status { code, retry_after } if BLIPS.contains(&code) => {
                 Some(retry_after.map_or(BLIP_WAIT_S, |s| s.min(BLIP_MAX_WAIT_S)))
@@ -273,6 +322,16 @@ impl ModelError {
     /// the words of another program, so in English.
     pub fn told(&self, texts: &Texts) -> String {
         let says = &texts.gave_up;
+        if let Some(trouble) = &self.trouble {
+            let told = trouble.told(texts);
+            return match (self.cause, trouble) {
+                // Their own words may know more of it, such as until when there is no more.
+                (Cause::Status { .. }, _) | (_, Trouble::NoMore { wait: None, .. }) => {
+                    texts.writing.sentences(&told, &self.failed(texts))
+                }
+                _ => told,
+            };
+        }
         let advice = match self.cause {
             Cause::Refused => return says.no_answer.into(),
             _ if self.unreadable_reply() => says.pick_another_model,
@@ -282,11 +341,14 @@ impl ModelError {
             Cause::Network | Cause::TimedOut => says.check_the_connection,
             Cause::Status { .. } | Cause::Other => "",
         };
-        let failed = says.model_failed(prefix(&self.message, MAX_CAUSE));
         match advice {
-            "" => failed,
-            advice => texts.writing.sentences(advice, &failed),
+            "" => self.failed(texts),
+            advice => texts.writing.sentences(advice, &self.failed(texts)),
         }
+    }
+
+    fn failed(&self, texts: &Texts) -> String {
+        texts.gave_up.model_failed(prefix(&self.message, MAX_CAUSE))
     }
 
     /// The server gave up on parsing the model's own reply (Ollama runs its
@@ -328,6 +390,7 @@ mod tests {
             ModelError::status(404, None, "x"),
             ModelError::refused(Some("x")),
             ModelError::other("x"),
+            ModelError::status(429, None, "pay first").means(Trouble::NoMoney { of: "OpenAI" }),
         ] {
             assert_eq!(e.blip_delay(), None, "{e}");
         }
@@ -336,6 +399,10 @@ mod tests {
     #[test]
     fn says_what_the_user_can_do_and_then_why_it_failed() {
         let busy = |code, why| ModelError::status(code, None, why);
+        let limit = |wait| {
+            let of = "Claude Code";
+            ModelError::other("You've hit your limit · resets 3pm").means(Trouble::NoMore { of, wait })
+        };
         for (error, told) in [
             (
                 busy(401, "no such key"),
@@ -360,6 +427,23 @@ mod tests {
                 "The model gave no answer to that. Try saying it another way.",
             ),
             (ModelError::other("no program"), "The model failed: no program"),
+            (
+                busy(402, "HTTP 402").means(Trouble::NoMore { of: "Groq", wait: None }),
+                "Groq gives you no more for now. Try again later, or take another model. The model failed: HTTP 402",
+            ),
+            (
+                limit(None),
+                "Claude Code gives you no more for now. Try again later, or take another model. The model failed: \
+                 You've hit your limit · resets 3pm",
+            ),
+            (
+                limit(Some(7200)),
+                "Claude Code gives you no more for now. Try again in 2 hours.",
+            ),
+            (
+                ModelError::network("reset").means(Trouble::Unreached { of: "Groq" }),
+                "Dardo cannot reach Groq. Check your connection or proxy, then try again.",
+            ),
         ] {
             assert_eq!(error.told(ENGLISH), told);
         }

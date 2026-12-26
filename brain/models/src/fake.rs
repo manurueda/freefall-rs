@@ -58,7 +58,7 @@ impl Fake {
     fn next_reply(&self, turn: &Turn<'_>) -> String {
         let call = self.calls.replace(self.calls.get() + 1);
         match &self.script {
-            Script::Demo => demo(turn.images.last().map(|f| (f.width, f.height))),
+            Script::Demo => demo(turn.shown().map(|f| (f.width, f.height))),
             Script::Replies(replies) => replies[call.min(replies.len() - 1)].clone(),
         }
     }

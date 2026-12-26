@@ -50,6 +50,14 @@ impl Conversation for Counted<Box<dyn Conversation>> {
         self.model.name()
     }
 
+    fn space(&self) -> Space {
+        self.model.space()
+    }
+
+    fn reads_ahead(&self) -> bool {
+        self.model.reads_ahead()
+    }
+
     fn ready(&mut self) -> LocalBoxFuture<'_, Result<bool, ModelError>> {
         self.model.ready()
     }

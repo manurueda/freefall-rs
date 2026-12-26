@@ -1,4 +1,5 @@
-//! `@"Search button"` and `@t1` in a command line become the place they name.
+//! `@"Search button"` and `@t1` in a command line become the place they name, and
+//! the numbers of a model that counts on a grid become pixels.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -6,9 +7,10 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use dardo_kernel::Frame;
+use dardo_kernel::model::Space;
 use dardo_lines::links::{is_link, link_error};
 use dardo_lines::paths::is_path;
-use dardo_lines::{Grammar, Point, Verb, quote, verb_of};
+use dardo_lines::{Command, Grammar, Point, Rejected, Scale, Verb, quote, verb_of};
 use regex::{Captures, Regex};
 
 use crate::finder::{Finder, Found};
@@ -39,6 +41,8 @@ pub struct Targets {
     page_comes: Cell<bool>,
     /// The screenshot that whoever writes the lines has in front of them.
     shown: RefCell<Option<Rc<Frame>>>,
+    /// What they write X Y in.
+    space: Cell<Space>,
     by_name: bool,
 }
 
@@ -49,8 +53,25 @@ impl Targets {
             found: RefCell::default(),
             page_comes: Cell::default(),
             shown: RefCell::default(),
+            space: Cell::default(),
             by_name: false,
         }
+    }
+
+    pub fn are_in(&self, space: Space) {
+        self.space.set(space);
+    }
+
+    /// What the numbers of a line count.
+    pub fn scale(&self) -> Scale {
+        if self.space.get() == Space::Pixels {
+            return Scale::Unknown;
+        }
+        let shown = self.shown.borrow().clone().or_else(|| self.finder.eyes.look());
+        // Without any, nothing was found and nobody can point.
+        shown.map_or(Scale::Unknown, |shown| {
+            Scale::Grid(shown.width.into(), shown.height.into())
+        })
     }
 
     /// The next lines are written with this screenshot in front of them.
@@ -78,8 +99,9 @@ impl Targets {
         format!("t{}", self.found.borrow().len())
     }
 
-    /// The line with a place for every target.
+    /// The line with a place for every target, all in pixels.
     pub async fn put_in(&self, line: &str) -> Result<String, String> {
+        let scale = self.scale();
         let page_comes = self.page_comes.replace(opens_a_page(line));
         let enough = if page_comes { Fit::Exact } else { Fit::More };
         let (mut placed, mut rest) = (String::new(), 0);
@@ -88,12 +110,12 @@ impl Targets {
             if is_where_to_go(line, &target) {
                 continue;
             }
-            let (x, y) = self.place(&target, enough).await?;
+            let (x, y) = scale.written(self.place(&target, enough).await?);
             placed += &line[rest..whole.start()];
             placed += &format!("{x} {y}");
             rest = whole.end();
         }
-        let line = placed + &line[rest..];
+        let line = in_pixels(placed + &line[rest..], scale)?;
         if self.by_name && self.guesses(&line) {
             return Err(format!(
                 "{line:?}: use @\"description\" or a find ref, not raw coordinates"
@@ -105,7 +127,7 @@ impl Targets {
     /// Where that is, as a line has it: `214 498`, `@"Send"` or `@t1`.
     pub async fn place_of(&self, at: &str) -> Result<Point, String> {
         let line = self.put_in(&place(at)).await?;
-        ends(&line)
+        ends(&line, Scale::Unknown)
             .first()
             .copied()
             .ok_or_else(|| format!("no such place: {at}"))
@@ -123,7 +145,7 @@ impl Targets {
             let is_close = |found: &Found| found.at.0.abs_diff(*x) <= CLOSE && found.at.1.abs_diff(*y) <= CLOSE;
             found.iter().any(is_close)
         };
-        !ends(line).iter().all(is_known)
+        !ends(line, Scale::Unknown).iter().all(is_known)
     }
 
     async fn place(&self, target: &Captures<'_>, enough: Fit) -> Result<Point, String> {
@@ -196,9 +218,32 @@ pub fn place(at: &str) -> String {
     format!("move {at}")
 }
 
-/// Where a line sends the pointer, when it says so in pixels: once, or the two ends of a drag.
-pub fn ends(line: &str) -> Vec<Point> {
-    let Some(Ok(line)) = Grammar::default().read(line) else {
+fn read(line: &str, scale: Scale) -> Option<Result<Command, Rejected>> {
+    let grammar = Grammar {
+        scale,
+        ..Grammar::default()
+    };
+    grammar.read(line)
+}
+
+/// One that nobody can read stays as it is: whoever runs it says what is wrong.
+fn in_pixels(line: String, scale: Scale) -> Result<String, String> {
+    if scale == Scale::Unknown {
+        return Ok(line);
+    }
+    let Some(Ok(written)) = read(&line, Scale::Unknown) else {
+        return Ok(line);
+    };
+    match read(&line, scale) {
+        Some(Ok(placed)) if placed.verb != written.verb => Ok(placed.to_string()),
+        Some(Err(rejected)) => Err(rejected.reason),
+        _ => Ok(line),
+    }
+}
+
+/// Where a line sends the pointer in pixels, when it says so in numbers: once, or the two ends of a drag.
+pub fn ends(line: &str, scale: Scale) -> Vec<Point> {
+    let Some(Ok(line)) = read(line, scale) else {
         return vec![];
     };
     match line.verb {
@@ -213,7 +258,7 @@ mod tests {
     use tokio::time::{Instant, sleep};
 
     use super::*;
-    use crate::testing::{World, button};
+    use crate::testing::{World, button, view};
 
     /// A screen with a search field at 1036,568 and a button at 1200,568.
     fn targets() -> Targets {
@@ -310,6 +355,36 @@ mod tests {
             targets.put_in("point @t1 \"Press here, not @t2\"").await.as_deref(),
             Ok("point 1200 568 \"Press here, not @t2\"")
         );
+    }
+
+    /// It never writes a pixel, and gets none wrong.
+    #[tokio::test(start_paused = true)]
+    async fn the_numbers_of_a_grid_become_pixels() {
+        let targets = targets();
+        targets.are_in(Space::Norm1000);
+        // Of the newest screenshot, while there is none that it was shown.
+        assert_eq!(targets.put_in("click 500 500").await.as_deref(), Ok("click 160 120"));
+        targets.looks_at(Some(&Rc::new(view(0.0, 1600, 900, 0))));
+        for (line, placed) in [
+            ("click 500 500", "click 800 450"),
+            ("- `rightclick 500 500`", "click 800 450 right"),
+            ("click @\"search field\"", "click 1036 567"),
+            ("drag @\"Go\" 500 500", "drag 1200 567 800 450"),
+            ("circle @\"Go\" 40", "circle 1200 567 50"),
+            ("scroll 500 500 0 300", "scroll 800 450 0 300"),
+            // As it was written: nothing in it is a place.
+            ("scroll @\"Usage\"", "scroll @\"Usage\""),
+            ("press win+e", "press win+e"),
+            ("- type \"1000 1000\"", "- type \"1000 1000\""),
+            ("click here", "click here"),
+        ] {
+            assert_eq!(targets.put_in(line).await.as_deref(), Ok(placed), "{line}");
+        }
+        // Where the user has to press something themselves.
+        assert_eq!(targets.place_of("500, 500").await, Ok((800, 450)));
+        let outside = targets.put_in("click 1340 20").await;
+        assert_eq!(outside, Err("point 1340,20 outside screenshot".into()));
+        assert_eq!(ends("drag 0 0 500 500", targets.scale()), [(0, 0), (800, 450)]);
     }
 
     #[test]

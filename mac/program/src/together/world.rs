@@ -15,10 +15,12 @@ use dardo_http::Http;
 use dardo_kernel::config::ConfigError;
 use dardo_kernel::connection::Connection;
 use dardo_kernel::job::unless;
+use dardo_kernel::model::System;
 use dardo_kernel::testing::{Reply, ScriptedModel};
 use dardo_kernel::{Config, Conversation, Job, Model, Recognizer};
 use dardo_protocol::Mode;
 use dardo_protocol::brain::End;
+use dardo_providers::{Offer, Pick, Trouble};
 use dardo_speech::find;
 use dardo_stage::testing::Read;
 use futures_util::future::{LocalBoxFuture, ready};
@@ -242,10 +244,14 @@ impl Outside for Played {
         }
     }
 
-    fn claude(&self, _: &Config, _: &str, _: Box<dyn Fn() -> String>) -> Box<dyn Conversation> {
+    /// The planner asks the others here, as it does with those that can hold none.
+    fn conversation(&self, spec: &str, _: &Config, _: &Http, _: System) -> Option<Box<dyn Conversation>> {
+        if !spec.starts_with("claude-code:") {
+            return None;
+        }
         // One that begins has heard nothing yet.
         self.1.forgot.set(true);
-        Box::new(self.1.clone())
+        Some(Box::new(self.1.clone()))
     }
 
     fn ask_limits<'a>(&self, _: &'a Config) -> LocalBoxFuture<'a, ()> {
@@ -277,6 +283,22 @@ impl dardo_app::Brains for Equipped {
             missing: None,
         };
         Box::pin(ready(vec![claude]))
+    }
+
+    fn offers(&self, config: Rc<Config>) -> LocalBoxFuture<'static, Vec<Offer>> {
+        self.brains.offers(config)
+    }
+
+    fn models(&self, pick: Pick, config: Rc<Config>) -> LocalBoxFuture<'static, Result<Vec<String>, Trouble>> {
+        self.brains.models(pick, config)
+    }
+
+    fn take(&self, pick: Pick, config: Rc<Config>) -> LocalBoxFuture<'static, Result<(), Trouble>> {
+        self.brains.take(pick, config)
+    }
+
+    fn forget_key(&self, provider: &'static dardo_providers::Provider) -> LocalBoxFuture<'static, Result<(), String>> {
+        self.brains.forget_key(provider)
     }
 
     fn speech_models(&self) -> Vec<SpeechModel> {

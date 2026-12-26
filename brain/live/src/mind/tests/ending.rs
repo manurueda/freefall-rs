@@ -454,3 +454,29 @@ async fn stops_after_many_replies_and_many_commands() {
     );
     assert_eq!(world.desk.lines.borrow().len(), STEPS * MAX_COMMANDS);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_reply_that_got_too_long_goes_on_where_it_broke_off() {
+    let cut = |text: &str| Script {
+        truncated: true,
+        ..text.into()
+    };
+    for (first, lines) in [
+        ("press tab\nOn it.\ntype \"Dear An", &["press tab", "press enter"][..]),
+        ("press tab\nDONE It is al", &["press tab", "press enter"]),
+        ("type \"Dear An", &["press enter"]),
+    ] {
+        let world = World::new();
+        let model = ScriptedModel::new([cut(first), "press enter\nDONE Done.".into()]);
+        answer(&world, &model, "fill it in", true).await;
+        assert_eq!(*world.desk.lines.borrow(), lines, "{first}");
+        assert_eq!(*world.desk.news.borrow(), [says("Done.")], "{first}");
+        assert!(model.prompt(1).contains(TOO_LONG), "{first}");
+    }
+    // Of an answer they get what there is.
+    let world = World::new();
+    let model = ScriptedModel::new([cut("It begins at seven, and th")]);
+    answer(&world, &model, "when does it begin?", true).await;
+    assert_eq!(*world.desk.news.borrow(), [says("It begins at seven, and th")]);
+    assert_eq!(model.turns(), 1);
+}

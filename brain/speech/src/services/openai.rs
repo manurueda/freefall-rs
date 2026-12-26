@@ -59,6 +59,7 @@ impl Recognizer for OpenAi {
 #[cfg(test)]
 mod tests {
     use dardo_http::testing::{Answer, StubServer};
+    use dardo_kernel::Config;
 
     use super::*;
     use crate::testing::form;
@@ -129,10 +130,7 @@ mod tests {
     #[tokio::test]
     async fn without_its_key_nothing_is_sent() {
         let server = StubServer::start([Answer::ok("{}")]);
-        let missing = SpeechError::MissingKey {
-            service: "OpenAI".into(),
-            env: "OPENAI_API_KEY".into(),
-        };
+        let missing = SpeechError::MissingKey(Config::default().key_of("openai").unwrap_err());
         let openai = OpenAi::new(&Http::new(), "openai", "m", "", Err(missing.clone()), &server.url(""));
         assert_eq!(openai.transcribe([0; 8].into(), 16_000).await, Err(missing));
         assert!(server.requests().is_empty());

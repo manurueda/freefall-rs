@@ -65,6 +65,13 @@ fn in_the_stream(info: &Value, now: f64) -> Vec<Limit> {
     all
 }
 
+/// Until when nothing is left: until the last of those that are used up begins anew.
+/// `None`: something is, as far as this says it. `info`: as it stands in the stream.
+pub fn full_until(info: &Value, now: f64) -> Option<f64> {
+    let full = in_the_stream(info, now).into_iter().filter(|one| one.percent == 100);
+    full.map(|one| one.until).reduce(f64::max)
+}
+
 /// What it answers when it is asked, where all of them have a name. `models`: those that
 /// somebody uses here, since some have a week of their own.
 pub fn asked(answer: &Value, models: &[&str], now: f64) -> Option<Limits> {
@@ -222,6 +229,30 @@ mod tests {
         assert_eq!(old("allowed_warning", "seven_day_opus", json!(0.8)), [(168, 80, SOON)]);
         // Who has used up a plan can go on for money. That is no part of the plan.
         assert_eq!(old("allowed_warning", "overage", json!(0.8)), []);
+    }
+
+    #[test]
+    fn nothing_is_left_until_the_last_full_one_begins_anew() {
+        let both = |five_hours: f64, week: f64| {
+            json!({"unifiedWindows": {
+                "five_hour": {"utilization": five_hours, "resetsAt": SOON},
+                "seven_day": {"utilization": week, "resetsAt": MONDAY},
+            }})
+        };
+        for (info, until) in [
+            (both(1.0, 0.3), Some(SOON)),
+            (both(1.0, 1.0), Some(MONDAY)),
+            (both(0.999, 0.3), None),
+            // As older versions say it.
+            (
+                json!({"status": "rejected", "rateLimitType": "five_hour", "resetsAt": SOON}),
+                Some(SOON),
+            ),
+            (json!({"status": "rejected"}), None),
+            (Value::Null, None),
+        ] {
+            assert_eq!(full_until(&info, NOW), until, "{info}");
+        }
     }
 
     #[test]

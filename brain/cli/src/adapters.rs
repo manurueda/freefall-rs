@@ -7,6 +7,7 @@ use std::rc::Rc;
 use dardo_data::{Notes, Record, RunLog, TokensToday};
 use dardo_http::Http;
 use dardo_kernel::config::ConfigError;
+use dardo_kernel::model::System;
 use dardo_kernel::{Config, Conversation, Model, Recognizer, Tokens, split_spec};
 use dardo_models::counted::{Count, Counted};
 use dardo_planner::{AppNotes, Journal};
@@ -71,9 +72,8 @@ impl Services for Adapters {
         self.model_for(spec, spec).map_err(|e| e.to_string())
     }
 
-    fn conversation(&self, spec: &str, system: &str) -> Option<Box<dyn Conversation>> {
-        let system = system.to_owned();
-        live::conversation(spec, move || system.clone(), &self.config, &*self.outside, &self.count)
+    fn conversation(&self, spec: &str, system: System) -> Option<Box<dyn Conversation>> {
+        live::conversation(spec, system, &self.config, &self.http, &*self.outside, &self.count)
     }
 
     fn decider(&self, spec: &str) -> Judge {
@@ -148,11 +148,21 @@ mod tests {
     }
 
     #[test]
-    fn only_claude_code_goes_on_with_a_conversation() {
+    fn whoever_thinks_goes_on_with_a_conversation() {
         let adapters = adapters(&[]);
-        let name = |spec| adapters.conversation(spec, "SYS").map(|it| it.name().to_owned());
-        assert_eq!(name("claude-code:m").as_deref(), Some("claude-code:m"));
-        assert_eq!(name("openai:gpt-6-luna"), None);
+        let is_one = |spec| {
+            let one = adapters.conversation(spec, Box::new(|_| "SYS".into()));
+            one.is_some_and(|one| one.name() == spec)
+        };
+        for spec in [
+            "claude-code:m",
+            "chatgpt:gpt-6",
+            "openai:gpt-6-luna",
+            "ollama:qwen3-vl:4b",
+        ] {
+            assert!(is_one(spec), "{spec}");
+        }
+        assert!(!is_one("fake:demo") && !is_one("acme:x"));
     }
 
     #[test]
@@ -215,14 +225,14 @@ mod tests {
         let messages = [Message::new(Role::User, "go")];
         let turn = Turn {
             messages: &messages,
-            images: &[],
             max_tokens: 9,
             timing: &timing,
         };
         assert_eq!(task.stream(turn).count().await, 1);
         assert_eq!(read(), 3004);
 
-        let mut live = adapters.conversation("claude-code:m", "SYS").unwrap();
+        let system = Box::new(|_| "SYS".into());
+        let mut live = adapters.conversation("claude-code:m", system).unwrap();
         live.ready().await.unwrap();
         assert_eq!(live.ask("go", &[], &timing).count().await, 1);
         assert_eq!(read(), 2 * 3004);

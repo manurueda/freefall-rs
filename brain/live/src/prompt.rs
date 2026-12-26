@@ -1,6 +1,7 @@
 //! What the model is told before the conversation starts.
 
 use dardo_kernel::Platform;
+use dardo_kernel::model::Space;
 
 /// How what the user wants reaches the model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +48,20 @@ pub fn for_computer(text: &str, platform: Platform) -> String {
         Platform::Macos => ("Mac", "cmd"),
     };
     text.replace("COMPUTER", computer).replace("COMMAND", command)
+}
+
+/// What a model that counts on a grid is told in place of these.
+const SIZE: &str = "; its size in pixels is given.";
+const PIXELS: &str = "- X Y are pixels of the attached screenshot: point at the middle of what you see there.";
+const GRID: &str = "- X Y are on a grid over the attached screenshot, whatever its size: 0 0 is its top left corner, \
+                    1000 1000 its bottom right one. Point at the middle of what you see there.";
+
+/// The instructions for a model that writes X Y in this space.
+pub fn for_space(instructions: String, space: Space) -> String {
+    match space {
+        Space::Pixels => instructions,
+        Space::Norm1000 => instructions.replace(SIZE, ".").replace(PIXELS, GRID),
+    }
 }
 
 const LIVE: &str = "The user speaks through an open microphone; their words are transcribed on their computer and reach \
@@ -171,6 +186,19 @@ mod tests {
         let windows = instructions(Platform::Windows, Reaches::Live);
         assert!(windows.contains("on the user's Windows PC.") && windows.contains("press ctrl+a"));
         assert!(!mac.contains("COM"));
+    }
+
+    #[test]
+    fn a_model_that_counts_on_a_grid_hears_nothing_of_pixels() {
+        for platform in [Platform::Macos, Platform::Windows, Platform::Linux] {
+            for how in [Reaches::Live, Reaches::AsRequest] {
+                let text = instructions(platform, how);
+                assert!(text.contains(SIZE) && text.contains(PIXELS) && !text.contains(GRID));
+                let on_grid = for_space(text.clone(), Space::Norm1000);
+                assert!(!on_grid.contains(SIZE) && !on_grid.contains(PIXELS) && on_grid.contains(GRID));
+                assert_eq!(for_space(text.clone(), Space::Pixels), text);
+            }
+        }
     }
 
     #[test]

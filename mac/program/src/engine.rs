@@ -3,9 +3,10 @@
 use std::io;
 use std::rc::Rc;
 
-use dardo::{Installed, runtime};
+use dardo::{Installed, runtime, vault};
 use dardo_app::{Places, Ports, View, Wish};
 use dardo_hands::Hands;
+use dardo_kernel::Config;
 use dardo_kernel::config::Env;
 use dardo_stage::{Stage, Touch};
 use dardo_system::OwnWindows;
@@ -34,7 +35,7 @@ impl Engine {
     /// Until the user quits, or somebody ends the program.
     pub fn run(self) -> io::Result<()> {
         runtime::run(async {
-            let env = without_keys(Env::from_process());
+            let env = without_keys(Env::from_process()).with_vault(vault());
             let note = self.places.folder.join("switched-on.json");
             let ours = Version::read(VERSION).expect("a version");
             let updates = Updater::new(ours, self.places.app.clone(), self.places.folder.join("updates"));
@@ -54,9 +55,13 @@ impl Engine {
 }
 
 /// A key that is there for other programs would be used without the user
-/// knowing it.
+/// knowing it. Those that they saved were given to Dardo.
 fn without_keys(env: Env) -> Env {
-    let is_key = |name: &str| name.to_ascii_uppercase().ends_with("_API_KEY");
+    let settings = Config::default();
+    let is_key = |name: &str| {
+        let is_named = settings.key_names().any(|key| key.eq_ignore_ascii_case(name));
+        is_named || name.to_ascii_uppercase().ends_with("_API_KEY")
+    };
     let others = env.iter().filter(|(name, _)| !is_key(name));
     others
         .map(|(name, value)| (name.to_owned(), value.to_owned()))
@@ -73,6 +78,7 @@ mod tests {
             ("HOME", "/a"),
             ("OPENAI_API_KEY", "x"),
             ("some_api_key", "y"),
+            ("HF_TOKEN", "h"),
             ("API_KEYS", "z"),
         ];
         let env = vars

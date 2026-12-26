@@ -1410,8 +1410,8 @@ slow_model = "ਇਸ ਕੰਪਿਊਟਰ ਦਾ ਮਾਡਲ ਬਹੁਤ ਹ�
 slow_model_on_linux = "ਇਸ ਆਕਾਰ ਦੇ ਸਕ੍ਰੀਨਸ਼ਾਟ ਲਈ ਇਸ ਕੰਪਿਊਟਰ ਦਾ ਮਾਡਲ ਬਹੁਤ ਹੌਲੀ ਹੈ: ਛੋਟੇ ਸਕ੍ਰੀਨਸ਼ਾਟ ਭੇਜਣ ਲਈ Linux ਕਲਾਇੰਟ ਨੂੰ --max-width 1280 ਨਾਲ ਸ਼ੁਰੂ ਕਰੋ, ਜਾਂ ਕੋਈ ਛੋਟਾ ਮਾਡਲ ਚੁਣੋ।"
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "ਮੈਂ ਸੁਣ ਲਿਆ। Claude ਨੂੰ ਸਮਾਂ ਲੱਗ ਰਿਹਾ ਹੈ।"
+# en: I heard you. {who} is slow.
+slow = "ਮੈਂ ਸੁਣ ਲਿਆ। {who} ਨੂੰ ਸਮਾਂ ਲੱਗ ਰਿਹਾ ਹੈ।"
 # en: No internet. I'll go on when it's back.
 offline = "ਇੰਟਰਨੈੱਟ ਨਹੀਂ ਹੈ। ਉਸਦੇ ਵਾਪਸ ਆਉਣ ’ਤੇ ਮੈਂ ਕੰਮ ਜਾਰੀ ਰੱਖਾਂਗਾ।"
 # en: Stopped

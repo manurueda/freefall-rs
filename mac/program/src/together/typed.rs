@@ -72,18 +72,16 @@ async fn the_demo_shows_what_it_would_do_and_does_nothing() {
 /// Over a server of theirs. All the others have a model that answers in memory.
 #[tokio::test(flavor = "local")]
 async fn it_clicks_where_the_model_says() {
-    let server = StubServer::start([reply("click 40 20\ndone \"It is there.\"\n")]);
+    let server = StubServer::start([reply("click 40 20\nDONE It is there.\n")]);
     let app = as_installed(in_editor(Mode::Drive, MODEL), &server).await;
     app.wishes.send(Wish::Ask("I want to write something".into())).unwrap();
     let view = app.until(|view| !view.orders.is_empty()).await;
     assert_eq!(app.clicks(), [(Point::new(81.0, 41.0), To::System)]);
     let order = &view.orders[0];
     assert_eq!(
-        (&*order.said, done(order)),
-        ("I want to write something", vec!["click 40 20", "done (12 letters)"])
+        (&*order.said, order.ended, done(order)),
+        ("I want to write something", End::Done, vec!["click 40 20"])
     );
-    let no_model_checks_it_here = Some("Not verified: (12 letters)");
-    assert_eq!(order.why.as_deref(), no_model_checks_it_here);
 }
 
 /// It comes up with the last line, and Claude Code wrote with that line that it is
@@ -109,7 +107,6 @@ async fn what_an_app_asks_at_the_very_end_is_told() {
     assert!(world.model.prompt(1).contains("Replace the file?"));
 }
 
-/// The app reads no key.
 #[tokio::test(flavor = "local")]
 async fn a_model_that_needs_a_key_is_said_with_what_to_do() {
     let server = StubServer::start([]);
@@ -117,7 +114,7 @@ async fn a_model_that_needs_a_key_is_said_with_what_to_do() {
     let view = app.until(|view| view.problem.is_some()).await;
     let notice = view.problem.unwrap().notice;
     assert_eq!(notice.short, "OpenAI is not ready");
-    let what = "OpenAI needs an API key, and this app uses none: name another model in ~/.config/dardo/config.toml.";
+    let what = "OpenAI needs a key. Type “dardo key openai” in a terminal, then start Dardo again.";
     assert_eq!(notice.full, what);
 }
 

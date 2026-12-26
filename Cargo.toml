@@ -17,7 +17,9 @@ members = [
   "brain/lines",
   "brain/instant",
   "brain/data",
+  "brain/providers",
   "brain/kernel",
+  "brain/vault",
   "brain/http",
   "brain/picture",
   "brain/gate",
@@ -44,7 +46,7 @@ members = [
 [workspace.package]
 # Of the programs alone: with a version of its own each crate below them would
 # be built again for every new one.
-version = "0.5.0"
+version = "0.4.89"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
@@ -60,7 +62,9 @@ dardo-text = { path = "brain/text" }
 dardo-language = { path = "brain/language" }
 dardo-translate = { path = "brain/translate" }
 dardo-lines = { path = "brain/lines" }
+dardo-providers = { path = "brain/providers" }
 dardo-kernel = { path = "brain/kernel" }
+dardo-vault = { path = "brain/vault" }
 dardo-http = { path = "brain/http" }
 dardo-picture = { path = "brain/picture" }
 dardo-planner = { path = "brain/planner" }
@@ -117,6 +121,8 @@ png = "=0.18.1"
 tempfile = "=3.27.0"
 # Who owns a program before the brain runs it. Already locked through tempfile.
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs", "process"] }
+# D-Bus, pure Rust, blocking API: what a Linux desktop answers to.
+zbus = { version = "=5.13.2", default-features = false, features = ["blocking-api", "async-io"] }
 # Microsoft's own projection of the Windows API (microsoft/windows-rs), with no
 # build script in it. Whoever calls more of Windows names its part.
 windows = "=0.62.2"

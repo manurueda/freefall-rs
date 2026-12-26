@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use dardo_data::{AppCheck, Lack, SOME_APPS_ONLY};
+use dardo_providers::{Where, find, split_spec};
 
 /// The permission is there, and it was not enough.
 const NO_PICTURE: &str = "macOS lets Dardo see the screen, but no picture came that Dardo can read. What needs none \
@@ -85,10 +86,11 @@ impl App {
         });
         let key = check.missing_key.iter().map(|key| {
             let model = &check.model;
-            format!(
-                "Dardo.app uses {model}, which needs {key}, and has none. Name another model in \
-                 ~/.config/dardo/config.toml."
-            )
+            let needs = match find(&split_spec(model).0) {
+                Some(provider) => provider.no_key(Where::Terminal).to_string(),
+                None => format!("It needs {key}."),
+            };
+            format!("Dardo.app uses {model}. {needs}")
         });
         let access = lacks.chain(some_apps).chain(no_picture);
         access.chain(shortcut).chain(key).collect()
@@ -188,8 +190,8 @@ mod tests {
                 Lack::Microphone.fix(),
                 "Dardo.app's talk shortcut does not work: ⌥Space is already used by another app. Pick another in \
                  the menu of Dardo.",
-                "Dardo.app uses openai:gpt-6-luna, which needs OPENAI_API_KEY, and has none. Name another model in \
-                 ~/.config/dardo/config.toml.",
+                "Dardo.app uses openai:gpt-6-luna. OpenAI needs a key. Type “dardo key openai” in a terminal, then \
+                 start Dardo again.",
             ]
         );
     }

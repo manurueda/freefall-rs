@@ -4,24 +4,20 @@ use std::rc::Rc;
 
 use dardo_http::Http;
 use dardo_kernel::config::ConfigError;
+use dardo_kernel::model::System;
 use dardo_kernel::{Config, Conversation, Model, Recognizer};
-use dardo_models::claude_process::{ClaudeCode, KeptClaude, ask_limits};
+use dardo_models::claude_process::ask_limits;
 use dardo_speech::{HOW_TO_GET_ONE, OnDevice, Store};
 use futures_util::future::LocalBoxFuture;
-
-/// Turns of one Claude Code process: it keeps every screenshot it was sent.
-const TURNS: u32 = 24;
-/// It does as many goals as with more thought, and begins sooner
-/// (BENCHMARKS.md).
-const EFFORT: &str = "low";
 
 /// Whoever begins a brain says who they are. A test plays all of them.
 pub trait Outside {
     /// The model of this name, which plans or judges.
     fn model(&self, spec: &str, config: &Config, http: &Http) -> Result<Rc<dyn Model>, ConfigError>;
 
-    /// A conversation with their Claude Code. `system` says what its instructions are when it starts.
-    fn claude(&self, config: &Config, model: &str, system: Box<dyn Fn() -> String>) -> Box<dyn Conversation>;
+    /// A conversation with it. `system` says what its instructions are when that begins. `None`: it can hold none, or
+    /// nobody knows it.
+    fn conversation(&self, spec: &str, config: &Config, http: &Http, system: System) -> Option<Box<dyn Conversation>>;
 
     /// Their Claude Code says how much of their plan is used, to whoever follows
     /// `config.limits`.
@@ -39,9 +35,8 @@ impl Outside for Installed {
         dardo_models::make(spec, config, http)
     }
 
-    fn claude(&self, config: &Config, model: &str, system: Box<dyn Fn() -> String>) -> Box<dyn Conversation> {
-        let claude = ClaudeCode::of(config);
-        Box::new(KeptClaude::new(claude, model, Some(EFFORT), system, TURNS))
+    fn conversation(&self, spec: &str, config: &Config, http: &Http, system: System) -> Option<Box<dyn Conversation>> {
+        dardo_models::conversation(spec, config, http, system)
     }
 
     fn ask_limits<'a>(&self, config: &'a Config) -> LocalBoxFuture<'a, ()> {
@@ -51,7 +46,7 @@ impl Outside for Installed {
     fn ear(&self, config: &Config) -> Result<Rc<dyn Recognizer>, String> {
         let ready = Store::new(&config.env).ready(&[&config.local_stt, &config.stt], "");
         let model = ready.ok_or_else(|| {
-            format!("Live with Claude Code needs a speech model on this computer. {HOW_TO_GET_ONE}. Then turn Live on.")
+            format!("Live needs a speech model on this computer. {HOW_TO_GET_ONE}. Then turn Live on.")
         })?;
         Ok(Rc::new(OnDevice::new(model, config)))
     }
@@ -62,7 +57,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn claude_code_hears_on_this_computer_or_not_at_all() {
+    fn a_model_that_reads_hears_on_this_computer_or_not_at_all() {
         let home = tempfile::tempdir().unwrap();
         let env = [("HOME", home.path().to_str().unwrap()), ("OPENAI_API_KEY", "x")];
         let config = Config {

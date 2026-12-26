@@ -13,6 +13,7 @@ use dardo_kernel::Config;
 use dardo_kernel::config::{Env, Words};
 use dardo_kernel::connection::Connection;
 use dardo_language::Texts;
+use dardo_providers::{Offer, Pick, Trouble};
 use dardo_system::Desk;
 use dardo_text::Language;
 use dardo_update::Updates;
@@ -56,6 +57,20 @@ pub trait Brains {
     /// what stops each.
     fn providers(&self, config: Rc<Config>) -> LocalBoxFuture<'static, Vec<Provider>>;
 
+    /// Everybody who could think for the user, as each stands with them now.
+    fn offers(&self, config: Rc<Config>) -> LocalBoxFuture<'static, Vec<Offer>>;
+
+    /// The models of one of them that take pictures, asked with what the user typed so
+    /// far. None: they have no list, so the user writes the name of one.
+    fn models(&self, pick: Pick, config: Rc<Config>) -> LocalBoxFuture<'static, Result<Vec<String>, Trouble>>;
+
+    /// Has whom they took say a word. Only after that something is kept: the key in the
+    /// Keychain, and who it is in the settings file of the user.
+    fn take(&self, pick: Pick, config: Rc<Config>) -> LocalBoxFuture<'static, Result<(), Trouble>>;
+
+    /// The key that is saved for this one goes. An error is why it does not.
+    fn forget_key(&self, provider: &'static dardo_providers::Provider) -> LocalBoxFuture<'static, Result<(), String>>;
+
     /// The speech models that can run on this Mac.
     fn speech_models(&self) -> Vec<SpeechModel>;
 
@@ -91,8 +106,8 @@ pub struct Provider {
     pub vendor: String,
     /// "Claude".
     pub name: String,
-    /// What stops it, and what to do about it. `None`: it works.
-    pub problem: Option<String>,
+    /// What stops it. `None`: it works.
+    pub problem: Option<Trouble>,
     /// What stops it, when the app can have that brought.
     pub missing: Option<Missing>,
 }

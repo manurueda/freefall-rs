@@ -1445,8 +1445,8 @@ slow_model = "Модель на этом компьютере слишком м�
 slow_model_on_linux = "Модель на этом компьютере слишком медленная для снимков такого размера: запустите клиент для Linux с параметром --max-width 1280, чтобы отправлять снимки поменьше, или выберите модель поменьше."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Я вас услышал. Claude отвечает медленно."
+# en: I heard you. {who} is slow.
+slow = "Я вас услышал. {who} отвечает медленно."
 # en: No internet. I'll go on when it's back.
 offline = "Нет интернета. Продолжу, когда он появится."
 # en: Stopped

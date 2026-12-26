@@ -248,7 +248,7 @@ fn what_was_refused_is_told_and_the_next_one_is_asked_for() {
     let without_key = ["--fake", "--provider", "openai"];
     let mut user = Script::new(["one", "two"]);
     assert_eq!(computer.run(&SYSTEM, &without_key, &mut user), Ok(()));
-    let refused = |words: &&String| words.contains("No key for OpenAI");
+    let refused = |words: &&String| words.contains("OpenAI needs a key.");
     assert_eq!(user.told.iter().filter(refused).count(), 2);
 
     let alone = [&without_key[..], &["--text", "one"]].concat();
@@ -256,7 +256,7 @@ fn what_was_refused_is_told_and_the_next_one_is_asked_for() {
         computer
             .run(&SYSTEM, &alone, &mut user)
             .unwrap_err()
-            .contains("No key for OpenAI")
+            .contains("OpenAI needs a key.")
     );
 }
 

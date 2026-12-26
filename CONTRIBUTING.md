@@ -103,11 +103,13 @@ has to be the one of the last release: without it, no app takes anything any mor
 
 ## Another model, judge or speech model
 
-- **Who thinks**: a file in `brain/models/src` that offers `Model`, and its name
-  in `make.rs`. If it speaks OpenAI's dialect, a line in `make.rs` is enough.
+- **Who thinks**: a row in `brain/providers/src/table`, with the page that says it.
+  That is all for whoever speaks a protocol that Dardo speaks. Another protocol is
+  a file in `brain/models/src` that offers `Model`, and an arm in `make.rs`.
 - **Who judges**: the same in `brain/decide/src`, with `Decider`.
 - **A speech model**: its files with their hashes in
   `brain/speech/src/on_device/catalog.rs`, and how to run it beside the others in
   `engine`. Measure it first against those that are there:
   [BENCHMARKS.md](BENCHMARKS.md).
-- **Who gets it**: its name for the user in `brain/kernel/src/recipient.rs`.
+- **Who gets it**: the name in that row. Of whoever only listens, talks or judges
+  it is in `brain/kernel/src/recipient.rs`.

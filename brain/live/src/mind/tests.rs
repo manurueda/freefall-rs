@@ -14,7 +14,7 @@ use crate::desk::News;
 use crate::errand::Errand;
 use crate::history::Past;
 use crate::plan::{Plan, plan};
-use crate::reply::MAX_COMMANDS;
+use crate::reply::{MAX_COMMANDS, TOO_LONG};
 use crate::testing::{World, button, marked, view};
 use dardo_kernel::testing::{Reply as Script, ScriptedModel};
 use dardo_language::ENGLISH;

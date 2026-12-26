@@ -202,7 +202,14 @@ async fn what_nobody_may_see_goes_nowhere_and_is_kept_nowhere() {
             world.ends(1).await;
             world.pass(3.0).await;
 
-            let sent = format!("{:?}", world.model.sent.borrow());
+            // The words alone. With each picture stands when it was taken, and a time can have any digits.
+            let calls = world.model.sent.borrow();
+            let words: Vec<_> = calls
+                .iter()
+                .flat_map(|call| &call.messages)
+                .map(|one| &one.content)
+                .collect();
+            let sent = format!("{words:?}");
             assert_eq!(part_in(&sent), None, "{model}, {is_alone}: {sent}");
             let pictures = world.model.pictures.borrow();
             let shown: Vec<_> = pictures.iter().map(|frame| shows(&frame.jpeg)).collect();

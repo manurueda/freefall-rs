@@ -257,11 +257,11 @@ mod tests {
         for (jev, key) in [
             (
                 Jev::direct(&http, MODEL, config.key_of("typesafe"), URL),
-                "no TypeSafe API key (set TYPESAFE_API_KEY)",
+                "no TypeSafe API key (dardo key typesafe, or set TYPESAFE_API_KEY)",
             ),
             (
                 Jev::through_openrouter(&http, "x", config.key_of("openrouter"), URL),
-                "no OpenRouter API key (set OPENROUTER_API_KEY)",
+                "no OpenRouter API key (dardo key openrouter, or set OPENROUTER_API_KEY)",
             ),
         ] {
             let error = judgments(&jev, &[predicate("done")], Observation::default()).await;

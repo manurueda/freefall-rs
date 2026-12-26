@@ -16,7 +16,6 @@
   <a href="#install"><img src="https://img.shields.io/badge/notarized-by%20Apple-555" alt="Notarized by Apple"></a>
   <a href="ARCHITECTURE.md"><img src="https://img.shields.io/badge/written%20in-Rust-555" alt="Written in Rust"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/manurueda/dardo?label=licence&color=555" alt="MIT licence"></a>
-  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
 <p align="center">
@@ -177,7 +176,7 @@ Both got the orders as text, so hearing is not in these times. Glide ran as it c
 
 **It makes mistakes, and it makes them with your mouse.** In our own test it did 27 of 30 spoken tasks right. The other three it did not.
 
-**It needs a paid Claude plan.** What you ask counts toward the limits of that plan. [Other models](#models) work too, with less of what you saw above.
+**It needs a paid Claude plan.** What you ask counts toward the limits of that plan. [Another model](#models) can do the thinking instead, but what you saw above was all done with Claude.
 
 **You can only talk to it.** There is no place to type.
 
@@ -282,29 +281,29 @@ If you added Dardo to Claude Code, `claude mcp remove dardo --scope user` takes 
 
 ## Models
 
-Claude Code with Sonnet 5.6 does the thinking, and Cohere Transcribe Nano writes down what you say, on your Mac. Only with Claude do you get all of Dardo. With another model you hold a key while you talk, and a long request has no list on the screen.
+Claude Code with Sonnet 5.6 does the thinking, and Cohere Transcribe Nano writes down what you say, on your Mac. Another model can do the thinking, if it sees pictures: on your ChatGPT plan, with a key, or on your own computer. Dardo is made and tried with Claude, so tell me how it does with yours.
 
 <details>
 <summary>How to use another model</summary>
 
-Make the file `~/.config/dardo/config.toml`:
+Type this in a terminal, here for OpenAI, and start Dardo again:
 
-```toml
-provider = "chatgpt:default"
-live_provider = "off"
-stt = "parakeet:ultra"
+```sh
+alias dardo=/Applications/Dardo.app/Contents/MacOS/Dardo
+dardo key openai
+dardo use openai
 ```
 
-`provider` thinks. `live_provider` has to be off with every model but Claude. `stt` writes down what you say, in 25 languages.
+The second line asks for your key and saves it in the Keychain, without showing it. The third says who thinks from now on. `dardo models` lists everybody who can, and what each one needs.
 
-| You have | `provider` | Needs |
+| You have | `dardo use` | Needs |
 |---|---|---|
-| A Claude plan | `claude-code:claude-sonnet-5-6` | [Claude Code](https://code.claude.com), which the app gets for you |
-| A ChatGPT plan | `chatgpt:default` | [Codex CLI](https://github.com/openai/codex), signed in |
-| A model of your own | `ollama:`, `lmstudio:`, `vllm:`, `openai-compatible:` | A model that sees pictures |
-| An API key | `openai:`, `anthropic:`, `gemini:`, `openrouter:`, `deepseek:`, `vercel:` | `dardo serve`, the brain without the app. The app takes no keys |
+| A Claude plan | `claude-code` | [Claude Code](https://code.claude.com), which the app gets for you |
+| A ChatGPT plan | `chatgpt` | [Codex CLI](https://github.com/openai/codex), signed in |
+| A model of your own | `ollama`, `lmstudio`, `vllm`, `openai-compatible` … | A model that sees pictures, with a context length of 20,000 or more. With Ollama, Dardo sees to that |
+| An API key | `openai`, `anthropic`, `gemini`, `xai`, `mistral`, `openrouter` … | The key, which `dardo key` asks you for |
 
-Listening all the time is called **Live** in the app. With `off`, press Control twice and keep it down while you talk.
+With a key you pay for everything that it hears. Mute it, and it only hears what you say while you hold Control: press it twice, and keep it down the second time.
 
 With a plan, Dardo starts `claude` or `codex` as you would, and never reads how you are signed in. Check that the terms of your plan allow it.
 
@@ -326,7 +325,7 @@ Of the open models in Ollama, Dardo prefers `qwen3-vl:4b-instruct`. Nobody has m
 
 **Can I type to it?** Not in the app. In Claude Code you can: turn on **Let other programs use Dardo** in the settings, and then write “ask Dardo to open the budget and tell me the total”.
 
-**Do I have to hold a key while I talk?** Not with Claude: it listens until you mute it.
+**Do I have to hold a key while I talk?** No: it listens until you mute it.
 
 **Does it listen to everybody in the room?** Yes. It cannot tell your voice from another one. Mute it when others talk: press Control twice. It finishes what it is doing, and when you come back within half an hour it still knows what you were talking about.
 
@@ -344,7 +343,7 @@ Of the open models in Ollama, Dardo prefers `qwen3-vl:4b-instruct`. Nobody has m
 
 Dardo talks to these, and to nobody else:
 
-- **Claude**, through your own Claude Code: your words, once they are text, and pictures of your screen. It asks you before the first picture leaves.
+- **Claude**, through your own Claude Code: your words, once they are text, and pictures of your screen. It asks you before the first picture leaves. If you choose another model, whoever runs that one gets this instead.
 - **GitHub**, once an hour and when you open its panel: whether there is a newer version.
 - **Hugging Face**, once: for the speech model.
 

@@ -112,6 +112,7 @@ fn status(name: &str, code: u16) -> String {
 mod tests {
     use dardo_http::bearer;
     use dardo_http::testing::{Answer, StubServer};
+    use dardo_kernel::Config;
     use serde_json::json;
 
     use super::DecideError::{Malformed, Unreachable};
@@ -148,14 +149,11 @@ mod tests {
     #[tokio::test]
     async fn without_its_key_nothing_is_sent() {
         let server = StubServer::start([Answer::ok("{}")]);
-        let missing = MissingKey {
-            of: "Oracle".into(),
-            variable: Some("A_KEY".into()),
-        };
+        let missing = Config::default().key_of("openai").unwrap_err();
         let hosted = Service::hosted(&Http::new(), "Oracle", server.url("/"), key(Err(missing)));
         assert_eq!(
             error(&hosted).await,
-            Unreachable("no Oracle API key (set A_KEY)".into())
+            Unreachable("no OpenAI API key (dardo key openai, or set OPENAI_API_KEY)".into())
         );
         assert!(server.requests().is_empty());
     }

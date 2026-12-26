@@ -476,6 +476,8 @@ history = "Historial"
 settings = "Ajustes"
 # en: General
 general = "General"
+# en: Models
+models = "Modelos"
 # en: Before it acts
 before_it_acts = "Antes de actuar"
 # en: Privacy
@@ -1432,8 +1434,8 @@ slow_model = "El modelo de este ordenador es demasiado lento: elige uno más peq
 slow_model_on_linux = "El modelo de este ordenador es demasiado lento para capturas de este tamaño: arranca el cliente de Linux con --max-width 1280 para enviarlas más pequeñas, o elige un modelo más pequeño."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Te he oído. Claude está tardando."
+# en: I heard you. {who} is slow.
+slow = "Te he oído. {who} está tardando."
 # en: No internet. I'll go on when it's back.
 offline = "Sin internet. Sigo en cuanto vuelva."
 # en: Stopped
@@ -1496,6 +1498,131 @@ another_agent = "Otro agente de Dardo está actuando en este ordenador. Páralo 
 home_is_closed = "Dardo no puede escribir en tu carpeta de inicio ({why}), así que no hace nada. Dale permiso y vuelve a intentarlo."
 # en: This model only replays a script, and does so in a dry run. Name a real one as provider in ~/.config/dardo/config.toml.
 only_a_script = "Este modelo solo repite un guion, y lo hace en un ensayo. Pon uno de verdad como provider en ~/.config/dardo/config.toml."
+
+[unready]
+# en: Dardo does not find {name} on this computer. Get it here: {page}
+no_program = "Dardo no encuentra {name} en este ordenador. Consíguelo aquí: {page}"
+# en: Nobody is signed in to {name}. Type {command} in a terminal and sign in.
+no_sign_in = "Nadie ha iniciado sesión en {name}. Escribe {command} en un terminal e inicia sesión."
+
+# en: {name} needs a key.
+no_key = "{name} necesita una clave."
+# en: Give it one in the settings, under {page}.
+give_key = "Dásela en los ajustes, en {page}."
+# en: Type {command} in a terminal, then start Dardo again.
+type_it = "Escribe {command} en un terminal y arranca Dardo de nuevo."
+# en: The key of {name} is saved, but your system does not hand it out: {why}
+key_is_kept = "La clave de {name} está guardada, pero tu sistema no la entrega: {why}"
+# en: There is no keyring here. GNOME Keyring, KWallet and KeePassXC are one.
+no_keyring = "Aquí no hay ningún llavero. Sirven GNOME Keyring, KWallet y KeePassXC."
+# en: Your keyring asked you something and got no answer.
+keyring_waits = "Tu llavero te ha preguntado algo y no ha recibido respuesta."
+# en: That is no key: it has a space in it, or a sign that no key has.
+is_no_key = "Eso no es una clave: tiene un espacio, o un signo que ninguna clave tiene."
+# en: {name} does not accept this key.
+bad_key = "{name} no acepta esta clave."
+# en: Look at it here: {page}
+see_key = "Revísala aquí: {page}"
+# en: Nothing is left to pay {name} with. Top up your account there, or take another model.
+no_money = "No te queda saldo en {name}. Recarga tu cuenta allí, o elige otro modelo."
+
+# en: {name} gives you no more for now.
+no_more = "{name} no te da más por ahora."
+# en: Try again in {count} second.
+in_seconds.one = "Vuelve a intentarlo en {count} segundo."
+# en: Try again in {count} seconds.
+in_seconds.other = "Vuelve a intentarlo en {count} segundos."
+# en: Try again in {count} minute.
+in_minutes.one = "Vuelve a intentarlo en {count} minuto."
+# en: Try again in {count} minutes.
+in_minutes.other = "Vuelve a intentarlo en {count} minutos."
+# en: Try again in {count} hour.
+in_hours.one = "Vuelve a intentarlo en {count} hora."
+# en: Try again in {count} hours.
+in_hours.other = "Vuelve a intentarlo en {count} horas."
+# en: Try again later, or take another model.
+later = "Vuelve a intentarlo más tarde, o elige otro modelo."
+
+# en: {name} has no model {model}, or not for you.
+no_model = "{name} no tiene el modelo {model}, o no para ti."
+# en: {model} takes no pictures, and Dardo has to show it the screen.
+blind = "{model} no admite imágenes, y Dardo tiene que enseñarle la pantalla."
+# en: {model} has too little room for all that Dardo tells it.
+no_room = "{model} tiene poco sitio para todo lo que le cuenta Dardo."
+# en: Load it there with a context length of 20,000 or more.
+more_room = "Cárgalo allí con una longitud de contexto de 20.000 o más."
+# en: To see those that there are, type {command} in a terminal.
+see_models = "Para ver los que hay, escribe {command} en un terminal."
+# en: Take another one in the settings, under {page}.
+take_another = "Elige otro en los ajustes, en {page}."
+# en: {name} has no model that takes pictures, and Dardo has to show it the screen.
+all_blind = "{name} no tiene ningún modelo que admita imágenes, y Dardo tiene que enseñarle la pantalla."
+# en: To get one, type {command} in a terminal.
+get_one = "Para conseguir uno, escribe {command} en un terminal."
+# en: Which model of {name}? Take one.
+which_model = "¿Qué modelo de {name}? Elige uno."
+# en: {name} does not say which models you have there. Write the name of one.
+write_model = "{name} no dice qué modelos tienes allí. Escribe el nombre de uno."
+
+# en: {name} needs an address, which looks like {example}.
+no_address = "{name} necesita una dirección, que es así: {example}"
+# en: Write it in the settings, under {page}.
+give_address = "Escríbela en los ajustes, en {page}."
+# en: That is no address. One looks like {example}.
+is_no_address = "Eso no es una dirección. Una es así: {example}"
+# en: That address has a name or a password in it. Take it out, and give Dardo the key by itself.
+has_password = "Esa dirección lleva un nombre o una contraseña. Quítalo, y dale a Dardo la clave aparte."
+# en: That address begins with http://, so others on the way could read your key and your screen. It has to begin with https://.
+is_open = "Esa dirección empieza por http://, así que otros podrían leer por el camino tu clave y tu pantalla. Tiene que empezar por https://."
+# en: {name} answers at {address}, but not as a model does.
+bad_address = "{name} contesta en {address}, pero no como un modelo."
+# en: Is /v1 missing at the end?
+is_v1_missing = "¿Falta /v1 al final?"
+# en: Is that address right?
+is_it_right = "¿Es esa la dirección?"
+
+# en: {name} does not answer at {address}. Is it running?
+away = "{name} no contesta en {address}. ¿Está en marcha?"
+# en: To start it, type {command} in a terminal.
+start_it = "Para arrancarlo, escribe {command} en un terminal."
+# en: Start its server in {name}.
+start_there = "Arranca su servidor en {name}."
+
+# en: Dardo cannot reach {name}. Check your connection or proxy, then try again.
+unreached = "Dardo no llega a {name}. Revisa tu conexión o tu proxy, y vuelve a intentarlo."
+# en: {name} is busy, or has a problem of its own. Try again in a minute.
+busy = "{name} está ocupado, o tiene un problema propio. Vuelve a intentarlo en un minuto."
+# en: {name} has not said a word in {count} minute.
+slow.one = "{name} no ha dicho nada en {count} minuto."
+# en: {name} has not said a word in {count} minutes.
+slow.other = "{name} no ha dicho nada en {count} minutos."
+# en: {name} broke off in the middle of its answer. Try again.
+broke_off = "{name} se ha cortado a mitad de su respuesta. Inténtalo otra vez."
+# en: {name} answered without a word. Take another model.
+no_words = "{name} ha contestado sin decir nada. Elige otro modelo."
+# en: {name} did not answer as it should: {said}
+odd = "{name} no ha contestado como debería: {said}"
+# en: {name} answers, but Dardo could not write that down: {why}
+not_kept = "{name} contesta, pero Dardo no ha podido apuntarlo: {why}"
+
+# en: {name} charges for the whole conversation again at every step.
+charges_again = "{name} cobra la conversación entera otra vez en cada paso."
+
+[barred]
+# en: {company} does not let other programs use {plan}.
+no_others = "{company} no deja que otros programas usen {plan}."
+# en: {company} allows {plan} only in programming tools, and Dardo is none.
+only_tools = "{company} permite {plan} solo en herramientas de programación, y Dardo no es una."
+# en: {company} allows {plan} only in programs that it names, and Dardo is none of them.
+only_named = "{company} solo permite {plan} en los programas que nombra, y Dardo no es uno de ellos."
+# en: There is no documented way for other programs to use {plan}.
+no_way = "No hay una forma documentada de que otros programas usen {plan}."
+# en: It is not clear yet whether other programs may use {plan}.
+unclear = "Aún no está claro si otros programas pueden usar {plan}."
+# en: Dardo does work with a key of {name}.
+with_a_key = "Dardo sí funciona con una clave de {name}."
+# en: What {company} says: {page}
+see = "Lo que dice {company}: {page}"
 
 [hearing]
 # en: No speech heard

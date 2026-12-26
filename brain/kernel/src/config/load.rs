@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use toml::Table;
 
 use super::layers::{Layers, Trust};
-use super::{Config, ConfigError, Env, split_spec};
+use super::{Config, ConfigError, Env, user_file};
 use crate::{egress, language};
 
 /// Where settings come from.
@@ -35,7 +35,7 @@ impl Config {
         match file {
             Some(path) => layers.add_file(&path, true, Trust::Full)?,
             None => {
-                layers.add_file(&env.home().join(".config/dardo/config.toml"), false, Trust::Full)?;
+                layers.add_file(&user_file(&env), false, Trust::Full)?;
                 if let Some(dir) = working_directory {
                     layers.add_file(&dir.join("dardo.toml"), false, Trust::WorkingDirectory)?;
                 }
@@ -87,10 +87,9 @@ impl Config {
     }
 
     /// Whoever named a model for one job means it for the one beside it, too:
-    /// the Claude that plans talks, and what hears Live hears the talk keys.
+    /// the one that plans talks, and what hears Live hears the talk keys.
     fn go_by_the_named(&mut self) {
-        let is_claude = split_spec(&self.provider).0 == "claude-code";
-        if is_claude && !self.named.contains("live_provider") {
+        if egress::gets_words(&self.provider) && !self.named.contains("live_provider") {
             self.live_provider.clone_from(&self.provider);
         }
         if !self.local_stt.is_empty() && !self.named.contains("stt") {
@@ -117,7 +116,7 @@ impl Config {
 mod tests {
     use std::fs;
 
-    use super::super::Think;
+    use super::super::{KeyPlace, Think};
     use super::*;
 
     struct Home(PathBuf);
@@ -186,11 +185,14 @@ mod tests {
         let named =
             format!("provider = '{opus}'\nlive_provider = '{realtime}'\nlocal_stt = 'parakeet:v3'\nstt = 'off'");
         assert_eq!(load(&named, None), [opus, realtime, "off"]);
-        // Another company plans, and nobody said who talks.
-        assert_eq!(
-            load("provider = 'openai:gpt-6-luna'", None)[1],
-            "claude-code:claude-sonnet-5-6"
-        );
+        for (plans, talks) in [
+            ("openai:gpt-6-luna", "openai:gpt-6-luna"),
+            ("ollama:qwen3-vl:4b", "ollama:qwen3-vl:4b"),
+            // Nobody can talk with this one.
+            ("gemini-computer-use:x", "claude-code:claude-sonnet-5-6"),
+        ] {
+            assert_eq!(load(&format!("provider = '{plans}'"), None)[1], talks);
+        }
     }
 
     #[test]
@@ -370,10 +372,10 @@ mod tests {
             .load(&[("MY_OPENAI", "secret-value"), ("CLAUDE_API_KEY", "other")], "", None)
             .unwrap();
         assert_eq!(
-            (c.api_key("openai"), c.api_key_source("openai")),
-            (Some("secret-value"), Some("MY_OPENAI"))
+            (c.api_key("openai"), c.key_place("openai")),
+            (Some("secret-value"), Some(KeyPlace::Variable("MY_OPENAI")))
         );
-        assert_eq!(c.api_key_source("anthropic"), Some("CLAUDE_API_KEY"));
+        assert_eq!(c.key_place("anthropic"), Some(KeyPlace::Variable("CLAUDE_API_KEY")));
         assert_eq!(c.api_key("gemini"), None);
         assert!(!format!("{c:?}").contains("secret-value"));
     }

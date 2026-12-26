@@ -1374,8 +1374,8 @@ slow_model = "Model di komputer ini terlalu lambat: pilih model yang lebih kecil
 slow_model_on_linux = "Model di komputer ini terlalu lambat untuk tangkapan layar sebesar ini: jalankan klien Linux dengan --max-width 1280 agar tangkapan layar yang dikirim lebih kecil, atau pilih model yang lebih kecil."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Saya dengar. Claude sedang lambat."
+# en: I heard you. {who} is slow.
+slow = "Saya dengar. {who} sedang lambat."
 # en: No internet. I'll go on when it's back.
 offline = "Tidak ada internet. Saya akan lanjut setelah tersambung lagi."
 # en: Stopped

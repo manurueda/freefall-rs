@@ -7,8 +7,10 @@ use std::time::Duration;
 
 use dardo_kernel::config::{CLAUDE, Env};
 use dardo_kernel::{Config, LimitsNow, ModelError};
+use dardo_providers::Where;
 
 use super::output::lines;
+use super::problem::{Known, not_found};
 use super::{ClaudeProcess, State};
 use crate::program::{Program, Programs};
 
@@ -47,6 +49,8 @@ pub struct ClaudeCode {
     chosen: Option<String>,
     /// What it says of the user's plan goes there.
     limits: LimitsNow,
+    /// Where the user takes another model.
+    choose_in: Where,
 }
 
 impl ClaudeCode {
@@ -55,6 +59,7 @@ impl ClaudeCode {
             programs: Programs::new(env),
             chosen: env.get("DARDO_CLAUDE_BIN").map(str::to_owned),
             limits: LimitsNow::default(),
+            choose_in: Where::default(),
         }
     }
 
@@ -62,6 +67,7 @@ impl ClaudeCode {
     pub fn of(config: &Config) -> ClaudeCode {
         ClaudeCode {
             limits: config.limits.clone(),
+            choose_in: config.choose_in,
             ..ClaudeCode::new(&config.env)
         }
     }
@@ -70,7 +76,7 @@ impl ClaudeCode {
     pub(crate) fn find(&self) -> Result<Program, ModelError> {
         self.programs
             .find("claude", self.chosen.as_deref())
-            .ok_or_else(|| ModelError::other(INSTALL_HINT))
+            .ok_or_else(|| not_found(INSTALL_HINT))
     }
 
     /// What a user would type the commands of its installer into.
@@ -87,17 +93,22 @@ impl ClaudeCode {
         args.extend(["--model", model]);
         args.extend(effort.into_iter().flat_map(|effort| ["--effort", effort]));
         args.extend(["--system-prompt", system]);
-        spawn(&self.find()?, &args, self.limits.clone())
+        let known = Known {
+            model: model.into(),
+            choose_in: self.choose_in,
+            full_until: None,
+        };
+        spawn(&self.find()?, &args, self.limits.clone(), known)
             .map_err(|e| ModelError::other(format!("could not start Claude Code: {e}")))
     }
 
     /// One for what the program itself can say. It is told of no model.
     pub(super) fn start_for_questions(&self) -> Option<ClaudeProcess> {
-        spawn(&self.find().ok()?, &LOCKED_DOWN, self.limits.clone()).ok()
+        spawn(&self.find().ok()?, &LOCKED_DOWN, self.limits.clone(), Known::default()).ok()
     }
 }
 
-fn spawn(program: &Program, args: &[&str], limits: LimitsNow) -> io::Result<ClaudeProcess> {
+fn spawn(program: &Program, args: &[&str], limits: LimitsNow, known: Known) -> io::Result<ClaudeProcess> {
     let folder = tempfile::Builder::new().prefix("dardo-claude-").tempdir()?;
     let errors = tempfile::tempfile()?;
     let mut child = program
@@ -118,6 +129,7 @@ fn spawn(program: &Program, args: &[&str], limits: LimitsNow) -> io::Result<Clau
         state: State::Idle,
         turns: 0,
         began_after: Duration::ZERO,
+        known,
         _folder: folder,
     })
 }
@@ -126,6 +138,7 @@ fn spawn(program: &Program, args: &[&str], limits: LimitsNow) -> io::Result<Clau
 mod tests {
     use super::*;
     use crate::testing::{Stub, env};
+    use dardo_providers::{At, Trouble, find};
     use std::path::PathBuf;
 
     #[tokio::test]
@@ -159,11 +172,15 @@ mod tests {
 
     #[test]
     fn a_missing_program_says_how_to_install_it() {
+        let Some(At::Program(program)) = find("claude-code").map(|plan| plan.at) else {
+            panic!("a plan has a program");
+        };
         for chosen in ["claude", "/nonexistent/claude"] {
             let error = ClaudeCode::new(&env(&[("DARDO_CLAUDE_BIN", chosen)]))
                 .start("m", None, "SYS")
                 .unwrap_err();
             assert_eq!(error.to_string(), INSTALL_HINT);
+            assert_eq!(error.trouble, Some(Trouble::NoProgram(program)));
         }
     }
 }

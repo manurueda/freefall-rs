@@ -16,7 +16,6 @@
   <a href="#install"><img src="https://img.shields.io/badge/notarized-by%20Apple-555" alt="Autenticado pela Apple"></a>
   <a href="../../ARCHITECTURE.md"><img src="https://img.shields.io/badge/written%20in-Rust-555" alt="Escrito em Rust"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/github/license/manurueda/dardo?label=licence&color=555" alt="Licença MIT"></a>
-  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
 <p align="center">
@@ -289,20 +288,20 @@ Quem pensa é o Claude Code com o Sonnet 5.6, e o Cohere Transcribe Nano escreve
 
 Crie o arquivo `~/.config/dardo/config.toml`:
 
-```toml
-provider = "chatgpt:default"
-live_provider = "off"
-stt = "parakeet:ultra"
+```sh
+alias dardo=/Applications/Dardo.app/Contents/MacOS/Dardo
+dardo key openai
+dardo use openai
 ```
 
 `provider` pensa. `live_provider` tem que ficar em `off` com qualquer modelo que não seja o Claude. `stt` escreve o que você diz, em 25 idiomas.
 
-| Você tem | `provider` | Você precisa de |
+| Você tem | `dardo use` | Você precisa de |
 |---|---|---|
-| Um plano do Claude | `claude-code:claude-sonnet-5-6` | [Claude Code](https://code.claude.com), que o app baixa para você |
-| Um plano do ChatGPT | `chatgpt:default` | [Codex CLI](https://github.com/openai/codex), com a sua conta conectada |
-| Um modelo seu | `ollama:`, `lmstudio:`, `vllm:`, `openai-compatible:` | Um modelo que veja imagens |
-| Uma chave de API | `openai:`, `anthropic:`, `gemini:`, `openrouter:`, `deepseek:`, `vercel:` | `dardo serve`, o cérebro sem o app. O app não aceita chaves |
+| Um plano do Claude | `claude-code` | [Claude Code](https://code.claude.com), que o app baixa para você |
+| Um plano do ChatGPT | `chatgpt` | [Codex CLI](https://github.com/openai/codex), com a sua conta conectada |
+| Um modelo seu | `ollama`, `lmstudio`, `vllm`, `openai-compatible` … | Um modelo que veja imagens |
+| Uma chave de API | `openai`, `anthropic`, `gemini`, `xai`, `mistral`, `openrouter` … | `dardo serve`, o cérebro sem o app. O app não aceita chaves |
 
 Ouvir o tempo todo se chama **Live** no app. Com `off`, aperte Control duas vezes e segure a tecla enquanto fala.
 

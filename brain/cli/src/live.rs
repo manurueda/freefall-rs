@@ -1,15 +1,17 @@
-//! Live: a conversation with Claude Code, or with a service that hears, sees
-//! and speaks by itself.
+//! Live: a conversation with a model that reads what the user says, or with a
+//! service that hears, sees and speaks by itself.
 
 use std::io::{Write, stderr};
+use std::rc::Rc;
 use std::time::Duration;
 
 use dardo_http::Http;
-use dardo_kernel::egress::gets_words;
+use dardo_kernel::egress::{gets_words, online_for};
+use dardo_kernel::model::System;
 use dardo_kernel::redact::redact;
 use dardo_kernel::speech::Samples;
-use dardo_kernel::{Config, Conversation, split_spec};
-use dardo_live::{Live, Parts, Reaches, instructions};
+use dardo_kernel::{Config, Conversation, Recognizer};
+use dardo_live::{Live, Parts, Reaches, for_space, instructions};
 use dardo_models::counted::{Count, Counted};
 use dardo_realtime::{self as realtime, Realtime};
 use dardo_server::{Call, LiveParts};
@@ -28,27 +30,46 @@ pub async fn call(
     outside: &dyn Outside,
     count: &Count,
 ) -> Result<Box<dyn Call>, String> {
+    if !gets_words(spec) {
+        return Ok(Box::new(with_service(spec, parts, config, http).await?));
+    }
     let (words, platform) = (config.words.clone(), parts.platform);
-    let system = move || words.after(instructions(platform, Reaches::Live));
-    Ok(match conversation(spec, system, config, outside, count) {
-        Some(model) => Box::new(with_words(model, parts, config, outside).await?),
-        None => Box::new(with_service(spec, parts, config, http).await?),
-    })
+    let system = move |space| words.after(for_space(instructions(platform, Reaches::Live), space));
+    let Some(model) = conversation(spec, Box::new(system), config, http, outside, count) else {
+        let why = outside.model(spec, config, http).err();
+        return Err(why.map_or_else(|| format!("nobody can talk with {spec}"), |why| why.to_string()));
+    };
+    let parts = Parts {
+        model,
+        // It loads while the user begins to talk.
+        speech: warming(outside.ear(config)?),
+        online: online_for(spec, config),
+        phrases: config.phrases.clone(),
+        silence: silence(config),
+        finder: parts.finder,
+        past: parts.past,
+    };
+    let live = Live::start(parts).await.map_err(|e| e.to_string())?;
+    Ok(Box::new(live))
 }
 
-/// With Claude Code. `None` with any other model.
+fn warming(speech: Rc<dyn Recognizer>) -> Rc<dyn Recognizer> {
+    let ear = speech.clone();
+    spawn_local(async move { ear.warm().await });
+    speech
+}
+
+/// One whose tokens are counted. `None`: this model can hold none, or nobody knows it.
 pub fn conversation(
     spec: &str,
-    system: impl Fn() -> String + 'static,
+    system: System,
     config: &Config,
+    http: &Http,
     outside: &dyn Outside,
     count: &Count,
 ) -> Option<Box<dyn Conversation>> {
-    let (vendor, model) = split_spec(spec);
-    (vendor == "claude-code").then(|| {
-        let claude = outside.claude(config, model, Box::new(system));
-        Box::new(Counted::new(claude, count.clone())) as Box<dyn Conversation>
-    })
+    let model = outside.conversation(spec, config, http, system)?;
+    Some(Box::new(Counted::new(model, count.clone())))
 }
 
 /// As it was set. The ears wait for no less than [`SHORTEST_SILENCE`].
@@ -56,39 +77,17 @@ fn silence(config: &Config) -> Duration {
     Duration::from_millis(config.live_silence_ms.into())
 }
 
-/// A note for whoever set less than what Claude Code waits for.
+/// A note for whoever set less than what the ears wait for.
 pub fn longer_silence(config: &Config) -> Option<String> {
     let is_kept = silence(config) >= SHORTEST_SILENCE || !gets_words(&config.live_provider);
     (config.named.contains("live_silence_ms") && !is_kept).then(|| {
         let (set, least) = (config.live_silence_ms, SHORTEST_SILENCE.as_millis());
         format!(
-            "live_silence_ms is {set}, but Live with Claude Code waits for {least} ms: after less it would cut a \
-             sentence in two"
+            "live_silence_ms is {set}, but Live with {} waits for {least} ms: after less it would cut a sentence \
+             in two",
+            config.live_provider
         )
     })
-}
-
-/// The model reads what the user says.
-async fn with_words(
-    model: Box<dyn Conversation>,
-    parts: LiveParts,
-    config: &Config,
-    outside: &dyn Outside,
-) -> Result<Live, String> {
-    let speech = outside.ear(config)?;
-    let warming = speech.clone();
-    // It loads while the user begins to talk.
-    spawn_local(async move { warming.warm().await });
-    let parts = Parts {
-        model,
-        online: config.online.clone(),
-        speech,
-        phrases: config.phrases.clone(),
-        silence: silence(config),
-        finder: parts.finder,
-        past: parts.past,
-    };
-    Live::start(parts).await.map_err(|e| e.to_string())
 }
 
 async fn with_service(spec: &str, parts: LiveParts, config: &Config, http: &Http) -> Result<Service, String> {
@@ -144,10 +143,15 @@ impl Call for Service {
 
 #[cfg(test)]
 mod tests {
-    use std::rc::Rc;
+    use std::future::ready;
+    use std::path::Path;
 
-    use dardo_kernel::Job;
+    use dardo_http::testing::{Answer, StubServer};
+    use dardo_kernel::config::ConfigError;
     use dardo_kernel::connection::{Connection, Message};
+    use dardo_kernel::testing::ScriptedRecognizer;
+    use dardo_kernel::{Job, Model};
+    use dardo_live::testing::{quiet, speech};
     use dardo_protocol::media::{self, MediaKind};
     use dardo_server::Brain;
     use futures_util::{SinkExt, StreamExt};
@@ -160,6 +164,179 @@ mod tests {
     use super::*;
     use crate::adapters::Adapters;
     use crate::outside::Installed;
+
+    /// Everybody who is installed, with an ear that knows what it will hear.
+    struct Hears(Rc<ScriptedRecognizer>);
+
+    impl Outside for Hears {
+        fn model(&self, spec: &str, config: &Config, http: &Http) -> Result<Rc<dyn Model>, ConfigError> {
+            Installed.model(spec, config, http)
+        }
+
+        fn conversation(
+            &self,
+            spec: &str,
+            config: &Config,
+            http: &Http,
+            system: System,
+        ) -> Option<Box<dyn Conversation>> {
+            Installed.conversation(spec, config, http, system)
+        }
+
+        fn ask_limits<'a>(&self, _: &'a Config) -> LocalBoxFuture<'a, ()> {
+            Box::pin(ready(()))
+        }
+
+        fn ear(&self, _: &Config) -> Result<Rc<dyn Recognizer>, String> {
+            Ok(self.0.clone())
+        }
+    }
+
+    /// An app in a session, with a brain of these settings.
+    struct App {
+        app: Connection,
+        _serving: Job<()>,
+    }
+
+    impl App {
+        async fn start(config: Config, mode: &str, outside: impl Outside + 'static) -> App {
+            let config = Rc::new(config);
+            let adapters = Adapters::new(config.clone(), Rc::new(outside));
+            let brain = Brain::new("1.2.3", config, Rc::new(adapters)).unwrap();
+            let (ours, app) = Connection::pair();
+            let _serving = Job::spawn(async move {
+                let _ = brain.attend(ours).await;
+            });
+            let mut app = App { app, _serving };
+            let wants = json!({"modes": [mode], "mode": mode, "drive_consent": true});
+            app.say("session.create", wants);
+            app.until("session.created").await;
+            app
+        }
+
+        fn say(&self, kind: &str, data: Value) {
+            let event = json!({"type": kind, "ts": 1.0, "data": data}).to_string();
+            self.app.told.send(Message::Text(event)).unwrap();
+        }
+
+        /// 20 ms at a time, as a microphone has it.
+        fn sound(&self, samples: &[i16]) {
+            for chunk in samples.chunks(480) {
+                let bytes: Vec<u8> = chunk.iter().flat_map(|sample| sample.to_le_bytes()).collect();
+                let sound = media::encode(MediaKind::AudioIn, 1.0, 1, &bytes);
+                self.app.told.send(Message::Media(sound)).unwrap();
+            }
+        }
+
+        /// All that it gets until an event of this kind.
+        async fn until(&mut self, last: &str) -> Vec<(String, Value)> {
+            until(&mut self.app, last).await
+        }
+    }
+
+    fn at_home(home: &Path) -> Config {
+        Config {
+            env: [("HOME".to_owned(), home.to_str().unwrap().to_owned())]
+                .into_iter()
+                .collect(),
+            ..Config::default()
+        }
+    }
+
+    /// This one keeps nothing, so all that was said goes with each question.
+    #[tokio::test(flavor = "local")]
+    async fn an_app_talks_with_whoever_thinks() {
+        let says = |words: &str| {
+            let piece = json!({"choices": [{"delta": {"content": words}}]});
+            Answer::ok(format!("data: {piece}\n\ndata: [DONE]\n\n"))
+        };
+        let server = StubServer::start([says("DONE Hello, Ana."), says("DONE You are Ana.")]);
+        let home = tempfile::tempdir().unwrap();
+        let config = Config {
+            provider: "vllm:m".into(),
+            live_provider: "vllm:m".into(),
+            base_urls: [("vllm".to_owned(), server.url("/v1"))].into(),
+            ..at_home(home.path())
+        };
+        let ear = Hears(ScriptedRecognizer::saying(["hello, I am Ana", "and who am I"]));
+        let mut app = App::start(config, "dry-run", ear).await;
+        app.say("live.start", json!({}));
+        let state = app.until("live.state").await.pop().unwrap().1;
+        assert_eq!(state, json!({"on": true, "provider": "vllm:m"}));
+        for answer in ["Hello, Ana.", "You are Ana."] {
+            app.sound(&speech(600));
+            app.sound(&quiet(1000));
+            let told = app.until("say").await.pop().unwrap().1;
+            assert_eq!(told["text"], answer);
+        }
+        let asked = server.requests().pop().unwrap().json();
+        let said: Vec<&str> = asked["messages"].as_array().unwrap()[1..]
+            .iter()
+            .map(|message| message["content"].as_str().unwrap())
+            .collect();
+        assert!(said[0].contains("[the user said] hello, I am Ana"), "{said:?}");
+        assert_eq!(said[1], "DONE Hello, Ana.");
+        assert!(said[2].contains("[the user said] and who am I"), "{said:?}");
+    }
+
+    /// Whatever they were about to do, they read what they can do about it.
+    #[tokio::test(flavor = "local")]
+    async fn a_service_that_says_no_is_told_in_plain_words() {
+        let no_money = "Nothing is left to pay Groq with. Top up your account there, or take another model.";
+        let bad_key = "Groq does not accept this key. Look at it here: https://console.groq.com/keys";
+        let blind = "“m” takes no pictures, and Dardo has to show it the screen.";
+        for (code, said, told) in [
+            (402, "Payment required", no_money),
+            (401, "Invalid API Key", bad_key),
+            (400, "This model does not support image input", blind),
+        ] {
+            for in_live in [true, false] {
+                let body = json!({"error": {"message": said}}).to_string();
+                let server = StubServer::start([Answer::status(code, body)]);
+                let home = tempfile::tempdir().unwrap();
+                let env = [("HOME", home.path().to_str().unwrap()), ("GROQ_API_KEY", "k")];
+                let config = Config {
+                    provider: "groq:m".into(),
+                    live_provider: "groq:m".into(),
+                    drive_allowed: true,
+                    env: env.map(|(k, v)| (k.to_owned(), v.to_owned())).into_iter().collect(),
+                    base_urls: [("groq".to_owned(), server.url("/v1"))].into(),
+                    ..Config::default()
+                };
+                let ear = Hears(ScriptedRecognizer::saying(["look at the letter"]));
+                let mut app = App::start(config, "drive", ear).await;
+                if in_live {
+                    app.say("live.start", json!({}));
+                    app.until("live.state").await;
+                    app.sound(&speech(600));
+                    app.sound(&quiet(1000));
+                } else {
+                    app.say("input.text.append", json!({"text": "look at the letter"}));
+                }
+                let error = app.until("error").await.pop().unwrap().1;
+                let message = error["message"].as_str().unwrap();
+                assert!(message.starts_with(told), "{in_live}: {message}");
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "local")]
+    async fn whoever_cannot_talk_says_why() {
+        let home = tempfile::tempdir().unwrap();
+        for (live, why) in [
+            ("ollama", "provider spec 'ollama' needs a model"),
+            ("nope:x", "unknown live provider 'nope'"),
+        ] {
+            let config = Config {
+                live_provider: live.into(),
+                ..at_home(home.path())
+            };
+            let mut app = App::start(config, "dry-run", Hears(ScriptedRecognizer::saying([]))).await;
+            app.say("live.start", json!({}));
+            let state = app.until("live.state").await.pop().unwrap().1;
+            assert!(state["error"].as_str().unwrap().starts_with(why), "{state}");
+        }
+    }
 
     /// Everything the app gets until an event of a kind: the kind and the data.
     async fn until(app: &mut Connection, last: &str) -> Vec<(String, Value)> {
@@ -189,7 +366,7 @@ mod tests {
         let address = door.local_addr().unwrap();
         let home = tempfile::tempdir().unwrap();
         let env = [("HOME", home.path().to_str().unwrap()), ("OPENAI_API_KEY", "x")];
-        let config = Rc::new(Config {
+        let config = Config {
             live_provider: "openai-realtime:x".into(),
             stt: "openai:whisper-1".into(),
             env: env.map(|(k, v)| (k.to_owned(), v.to_owned())).into_iter().collect(),
@@ -197,19 +374,9 @@ mod tests {
                 .into_iter()
                 .collect(),
             ..Config::default()
-        });
-        let adapters = Adapters::new(config.clone(), Rc::new(Installed));
-        let brain = Brain::new("1.2.3", config, Rc::new(adapters)).unwrap();
-        let (ours, mut app) = Connection::pair();
-        let _serving = Job::spawn(async move { brain.attend(ours).await });
-        let told = app.told.clone();
-        let say = |kind: &str, data: Value| {
-            let event = json!({"type": kind, "ts": 1.0, "data": data}).to_string();
-            told.send(Message::Text(event)).unwrap();
         };
-        say("session.create", json!({"modes": ["dry-run"], "mode": "dry-run"}));
-        until(&mut app, "session.created").await;
-        say("live.start", json!({"speak": true}));
+        let mut app = App::start(config, "dry-run", Installed).await;
+        app.say("live.start", json!({"speak": true}));
 
         let mut service = accept_async(door.accept().await.unwrap().0).await.unwrap();
         let hello = service.next().await.unwrap().unwrap().into_text().unwrap();
@@ -218,7 +385,7 @@ mod tests {
             .send(Frame::text(r#"{"type":"session.created"}"#))
             .await
             .unwrap();
-        let state = until(&mut app, "live.state").await.pop().unwrap().1;
+        let state = app.until("live.state").await.pop().unwrap().1;
         assert_eq!(
             (&state["on"], &state["provider"]),
             (&json!(true), &json!("openai-realtime:x"))
@@ -226,9 +393,7 @@ mod tests {
         assert!(state["fps"].as_f64().unwrap() > 0.0);
 
         // The user talks, and hears an answer of a second.
-        app.told
-            .send(Message::Media(media::encode(MediaKind::AudioIn, 1.0, 1, &[1; 4800])))
-            .unwrap();
+        app.sound(&[257; 480]);
         let sound = service.next().await.unwrap().unwrap().into_text().unwrap();
         assert!(sound.contains("input_audio_buffer.append"), "{sound}");
         let second = "A".repeat(64_000);
@@ -241,8 +406,8 @@ mod tests {
         ] {
             service.send(Frame::text(event.to_string())).await.unwrap();
         }
-        let mut heard = until(&mut app, "live.activity").await;
-        heard.extend(until(&mut app, "live.activity").await);
+        let mut heard = app.until("live.activity").await;
+        heard.extend(app.until("live.activity").await);
         assert_eq!(
             heard,
             [
@@ -268,7 +433,7 @@ mod tests {
 
         let (code, reason) = (1008.into(), "the quota is used up".into());
         service.close(Some(CloseFrame { code, reason })).await.unwrap();
-        let state = until(&mut app, "live.state").await.pop().unwrap().1;
+        let state = app.until("live.state").await.pop().unwrap().1;
         assert_eq!(state["on"], false);
         assert!(
             state["error"]

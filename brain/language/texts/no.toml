@@ -1411,8 +1411,8 @@ slow_model = "Modellen på denne datamaskinen er for treg: Velg en mindre modell
 slow_model_on_linux = "Modellen på denne datamaskinen er for treg til så store skjermbilder: Start Linux-klienten med --max-width 1280 for å sende mindre skjermbilder, eller velg en mindre modell."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Jeg hørte deg. Claude er treg."
+# en: I heard you. {who} is slow.
+slow = "Jeg hørte deg. {who} er treg."
 # en: No internet. I'll go on when it's back.
 offline = "Jeg er uten nett. Jeg fortsetter når det er tilbake."
 # en: Stopped

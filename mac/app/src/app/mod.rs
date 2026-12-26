@@ -4,6 +4,7 @@
 mod allowing;
 mod asking;
 mod bringing;
+mod choosing;
 mod diary;
 mod did;
 mod hearing;
@@ -190,6 +191,13 @@ enum Request {
 #[derive(PartialEq)]
 enum Errand {
     Providers,
+    /// Everybody who could think.
+    Offers,
+    /// The models of the one that they look at.
+    ModelsOfOne,
+    /// Until whom they took has said a word.
+    Take,
+    ForgetKey,
     /// What the record has of the days before.
     Orders,
     Claude,
@@ -397,6 +405,10 @@ impl App {
             Wish::Change(change) => self.change(change),
             Wish::Claude => self.bring_claude(),
             Wish::AddToClaude => self.add_to_claude(),
+            Wish::SeeOffers => self.look_at_offers(),
+            Wish::SeeModels(pick) => self.look_at_models_of(pick),
+            Wish::Take(pick) => self.take(pick),
+            Wish::ForgetKey(provider) => self.forget_key(provider),
             Wish::Allow => self.allow(),
             Wish::OpenSystemSettings => self.open_system_settings(),
             Wish::SeePermissions => self.look_at_permissions(),

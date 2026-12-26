@@ -466,8 +466,8 @@ slow_model = "El modelo de esta computadora es demasiado lento: elige uno más p
 slow_model_on_linux = "El modelo de esta computadora es demasiado lento para capturas de este tamaño: inicia el cliente de Linux con --max-width 1280 para enviarlas más pequeñas, o elige un modelo más pequeño."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Te oí. Claude está tardando."
+# en: I heard you. {who} is slow.
+slow = "Te oí. {who} está tardando."
 # en: Stopped
 stopped = "Detenido"
 # en: Press {drawn_keys} to cancel

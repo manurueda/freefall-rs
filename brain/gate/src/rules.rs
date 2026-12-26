@@ -56,6 +56,9 @@ impl Rules {
         if agent == Some(Launch::Checked) {
             return Some(Verdict::confirm("starts another Dardo agent").needing_yes());
         }
+        if agent == Some(Launch::Chooses) {
+            return Some(Verdict::confirm("changes who thinks for Dardo").needing_yes());
+        }
         // Escape codes that spell a letter ($'\x73'udo) may hide a command
         // from the readings above, whatever the quoting around them.
         spells_command(text).then(|| Verdict::confirm("types text spelled in escape codes").needing_yes())

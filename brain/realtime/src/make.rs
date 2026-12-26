@@ -72,9 +72,6 @@ static VENDORS: [Vendor; 4] = [
     },
 ];
 
-/// Live as well, but it only gets words: `dardo-live` talks to it.
-const CLAUDE_CODE: &str = "claude-code";
-
 /// Who steps in for a model that is out of quota or not served. Never another
 /// company: the user was told which one hears them.
 const FALLBACKS: [(&str, &[&str]); 2] = [
@@ -119,10 +116,10 @@ impl Choice<'_> {
         let (name, model) = split_spec(spec);
         let Some(vendor) = VENDORS.iter().find(|vendor| vendor.names.contains(&&*name)) else {
             let mut known: Vec<_> = VENDORS.iter().flat_map(|vendor| vendor.names).copied().collect();
-            known.push(CLAUDE_CODE);
             known.sort();
+            // Those get words, and `dardo-live` talks with them.
             return Err(format!(
-                "unknown live provider {}; known: {}",
+                "unknown live provider {}; known: {}, and whoever can think (dardo models)",
                 quoted(&name),
                 known.join(", ")
             ));
@@ -208,25 +205,34 @@ mod tests {
         for (spec, why) in [
             (
                 "nope:x",
-                "unknown live provider 'nope'; known: claude-code, dashscope, gemini, gemini-duplex, gemini-live, \
-                 openai, openai-realtime, qwen, qwen-omni, realtime",
+                "unknown live provider 'nope'; known: dashscope, gemini, gemini-duplex, gemini-live, openai, \
+                 openai-realtime, qwen, qwen-omni, realtime, and whoever can think (dardo models)",
             ),
-            ("gemini-live:gemini-live-1", "no Gemini API key (set GEMINI_API_KEY)"),
+            (
+                "gemini-live:gemini-live-1",
+                "no Gemini API key (dardo key gemini, or set GEMINI_API_KEY)",
+            ),
             (
                 "gemini-duplex:gemini-live-duplex-1",
-                "no Gemini API key (set GEMINI_API_KEY)",
+                "no Gemini API key (dardo key gemini, or set GEMINI_API_KEY)",
             ),
             (
                 "openai-realtime:gpt-realtime-2.1",
-                "no OpenAI API key (set OPENAI_API_KEY)",
+                "no OpenAI API key (dardo key openai, or set OPENAI_API_KEY)",
             ),
-            ("qwen", "no Qwen Cloud API key (set DASHSCOPE_API_KEY)"),
+            (
+                "qwen",
+                "no Qwen Cloud API key (dardo key dashscope, or set DASHSCOPE_API_KEY)",
+            ),
         ] {
             assert_eq!(problem(spec, &config).await, why);
         }
         // As `[keys] openai = "MY_KEY"` does.
         config.key_envs.get_mut("openai").unwrap().insert(0, "MY_KEY".into());
-        assert_eq!(problem("openai", &config).await, "no OpenAI API key (set MY_KEY)");
+        assert_eq!(
+            problem("openai", &config).await,
+            "no OpenAI API key (dardo key openai, or set MY_KEY)"
+        );
     }
 
     #[tokio::test]

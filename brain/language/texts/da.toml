@@ -1410,8 +1410,8 @@ slow_model = "Modellen på denne computer er for langsom: Vælg en mindre model.
 slow_model_on_linux = "Modellen på denne computer er for langsom til så store skærmbilleder: Start Linux-klienten med --max-width 1280 for at sende mindre skærmbilleder, eller vælg en mindre model."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Jeg hørte dig. Claude er langsom."
+# en: I heard you. {who} is slow.
+slow = "Jeg hørte dig. {who} er langsom."
 # en: No internet. I'll go on when it's back.
 offline = "Intet internet. Jeg fortsætter, når det er tilbage."
 # en: Stopped

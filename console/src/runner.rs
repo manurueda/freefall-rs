@@ -86,7 +86,8 @@ pub fn main(system: &System) -> ! {
     };
     let stays = args.text.is_none();
     let mut terminal = Console::default();
-    let Err(why) = run(system, args, &Env::from_process(), &mut terminal) else {
+    let env = Env::from_process().with_vault(dardo::vault());
+    let Err(why) = run(system, args, &env, &mut terminal) else {
         dardo::leave(0)
     };
     eprintln!("error: {why}");

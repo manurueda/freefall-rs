@@ -95,7 +95,7 @@ impl Scale {
     }
 
     /// The numbers of a line for this pixel.
-    pub(crate) fn written(self, (x, y): Point) -> Point {
+    pub fn written(self, (x, y): Point) -> Point {
         let number = |pixel: i64, size: i64| round(pixel as f64 * GRID as f64 / size.max(1) as f64);
         match self {
             Scale::Grid(w, h) => (number(x, w), number(y, h)),

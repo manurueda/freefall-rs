@@ -139,7 +139,13 @@ impl Http {
         if let Some(limit) = request.timeout {
             post = post.timeout(limit);
         }
-        self.send(post).await
+        let answer = self.send(post).await?;
+        if answer.status().is_redirection() {
+            let host = host_of(answer.url());
+            let why = format!("{host} sends on to another address, and nothing goes there");
+            return Err(HttpError::new(Problem::Unusable, why));
+        }
+        Ok(answer)
     }
 
     pub async fn post_json<P: Serialize + ?Sized>(&self, request: Request<'_, P>) -> Result<Value, HttpError> {
@@ -159,7 +165,7 @@ impl Http {
             let host = host_of(answer.url());
             let kind = content_type(&answer);
             let mut body = answer.bytes_stream();
-            let mut parser = EventParser::default();
+            let mut parser = EventParser::of(&kind);
             while !parser.is_done() {
                 let Some(piece) = body.next().await else { break };
                 for event in parser.push(&piece.map_err(|e| HttpError::transport(&host, &e))?) {
@@ -292,10 +298,9 @@ mod tests {
             payload: &json!({}),
             timeout: None,
         };
-        assert_eq!(
-            Http::new().post_json(request).await.unwrap_err().problem,
-            Problem::Unusable
-        );
+        let e = Http::new().post_json(request).await.unwrap_err();
+        assert_eq!(e.problem, Problem::Unusable);
+        assert!(e.to_string().contains("sends on to another address"), "{e}");
         assert!(other.requests().is_empty());
     }
 

@@ -354,9 +354,9 @@ async fn who_answers_with_a_card_is_not_silent() {
 async fn no_word_of_anybody_stands_in_it() {
     let mut world = World::live();
     world.settings.words = vec!["aubergine".into()];
-    let mut signed_out = provider("claude-code", Some("bassoon"));
-    signed_out.name = "Claude".into();
-    world.brains.providers.replace(vec![signed_out]);
+    let mut claude = provider("claude-code", Some(signed_out("bassoon")));
+    claude.name = "Claude".into();
+    world.brains.providers.replace(vec![claude]);
     world.start();
     settle().await;
     world.brains.providers.replace(vec![provider("claude-code", None)]);

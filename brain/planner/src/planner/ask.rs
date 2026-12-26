@@ -61,16 +61,11 @@ impl Planner {
             zooms: runner.zooms.take(),
         };
         let messages = self.messages(n, frames, &extras);
-        let images: Vec<_> = frames
-            .iter()
-            .chain(extras.zooms.iter().map(|(_, zoom)| zoom))
-            .cloned()
-            .collect();
 
         let lines = Cell::new(0);
         let (queue, mut steps) = unbounded_channel();
         let read = async {
-            let read = self.read(&messages, &images, frame, asked, queue, &lines).await;
+            let read = self.read(&messages, frame, asked, queue, &lines).await;
             read.map_err(|e| Cut::Failed(e, lines.get()))
         };
         // While the model starts on the next lines, check whether there is
@@ -151,7 +146,12 @@ impl Planner {
         }
         .text();
         let system = prompt::system(settings, table.is_some());
-        [Message::new(Role::System, system), Message::new(Role::User, text)]
+        let zooms = extras.zooms.iter().map(|(_, zoom)| zoom);
+        let images: Vec<_> = frames.iter().chain(zooms).cloned().collect();
+        [
+            Message::new(Role::System, system),
+            Message::new(Role::User, text).showing(&images),
+        ]
     }
 
     /// Hand over each line as soon as the model finished writing it. The answer
@@ -159,7 +159,6 @@ impl Planner {
     async fn read(
         &self,
         messages: &[Message],
-        images: &[Rc<Frame>],
         frame: &Rc<Frame>,
         asked: f64,
         queue: UnboundedSender<Step>,
@@ -178,7 +177,6 @@ impl Planner {
         journal.asks();
         let turn = Turn {
             messages,
-            images,
             max_tokens: settings.max_tokens,
             timing: &timing,
         };

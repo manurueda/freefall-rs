@@ -1427,8 +1427,8 @@ slow_model = "O modelo neste computador é lento demais: escolha um modelo menor
 slow_model_on_linux = "O modelo neste computador é lento demais para capturas de tela deste tamanho: inicie o cliente do Linux com --max-width 1280 para enviar capturas menores, ou escolha um modelo menor."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Ouvi você. O Claude está demorando."
+# en: I heard you. {who} is slow.
+slow = "Ouvi você. {who} está demorando."
 # en: No internet. I'll go on when it's back.
 offline = "Sem internet. Continuo quando ela voltar."
 # en: Stopped

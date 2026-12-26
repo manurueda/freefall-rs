@@ -1410,8 +1410,8 @@ slow_model = "Tämän tietokoneen malli on liian hidas: valitse pienempi malli."
 slow_model_on_linux = "Tämän tietokoneen malli on liian hidas näin suurille näyttökuville: käynnistä Dardon Linux-ohjelma valitsimella --max-width 1280, niin näyttökuvat ovat pienempiä, tai valitse pienempi malli."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Kuulin sinut. Claude vastaa hitaasti."
+# en: I heard you. {who} is slow.
+slow = "Kuulin sinut. {who} vastaa hitaasti."
 # en: No internet. I'll go on when it's back.
 offline = "Ei internetiä. Jatkan, kun se palaa."
 # en: Stopped

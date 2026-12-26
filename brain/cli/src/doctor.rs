@@ -1,7 +1,6 @@
 //! `dardo doctor`: what works on this computer, and what to fix, in plain
 //! words. A key is named by its variable and never shown.
 
-mod access;
 mod app;
 
 use std::future::ready;
@@ -10,19 +9,20 @@ use std::path::Path;
 use dardo_http::Http;
 use dardo_kernel::config::Env;
 use dardo_kernel::keyless::{who_listens, who_talks};
-use dardo_kernel::model::StreamTiming;
-use dardo_kernel::redact::{self, redact};
-use dardo_kernel::{Config, Message, Model, Role, Turn};
+use dardo_kernel::redact::redact;
+use dardo_kernel::{Config, ModelError};
 use dardo_models::accounts::{self, Report};
-use futures_util::TryStreamExt;
-use tokio::time::Instant;
+use dardo_models::ping::{Word, ping};
 
-use self::access::{Access, Computer};
 use self::app::App;
+use crate::access::{Access, Computer};
 use crate::args::Doctor;
 use crate::given::{keep_to_the_named, name_a_model};
 use crate::live::longer_silence;
 use crate::{Failure, runtime, tell};
+
+/// So much is shown of why a ping failed: what to do, and what was said.
+const MAX_WHY: usize = 300;
 
 /// What was found on this computer.
 struct Facts {
@@ -36,12 +36,11 @@ struct Facts {
     programs: [String; 2],
     folder: Vec<String>,
     /// What came of one word to the planner. `None`: nobody asked for it.
-    ping: Option<Result<String, String>>,
+    ping: Option<Result<Word, ModelError>>,
 }
 
 pub fn run(args: Doctor, env: Env) -> Result<(), Failure> {
     let mut config = args.settings.load(env)?;
-    redact::remember(redact::secrets_in(&config));
     let home = config.env.home();
     // The others have a program for a terminal, with its brain in it and no ear.
     let app = cfg!(target_os = "macos").then(|| App::look(&home));
@@ -80,19 +79,21 @@ fn nameless(line: &str, home: &Path) -> String {
     }
 }
 
-async fn look(config: &Config, http: &Http, accounts: Report, brains: Vec<u16>, ping: bool) -> Facts {
+async fn look(config: &Config, http: &Http, accounts: Report, brains: Vec<u16>, pings: bool) -> Facts {
     let computer = Computer {
         config,
         http,
         accounts: &accounts,
     };
-    let planner = computer.planner().await;
-    let mut said = None;
-    if ping
-        && planner.problem.is_none()
-        && let Ok(model) = dardo_models::make(&config.provider, config, http)
-    {
-        said = Some(ask(&*model).await);
+    let mut planner = computer.planner().await;
+    let mut word = None;
+    if pings && let Ok(model) = dardo_models::make(&config.provider, config, http) {
+        let answer = ping(&*model).await;
+        if answer.is_ok() {
+            // Whatever its list of models says.
+            planner.problem = None;
+        }
+        word = Some(answer);
     }
     Facts {
         planner,
@@ -101,29 +102,9 @@ async fn look(config: &Config, http: &Http, accounts: Report, brains: Vec<u16>, 
         live: computer.live().await,
         brains,
         folder: dardo_data::report(&config.data_dir),
-        ping: said,
+        ping: word,
         programs: accounts.programs,
     }
-}
-
-/// One word from the model, and how long it took.
-async fn ask(model: &dyn Model) -> Result<String, String> {
-    let timing = StreamTiming::start();
-    let turn = Turn {
-        messages: &[Message::new(Role::User, "Reply with the single word: ok")],
-        images: &[],
-        max_tokens: 20,
-        timing: &timing,
-    };
-    let text: Result<String, _> = model.stream(turn).try_collect().await;
-    let text = text.map_err(|why| why.to_string().chars().take(160).collect::<String>())?;
-    let word: String = text.trim().chars().take(20).collect();
-    if word.is_empty() {
-        return Err("no text returned within the 20-token ping limit".into());
-    }
-    let ms = |at: Option<Instant>| (at.unwrap_or_else(Instant::now) - timing.started).as_millis();
-    let (first, total) = (ms(timing.first_token()), ms(timing.done()));
-    Ok(format!("first token {first} ms, total {total} ms, reply {word:?}"))
 }
 
 fn report(config: &Config, app: Option<&App>, facts: &Facts) -> Vec<String> {
@@ -132,7 +113,7 @@ fn report(config: &Config, app: Option<&App>, facts: &Facts) -> Vec<String> {
         app.map(App::lines).unwrap_or_default(),
         picks(config, facts),
         surroundings(app, facts),
-        ping(config, facts),
+        pinged(config, facts),
         notes(config, app, facts),
         to_do(config, app, facts),
     ];
@@ -170,16 +151,27 @@ fn surroundings(app: Option<&App>, facts: &Facts) -> Vec<String> {
     lines
 }
 
-fn ping(config: &Config, facts: &Facts) -> Vec<String> {
+fn pinged(config: &Config, facts: &Facts) -> Vec<String> {
     let said = match &facts.ping {
-        Some(Ok(reply)) => format!("ok, {reply}"),
-        Some(Err(why)) => format!("FAIL, {why}"),
+        Some(Ok(Word { text, first, total })) => {
+            let (first, total) = (first.as_millis(), total.as_millis());
+            format!("ok, first token {first} ms, total {total} ms, reply {text:?}")
+        }
+        Some(Err(why)) => format!("FAIL, {}", why_not(why)),
         None => return vec![],
     };
     vec![
-        "Ping (a tiny text request, provider charges may apply):".into(),
+        "Ping (a few words and a black picture, provider charges may apply):".into(),
         format!("  {}: {said}", config.provider),
     ]
+}
+
+fn why_not(why: &ModelError) -> String {
+    let said = match &why.trouble {
+        Some(trouble) => format!("{trouble} ({why})"),
+        None => why.to_string(),
+    };
+    said.chars().take(MAX_WHY).collect()
 }
 
 /// Why nobody can talk to it.
@@ -201,9 +193,12 @@ fn notes(config: &Config, app: Option<&App>, facts: &Facts) -> Vec<String> {
     let voice = voice(config, facts)
         .filter(|_| app.is_none())
         .map(|problem| format!("{problem} Only a front end of your own has a use for it: here you write."));
-    let app = app
-        .and_then(App::model)
-        .map(|model| format!("This is about a brain you start in this terminal. Dardo.app uses {model}, and no keys."));
+    let app = app.and_then(App::model).map(|model| {
+        format!(
+            "This is about a brain you start in this terminal. Dardo.app uses {model}, and of your keys only those \
+                 that dardo key saved."
+        )
+    });
     let checker = facts.decider.problem.as_ref().map(|problem| {
         let spec = &config.decider;
         format!("The safety checker {spec} {problem} Until then Dardo uses the offline 'local' checker or asks you.")
@@ -219,11 +214,13 @@ fn to_do(config: &Config, app: Option<&App>, facts: &Facts) -> Vec<String> {
     if app.is_some() {
         fixes.extend(voice(config, facts));
     }
-    if let Some(Err(_)) = facts.ping {
+    // Otherwise it is said already.
+    if let (None, Some(Err(why))) = (&facts.planner.problem, &facts.ping) {
         let spec = &config.provider;
-        fixes.push(format!(
-            "Check the ping result above for {spec}. Verify the model name and access."
-        ));
+        fixes.push(match &why.trouble {
+            Some(trouble) => trouble.to_string(),
+            None => format!("Check the ping result above for {spec}. Verify the model name and access."),
+        });
     }
     if !fixes.is_empty() {
         let numbered = (1..).zip(&fixes).map(|(i, fix)| format!("  {i}. {fix}"));
@@ -250,12 +247,11 @@ mod tests {
 
     use dardo_data::Lack;
     use dardo_http::testing::{Answer, StubServer};
-    use dardo_kernel::ModelError;
-    use dardo_kernel::testing::{Reply, ScriptedModel};
+    use dardo_providers::Trouble;
 
-    use super::access::testing::{accounts, config};
     use super::app::testing::{app, nowhere};
     use super::*;
+    use crate::access::testing::{accounts, config};
 
     /// All is well.
     fn facts() -> Facts {
@@ -362,25 +358,42 @@ All good. The brain is running.",
     #[test]
     fn what_stops_a_job_is_a_numbered_fix() {
         let facts = Facts {
-            planner: Access::stopped("x", "needs A_KEY."),
             speech: Access::stopped("x", "is not downloaded."),
             live: Access::stopped("x", "cannot run."),
-            ping: Some(Err("model unavailable".into())),
+            ping: Some(Err(ModelError::other("model unavailable"))),
             ..facts()
         };
-        let report = report(&config(&[]), Some(&nowhere()), &facts).join("\n");
-        let (_, end) = report.split_once("\n\nPing ").unwrap();
+        let end = |facts: &Facts| {
+            let report = report(&config(&[]), Some(&nowhere()), facts).join("\n");
+            report.split_once("\n\nPing ").unwrap().1.to_owned()
+        };
         assert_eq!(
-            end,
-            "(a tiny text request, provider charges may apply):
+            end(&facts),
+            "(a few words and a black picture, provider charges may apply):
   claude-code:claude-sonnet-5-6: FAIL, model unavailable
 
-To fix (4):
-  1. The configured model claude-code:claude-sonnet-5-6 needs A_KEY.
-  2. The speech-to-text cohere:transcribe-2-nano is not downloaded.
-  3. The Live model claude-code:claude-sonnet-5-6 cannot run.
-  4. Check the ping result above for claude-code:claude-sonnet-5-6. Verify the model name and access."
+To fix (3):
+  1. The speech-to-text cohere:transcribe-2-nano is not downloaded.
+  2. The Live model claude-code:claude-sonnet-5-6 cannot run.
+  3. Check the ping result above for claude-code:claude-sonnet-5-6. Verify the model name and access."
         );
+        // Whoever says what to do is a step by themselves.
+        let no_money = Trouble::NoMoney { of: "Groq" };
+        let broke = Facts {
+            ping: Some(Err(ModelError::other("HTTP 402").means(no_money.clone()))),
+            ..facts
+        };
+        let said = end(&broke);
+        assert!(said.contains(&format!(": FAIL, {no_money} (HTTP 402)\n")), "{said}");
+        assert!(said.ends_with(&format!("\n  3. {no_money}")), "{said}");
+        // One that cannot work needs no second reason.
+        let facts = Facts {
+            planner: Access::stopped("x", "needs A_KEY."),
+            ..broke
+        };
+        let end = end(&facts);
+        assert!(end.contains("To fix (3):\n  1. The configured model claude-code:claude-sonnet-5-6 needs A_KEY."));
+        assert!(!end.contains("Check the ping"), "{end}");
     }
 
     /// On Windows and Linux.
@@ -441,7 +454,7 @@ All good. The brain is running.";
     }
 
     #[test]
-    fn the_app_comes_first_and_uses_no_keys() {
+    fn the_app_comes_first_and_uses_only_saved_keys() {
         for (lacks, end) in [
             (vec![Lack::Screen], "To fix (1):\n  1. Dardo cannot see the screen. "),
             (vec![], "All good. Open Dardo.app and say “open Notes”."),
@@ -452,7 +465,7 @@ All good. The brain is running.";
             let (_, after) = after
                 .split_once("\n\nNote: This is about a brain you start in this terminal. ")
                 .unwrap();
-            let own = "Dardo.app uses openai:gpt-6-luna, and no keys.\n\n";
+            let own = "Dardo.app uses openai:gpt-6-luna, and of your keys only those that dardo key saved.\n\n";
             assert!(after.starts_with(&format!("{own}{end}")), "{after}");
         }
     }
@@ -498,6 +511,38 @@ All good. The brain is running.";
     }
 
     #[test]
+    fn a_word_is_told_with_how_long_it_took() {
+        let ms = Duration::from_millis;
+        let word = Word {
+            text: "ok".into(),
+            first: ms(300),
+            total: ms(310),
+        };
+        let facts = Facts {
+            ping: Some(Ok(word)),
+            ..facts()
+        };
+        let said = "  claude-code:claude-sonnet-5-6: ok, first token 300 ms, total 310 ms, reply \"ok\"";
+        assert_eq!(pinged(&config(&[]), &facts)[1], said);
+    }
+
+    /// Some servers have no list, and an address that is right all the same.
+    #[tokio::test]
+    async fn a_ping_that_works_settles_it() {
+        let word = r#"data: {"choices": [{"delta": {"content": "ok"}}]}"#;
+        let server = StubServer::start([
+            Answer::status(404, "404 page not found"),
+            Answer::ok(format!("{word}\n\ndata: [DONE]\n\n")),
+        ]);
+        let mut config = config(&[("DARDO_VLLM_BASE_URL", &server.url("/v1"))]);
+        config.provider = "vllm:m".into();
+        let facts = look(&config, &Http::new(), accounts(true, true), vec![1], true).await;
+        assert!(facts.planner.state.starts_with("HTTP 404 ("), "{:?}", facts.planner);
+        let report = report(&config, None, &facts).join("\n");
+        assert!(report.contains("All good."), "{report}");
+    }
+
+    #[test]
     fn says_how_to_start_a_brain() {
         let facts = Facts {
             brains: vec![],
@@ -511,44 +556,18 @@ All good. The brain is running.";
         );
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn a_ping_needs_a_word_back() {
-        let ms = Duration::from_millis;
-        let ok = Reply {
-            deltas: vec!["o".into(), "k\n".into()],
-            before_first: ms(300),
-            between: ms(10),
-            ..Reply::default()
-        };
-        let nothing = "no text returned within the 20-token ping limit";
-        for (reply, expected) in [
-            (ok, Ok("first token 300 ms, total 310 ms, reply \"ok\"")),
-            (Reply::from("  "), Err(nothing)),
-            (Reply::default(), Err(nothing)),
-            (
-                Reply::from(ModelError::other("model unavailable")),
-                Err("model unavailable"),
-            ),
-        ] {
-            let model = ScriptedModel::new([reply]);
-            let answer = ask(&*model).await;
-            assert_eq!(answer.as_deref().map_err(String::as_str), expected);
-            assert_eq!(model.prompt(0), "Reply with the single word: ok");
-        }
-    }
-
     #[tokio::test]
     async fn only_who_asks_for_a_ping_pays_for_one() {
         let word = r#"data: {"choices": [{"delta": {"content": "ok"}}]}"#;
         let server = StubServer::start([Answer::ok(format!("{word}\n\ndata: [DONE]\n\n"))]);
-        let mut config = config(&[("DARDO_OPENAI_COMPATIBLE_BASE_URL", &server.url("/v1"))]);
-        config.provider = "openai-compatible:m".into();
+        let mut config = config(&[("GROQ_API_KEY", "k"), ("DARDO_GROQ_BASE_URL", &server.url("/v1"))]);
+        config.provider = "groq:m".into();
         let quiet = look(&config, &Http::new(), accounts(false, false), vec![], false).await;
         assert!(quiet.ping.is_none());
         assert!(server.requests().is_empty());
         let facts = look(&config, &Http::new(), accounts(false, false), vec![], true).await;
         assert_eq!(server.requests()[0].json()["model"], "m");
-        let line = &ping(&config, &facts)[1];
-        assert!(line.starts_with("  openai-compatible:m: ok, first token "), "{line}");
+        let line = &pinged(&config, &facts)[1];
+        assert!(line.starts_with("  groq:m: ok, first token "), "{line}");
     }
 }

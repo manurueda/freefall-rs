@@ -1,65 +1,87 @@
-//! Models answer without thinking first, for speed. One that refuses that is
-//! asked once more with it, and from then on.
+//! How little a model is asked to think before it writes: as its provider takes
+//! it, or as the user set it for a server of theirs.
 
-use std::cell::Cell;
+use dardo_kernel::Config;
+use dardo_providers::Provider;
+use serde_json::{Map, Value, json};
 
-use async_stream::try_stream;
-use dardo_kernel::ModelError;
-use dardo_kernel::model::Cause;
-use futures_util::Stream;
-
-/// What a model may spend on thinking on top of the turn's own tokens. It
-/// counts against `max_tokens`: without it a short turn can spend everything
-/// thinking and return no command. Billed only when used.
-const ROOM: u32 = 2048;
-
-pub struct Unthinking {
-    /// Part of what this service answers for a model that always thinks, in
-    /// small letters.
-    refusal: &'static str,
-    /// This model said so.
-    refused: Cell<bool>,
+/// One way to ask for little thinking.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Way {
+    /// Goes on top of the request.
+    pub fields: Map<String, Value>,
+    /// It thinks all the same.
+    pub thinks: bool,
 }
 
-impl Unthinking {
-    pub fn unless(refusal: &'static str) -> Unthinking {
-        Unthinking {
-            refusal,
-            refused: Cell::new(false),
+/// What a row of the table has for the top of a request.
+pub fn fields(object: &str) -> Map<String, Value> {
+    serde_json::from_str(object).expect("a test reads all of them")
+}
+
+/// The ways to ask a model of `provider`: the one that thinks least first. None: nothing
+/// is said of it.
+pub fn ways(provider: &Provider, config: &Config) -> Vec<Way> {
+    let effort = config.reasoning_effort.trim();
+    if !provider.is_their_own() || effort.is_empty() {
+        return said(provider);
+    }
+    // The only way: what they set is not taken back when the server refuses it.
+    vec![Way {
+        fields: [("reasoning_effort".to_owned(), json!(effort))].into_iter().collect(),
+        thinks: effort != "none",
+    }]
+}
+
+/// As its row has them.
+fn said(provider: &Provider) -> Vec<Way> {
+    let ways = provider.thinking.iter().map(|way| Way {
+        fields: fields(way.fields),
+        thinks: way.thinks,
+    });
+    ways.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use dardo_providers::{all, find};
+
+    use super::*;
+
+    #[test]
+    fn what_the_table_says_of_everybody_can_be_read() {
+        let mut read = 0;
+        for provider in all() {
+            for (way, row) in said(provider).iter().zip(provider.thinking) {
+                let fields: Value = serde_json::from_str(row.fields).expect(provider.id);
+                assert_eq!(Value::Object(way.fields.clone()), fields, "{}", provider.id);
+                read += 1;
+            }
         }
+        assert!(read > 50, "{read}");
     }
 
-    /// `request` asks the model, with its thinking or without, for as many
-    /// tokens as it is given.
-    pub fn ask<'a, S>(
-        &'a self,
-        max_tokens: u32,
-        request: impl Fn(bool, u32) -> S + 'a,
-    ) -> impl Stream<Item = Result<String, ModelError>> + 'a
-    where
-        S: Stream<Item = Result<String, ModelError>> + 'a,
-    {
-        try_stream! {
-            let mut thinks = self.refused.get();
-            if !thinks {
-                for await piece in request(false, max_tokens) {
-                    match piece {
-                        // It comes before any text, so nothing is said twice.
-                        Err(e) if self.is_refusal(&e) => thinks = true,
-                        piece => yield piece?,
-                    }
-                }
-                self.refused.set(thinks);
-            }
-            if thinks {
-                for await piece in request(true, max_tokens + ROOM) {
-                    yield piece?;
-                }
-            }
+    #[test]
+    fn the_settings_decide_for_a_server_of_the_users() {
+        let (none, low) = (json!({"reasoning_effort": "none"}), json!({"reasoning_effort": "low"}));
+        for (id, effort, expected) in [
+            ("vllm", "", vec![(none.clone(), false), (json!({}), true)]),
+            ("vllm", "none", vec![(none.clone(), false)]),
+            // It may think, whatever one says to it.
+            ("lmstudio", "", vec![(none, true), (json!({}), true)]),
+            ("jan", "", vec![(json!({}), true)]),
+            ("mlx-vlm", "", vec![]),
+            ("lmstudio", " low ", vec![(low.clone(), true)]),
+            // Whoever is no server of theirs goes by its row.
+            ("mistral", "high", vec![(low, true), (json!({}), true)]),
+        ] {
+            let config = Config {
+                reasoning_effort: effort.into(),
+                ..Config::default()
+            };
+            let ways = ways(find(id).unwrap(), &config).into_iter();
+            let found: Vec<_> = ways.map(|way| (Value::Object(way.fields), way.thinks)).collect();
+            assert_eq!(found, expected, "{id} {effort}");
         }
-    }
-
-    fn is_refusal(&self, e: &ModelError) -> bool {
-        matches!(e.cause, Cause::Status { code: 400, .. }) && e.to_string().to_lowercase().contains(self.refusal)
     }
 }

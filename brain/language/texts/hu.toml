@@ -1410,8 +1410,8 @@ slow_model = "A modell ezen a számítógépen túl lassú: válasszon kisebb mo
 slow_model_on_linux = "A modell ezen a számítógépen túl lassú ekkora képernyőfotókhoz: indítsa a Linux-klienst a --max-width 1280 beállítással, hogy kisebb képernyőfotókat küldjön, vagy válasszon kisebb modellt."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Hallottam Önt. A Claude lassan válaszol."
+# en: I heard you. {who} is slow.
+slow = "Hallottam Önt. {who} lassan válaszol."
 # en: No internet. I'll go on when it's back.
 offline = "Nincs internet. Ha visszajön, folytatom."
 # en: Stopped

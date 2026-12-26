@@ -1410,8 +1410,8 @@ slow_model = "Bu bilgisayardaki model çok yavaş: daha küçük bir model seçi
 slow_model_on_linux = "Bu bilgisayardaki model, bu boyuttaki ekran resimleri için çok yavaş: daha küçüklerini göndermek için Linux istemcisini --max-width 1280 ile başlatın ya da daha küçük bir model seçin."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Sizi duydum. Claude yavaş yanıt veriyor."
+# en: I heard you. {who} is slow.
+slow = "Sizi duydum. {who} yavaş yanıt veriyor."
 # en: No internet. I'll go on when it's back.
 offline = "İnternet yok. İnternet gelince devam edeceğim."
 # en: Stopped

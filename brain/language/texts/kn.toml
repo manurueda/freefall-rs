@@ -1411,8 +1411,8 @@ slow_model = "ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಇರುವ AI 
 slow_model_on_linux = "ಈ ಗಾತ್ರದ ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳಿಗೆ ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಇರುವ AI ಮಾಡೆಲ್ ತುಂಬಾ ನಿಧಾನ: ಚಿಕ್ಕ ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ಕಳುಹಿಸಲು Linux ಕ್ಲೈಂಟ್ ಅನ್ನು --max-width 1280 ಸೇರಿಸಿ ಶುರು ಮಾಡಿ, ಅಥವಾ ಚಿಕ್ಕ ಮಾಡೆಲ್ ಆರಿಸಿ."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "ನೀವು ಹೇಳಿದ್ದು ಕೇಳಿಸಿತು. Claude ನಿಧಾನವಾಗಿದೆ."
+# en: I heard you. {who} is slow.
+slow = "ನೀವು ಹೇಳಿದ್ದು ಕೇಳಿಸಿತು. {who} ನಿಧಾನವಾಗಿದೆ."
 # en: No internet. I'll go on when it's back.
 offline = "ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ಅದು ಮತ್ತೆ ಬಂದ ತಕ್ಷಣ ಮುಂದುವರಿಸುತ್ತೇನೆ."
 # en: Stopped

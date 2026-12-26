@@ -16,7 +16,6 @@
   <a href="#install"><img src="https://img.shields.io/badge/notarized-by%20Apple-555" alt="已通过 Apple 公证"></a>
   <a href="../../ARCHITECTURE.md"><img src="https://img.shields.io/badge/written%20in-Rust-555" alt="用 Rust 编写"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/github/license/manurueda/dardo?label=licence&color=555" alt="MIT 许可证"></a>
-  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
 <p align="center">
@@ -289,20 +288,20 @@ rm -rf ~/Library/Application\ Support/Dardo ~/.dardo ~/.config/dardo
 
 新建文件 `~/.config/dardo/config.toml`：
 
-```toml
-provider = "chatgpt:default"
-live_provider = "off"
-stt = "parakeet:ultra"
+```sh
+alias dardo=/Applications/Dardo.app/Contents/MacOS/Dardo
+dardo key openai
+dardo use openai
 ```
 
 `provider` 负责思考。只要不是 Claude，`live_provider` 都得设成 off。`stt` 把你说的话写成文字。上面写的 `parakeet:ultra` 懂 25 种欧洲语言，不懂中文。想说中文，就别写 `stt` 这一行，还是由 Cohere Transcribe Nano 来听。
 
-| 你有 | `provider` | 还需要 |
+| 你有 | `dardo use` | 还需要 |
 |---|---|---|
-| Claude 订阅 | `claude-code:claude-sonnet-5-6` | [Claude Code](https://code.claude.com)，应用会替你装好 |
-| ChatGPT 订阅 | `chatgpt:default` | [Codex CLI](https://github.com/openai/codex)，并且已经登录 |
-| 你自己的模型 | `ollama:`, `lmstudio:`, `vllm:`, `openai-compatible:` | 能看图的模型 |
-| API 密钥 | `openai:`, `anthropic:`, `gemini:`, `openrouter:`, `deepseek:`, `vercel:` | `dardo serve`，只有大脑，没有应用。应用不收密钥 |
+| Claude 订阅 | `claude-code` | [Claude Code](https://code.claude.com)，应用会替你装好 |
+| ChatGPT 订阅 | `chatgpt` | [Codex CLI](https://github.com/openai/codex)，并且已经登录 |
+| 你自己的模型 | `ollama`, `lmstudio`, `vllm`, `openai-compatible` … | 能看图的模型 |
+| API 密钥 | `openai`, `anthropic`, `gemini`, `xai`, `mistral`, `openrouter` … | `dardo serve`，只有大脑，没有应用。应用不收密钥 |
 
 一直听着，在应用里叫 **Live**。设成 `off` 的话，按两下 Control，第二下按住不放，边按边说。
 

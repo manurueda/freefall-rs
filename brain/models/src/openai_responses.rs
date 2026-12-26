@@ -1,48 +1,47 @@
-//! OpenAI's Responses API.
+//! OpenAI's Responses API, which xAI and Microsoft speak as well.
 
 use std::rc::Rc;
 
 use async_stream::try_stream;
+use dardo_http::Http;
 use dardo_http::image::DataUrl;
-use dardo_http::{Http, bearer};
-use dardo_kernel::config::MissingKey;
+use dardo_kernel::config::Access;
 use dardo_kernel::{Frame, Model, ModelError, Role, StreamTiming, Turn};
+use dardo_providers::Provider;
+use futures_util::Stream;
 use futures_util::stream::LocalBoxStream;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::endpoint::{Endpoint, count, told};
-use crate::prompt::with_images;
+use crate::manners::{Manner, Manners};
+use crate::prompt::written;
 
 pub struct OpenAiResponses {
     model: String,
     endpoint: Endpoint,
+    manners: Manners,
 }
 
 impl OpenAiResponses {
-    pub fn new(http: &Http, model: &str, key: Result<&str, MissingKey>, base_url: &str) -> OpenAiResponses {
-        let endpoint = Endpoint::new(http, format!("openai:{model}"), format!("{base_url}/responses"));
-        let endpoint = endpoint.key("authorization", key.map(|key| Some(bearer(key))));
+    pub fn new(http: &Http, provider: &Provider, manners: Manners, model: &str, access: Access<'_>) -> OpenAiResponses {
         OpenAiResponses {
             model: model.into(),
-            endpoint,
+            endpoint: Endpoint::new(http, provider, model, access, "/responses"),
+            manners,
         }
     }
-}
 
-impl Model for OpenAiResponses {
-    fn name(&self) -> &str {
-        self.endpoint.name()
-    }
-
-    fn stream<'a>(&'a self, turn: Turn<'a>) -> LocalBoxStream<'a, Result<String, ModelError>> {
-        Box::pin(try_stream! {
+    fn ask<'a>(&'a self, turn: Turn<'a>, manner: Manner) -> impl Stream<Item = Result<String, ModelError>> + 'a {
+        let whose = self.endpoint.whose();
+        try_stream! {
             let body = Body {
                 model: &self.model,
-                input: with_images(turn.messages, turn.images, Item::new),
+                input: written(turn.messages, Item::new),
                 stream: true,
                 store: false,
-                max_output_tokens: turn.max_tokens,
+                max_output_tokens: manner.max_tokens,
+                rest: manner.fields,
             };
             for await event in self.endpoint.events(&body, turn.timing) {
                 let event = event?;
@@ -64,13 +63,24 @@ impl Model for OpenAiResponses {
                         return;
                     }
                     kind @ ("error" | "response.failed" | "response.incomplete" | "response.refusal.done") => {
-                        Err(ModelError::other(format!("OpenAI Responses: {kind}{}", reason(&event))))?;
+                        Err(ModelError::other(format!("{whose} Responses: {kind}{}", reason(&event))))?;
                     }
                     _ => {}
                 }
             }
-            Err(ModelError::other("Responses stream ended prematurely"))?;
-        })
+            Err(self.endpoint.broke_off(format!("{whose} Responses: the stream ended too early")))?;
+        }
+    }
+}
+
+impl Model for OpenAiResponses {
+    fn name(&self) -> &str {
+        self.endpoint.name()
+    }
+
+    fn stream<'a>(&'a self, turn: Turn<'a>) -> LocalBoxStream<'a, Result<String, ModelError>> {
+        let request = move |manner| self.ask(turn, manner);
+        Box::pin(self.endpoint.explained(self.manners.ask(turn.max_tokens, request)))
     }
 }
 
@@ -103,9 +113,11 @@ struct Body<'a> {
     model: &'a str,
     input: Vec<Item<'a>>,
     stream: bool,
-    /// OpenAI keeps nothing of it.
+    /// They keep nothing of it.
     store: bool,
     max_output_tokens: u32,
+    #[serde(flatten)]
+    rest: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -147,19 +159,20 @@ impl<'a> Item<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{counted, events, frame, reply_to, sent};
+    use crate::testing::{counted, events, frame, made, reply_to, sent, text_of};
     use dardo_http::testing::{Answer, StubServer};
-    use dardo_kernel::Config;
     use serde_json::json;
 
-    fn at(server: &StubServer) -> OpenAiResponses {
-        OpenAiResponses::new(&Http::new(), "gpt-6-luna", Ok("k"), &server.url("/v1"))
+    const KEY: (&str, &str) = ("OPENAI_API_KEY", "k");
+
+    fn at(server: &StubServer) -> Rc<dyn Model> {
+        made("openai:gpt-6-luna", server.url("/v1"), &[KEY])
     }
 
     async fn error(answer: Answer) -> String {
         let server = StubServer::start([answer]);
         let timing = StreamTiming::start();
-        let e = reply_to(&at(&server), "go", &[], &timing).await.unwrap_err();
+        let e = reply_to(&*at(&server), "go", &[], &timing).await.unwrap_err();
         assert_eq!(timing.done(), None);
         e.to_string()
     }
@@ -175,7 +188,7 @@ mod tests {
         ])]);
         let (model, timing) = (at(&server), StreamTiming::start());
         assert_eq!(model.name(), "openai:gpt-6-luna");
-        let pieces = reply_to(&model, "go", &[frame(4, 2)], &timing).await.unwrap();
+        let pieces = reply_to(&*model, "go", &[frame(4, 2)], &timing).await.unwrap();
         assert_eq!(pieces, ["click 1 ", "2\n"]);
         assert_eq!(counted(&timing), (Some(7), Some(5), Some(2)));
         assert!(timing.first_token().is_some() && timing.done().is_some());
@@ -209,7 +222,7 @@ mod tests {
             json!({"type": "response.incomplete", "response": {"incomplete_details": details, "usage": usage}}),
         ])]);
         let timing = StreamTiming::start();
-        let pieces = reply_to(&at(&server), "go", &[], &timing).await.unwrap();
+        let pieces = reply_to(&*at(&server), "go", &[], &timing).await.unwrap();
         assert_eq!(pieces, ["click 1 2\nclick 3"]);
         assert_eq!(counted(&timing), (Some(7), Some(5), Some(800)));
         assert!(timing.truncated.get() && timing.done().is_some());
@@ -241,7 +254,7 @@ mod tests {
             ),
             (
                 json!({"type": "response.output_text.delta", "delta": "half"}),
-                "Responses stream ended prematurely",
+                "OpenAI Responses: the stream ended too early",
             ),
         ] {
             assert_eq!(error(events(&[event])).await, shown);
@@ -251,7 +264,7 @@ mod tests {
     #[tokio::test]
     async fn an_http_error_keeps_the_reason_and_hides_the_key() {
         let key = format!("sk-{}", "a1B2".repeat(6));
-        for (code, message, id, shown) in [
+        for (code, message, id, says) in [
             (
                 401,
                 format!("Incorrect API key provided: {key}"),
@@ -266,21 +279,41 @@ mod tests {
             ),
         ] {
             let body = json!({"error": {"message": message, "code": id}}).to_string();
-            assert_eq!(error(Answer::status(code, body)).await, shown);
+            assert_eq!(error(Answer::status(code, body)).await, says);
         }
         let page = Answer::ok("<html>login</html>").header("content-type", "text/html");
-        assert_eq!(
-            error(page).await,
-            "127.0.0.1 sent no stream events (reply type text/html)"
-        );
+        let says = "127.0.0.1 sent no stream events (reply type text/html)";
+        assert_eq!(error(page).await, says);
     }
 
+    /// Those of OpenAI are asked for nothing, as when they were measured.
     #[tokio::test]
-    async fn without_a_key_it_is_not_asked() {
-        let server = StubServer::start([Answer::ok("")]);
-        let model = OpenAiResponses::new(&Http::new(), "m", Config::default().key_of("openai"), &server.url(""));
-        let e = reply_to(&model, "go", &[], &StreamTiming::start()).await.unwrap_err();
-        assert_eq!(e.to_string(), "no OpenAI API key (set OPENAI_API_KEY)");
-        assert!(sent(&server).is_empty());
+    async fn whoever_else_speaks_it_is_asked_to_think_as_little_as_it_can() {
+        let answer = || {
+            events(&[
+                json!({"type": "response.output_text.delta", "delta": "wait 1"}),
+                json!({"type": "response.completed", "response": {}}),
+            ])
+        };
+        let refusal = r#"{"error": {"message": "Unsupported value: 'none' is not supported with the 'x' model."}}"#;
+        let server = StubServer::start([Answer::status(400, refusal), answer(), answer(), answer()]);
+        let azure = made(
+            "azure:mine",
+            server.url("/openai/v1"),
+            &[("AZURE_OPENAI_API_KEY", "k-azure")],
+        );
+        for _ in 0..2 {
+            assert_eq!(text_of(&*azure, &[]).await, "wait 1");
+        }
+        assert_eq!(server.requests()[0].header("api-key"), Some("k-azure"));
+        let grok = made("grok:grok-4.7", server.url("/v1"), &[("XAI_API_KEY", "k-xai")]);
+        assert_eq!(text_of(&*grok, &[]).await, "wait 1");
+        assert_eq!(server.requests()[3].header("authorization"), Some("Bearer k-xai"));
+        let thinks = |body: &Value| (body["reasoning"]["effort"].clone(), body["max_output_tokens"].clone());
+        let low = (json!("low"), json!(2848));
+        assert_eq!(
+            sent(&server).iter().map(thinks).collect::<Vec<_>>(),
+            [(json!("none"), json!(800)), low.clone(), low.clone(), low]
+        );
     }
 }

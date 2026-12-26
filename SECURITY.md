@@ -133,6 +133,12 @@ What counts, above all:
   you can. Dardo sends nothing of it anywhere, and while it records you, its menu
   says so. Each phrase goes after 7 days, and "Delete" takes all of them at once. A
   backup of your Mac, such as Time Machine, can hold them for longer.
+- **Your keys.** What `dardo key` asks you for goes into the Keychain of macOS, the
+  Credential Manager of Windows or the keyring of a Linux desktop, and into no file of
+  Dardo. It is read when that service is to think for you, and goes to the address of
+  that service alone. A program that runs as you can ask for it there, too: macOS asks
+  you first, the other two do not. A key in a variable of your environment can be read by
+  every program that you start after that. Claude Code and Codex get none of them.
 - **The key of the author.** The app updates itself from the releases of this
   repository, and nothing of a newer version runs before macOS found it whole and
   signed by whoever signed the app that is there. That key is not on GitHub:

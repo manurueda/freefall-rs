@@ -20,20 +20,17 @@ pub fn said(messages: &[Message]) -> impl Iterator<Item = &Message> {
 }
 
 /// Each message as `write` makes it from its role, its text and its images.
-/// The images belong to the last message when it is the user's, otherwise to
-/// one of their own.
-pub fn with_images<'a, M>(
+pub fn written<'a, M>(
     messages: impl IntoIterator<Item = &'a Message>,
-    images: &'a [Rc<Frame>],
     write: impl Fn(Role, &'a str, &'a [Rc<Frame>]) -> M,
 ) -> Vec<M> {
-    let mut messages: Vec<&Message> = messages.into_iter().collect();
-    let last = messages.pop_if(|m| m.role == Role::User);
-    let mut out: Vec<M> = messages.iter().map(|m| write(m.role, &m.content, &[])).collect();
-    if last.is_some() || !images.is_empty() {
-        out.push(write(Role::User, last.map_or("", |m| &m.content), images));
-    }
-    out
+    let messages = messages.into_iter();
+    messages.map(|m| write(m.role, &m.content, &m.images)).collect()
+}
+
+/// The images of all of them, the oldest first.
+pub fn images(messages: &[Message]) -> impl Iterator<Item = &Rc<Frame>> {
+    messages.iter().flat_map(|m| &m.images)
 }
 
 /// Messages as text, each under its role, for a program that takes one user
@@ -73,23 +70,19 @@ mod tests {
     }
 
     #[test]
-    fn images_go_into_the_last_message_of_the_user() {
-        let images = [frame(1, 1), frame(1, 1)];
-        let written = |roles: &[(Role, &str)], images: &[Rc<Frame>]| {
-            let messages: Vec<Message> = roles.iter().map(|(r, t)| Message::new(*r, *t)).collect();
-            with_images(&messages, images, |role, text, images| {
-                format!("{} {text} {}", role.as_str(), images.len())
-            })
-        };
-        assert_eq!(written(&[(User, "a"), (User, "b")], &images), ["user a 0", "user b 2"]);
-        assert_eq!(
-            written(&[(User, "a"), (Assistant, "b")], &images),
-            ["user a 0", "assistant b 0", "user  2"]
-        );
-        assert_eq!(written(&[], &images), ["user  2"]);
-        assert_eq!(
-            written(&[(User, "a"), (Assistant, "b")], &[]),
-            ["user a 0", "assistant b 0"]
-        );
+    fn each_message_goes_with_its_own_images() {
+        let [one, two, three] = [(); 3].map(|()| frame(1, 1));
+        let messages = [
+            Message::new(User, "a").showing(std::slice::from_ref(&one)),
+            Message::new(Assistant, "b"),
+            Message::new(User, "c").showing(&[two.clone(), three.clone()]),
+        ];
+        let written = written(&messages, |role, text, images| {
+            format!("{} {text} {}", role.as_str(), images.len())
+        });
+        assert_eq!(written, ["user a 1", "assistant b 0", "user c 2"]);
+        let all: Vec<_> = images(&messages).collect();
+        let is_same = |(image, other)| Rc::ptr_eq(image, other);
+        assert!(all.len() == 3 && all.into_iter().zip([&one, &two, &three]).all(is_same));
     }
 }

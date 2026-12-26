@@ -6,6 +6,7 @@ use std::net::TcpListener;
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
+use dardo_http::testing::{Answer, StubServer};
 use tempfile::TempDir;
 
 /// The program in a home of its own, with no settings and no keys.
@@ -125,6 +126,58 @@ fn a_brain_that_is_to_outlive_its_terminal_goes_on_without_it() {
     assert!(goes_on(&mut brain));
     tell(&brain, "-TERM");
     assert_eq!(ended(&mut brain), Some(0));
+}
+
+#[test]
+fn whoever_was_chosen_in_the_terminal_thinks_for_every_brain_after_that() {
+    let home = tempfile::tempdir().unwrap();
+    let mut choose = dardo(&home, &["use", "openai:m"]);
+    let said = String::from_utf8(choose.env("OPENAI_API_KEY", "x").output().unwrap().stdout).unwrap();
+    assert!(said.starts_with("From now on openai:m thinks for Dardo.\n"), "{said}");
+    let (mut brain, said) = started(&mut dardo(&home, &["serve", "--port", "0"]));
+    assert!(said.contains("(provider=openai:m decider=local)"), "{said}");
+    tell(&brain, "-TERM");
+    assert_eq!(ended(&mut brain), Some(0));
+}
+
+#[test]
+fn a_key_that_nobody_takes_is_not_said_again() {
+    let home = tempfile::tempdir().unwrap();
+    let refuses = StubServer::start([Answer::status(401, r#"{"error": "gsk-typed-1234 is no key"}"#)]);
+    let mut command = dardo(&home, &["key", "groq"]);
+    command
+        .env("DARDO_GROQ_BASE_URL", refuses.url("/v1"))
+        .stdin(Stdio::piped());
+    let mut program = command.spawn().unwrap();
+    writeln!(program.stdin.take().unwrap(), "gsk-typed-1234").unwrap();
+    let Output { status, stderr, .. } = program.wait_with_output().unwrap();
+    let why = String::from_utf8(stderr).unwrap();
+    assert_eq!(status.code(), Some(1));
+    assert!(
+        why.starts_with("error: Groq does not take this key, so it is not saved ("),
+        "{why}"
+    );
+    assert!(!why.contains("gsk-typed"), "{why}");
+}
+
+/// Letters alone, so nobody could know by its shape what it is.
+#[test]
+fn a_key_of_the_environment_is_not_said_again_either() {
+    let key = "nightferrytotheislands";
+    let home = tempfile::tempdir().unwrap();
+    let body = format!(r#"{{"error": "{key} is no key"}}"#);
+    let refuses = StubServer::start([Answer::status(401, body)]);
+    let mut command = dardo(&home, &["models", "groq"]);
+    command
+        .env("GROQ_API_KEY", key)
+        .env("DARDO_GROQ_BASE_URL", refuses.url("/v1"));
+    let Output { status, stderr, .. } = command.output().unwrap();
+    assert_eq!(status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8(stderr).unwrap(),
+        "error: Groq wants a key, or another one than it got: dardo key groq (HTTP 401 from 127.0.0.1: [redacted] is \
+         no key)\n"
+    );
 }
 
 #[test]

@@ -36,8 +36,8 @@ dardo.workspace = true
 futures-util.workspace = true
 # X11 (window list, root and Composite capture, Damage, XTest, XInput2, XKB, X-Resource), pure Rust.
 x11rb = { version = "=0.13.2", default-features = false, features = ["composite", "damage", "randr", "res", "xinput", "xkb", "xtest"] }
-# AT-SPI and the xdg-desktop-portal over D-Bus, pure Rust, blocking API.
-zbus = { version = "=5.13.2", default-features = false, features = ["blocking-api", "async-io"] }
+# AT-SPI and the xdg-desktop-portal.
+zbus.workspace = true
 pipewire = { version = "=0.9.2", optional = true }
 serde.workspace = true
 

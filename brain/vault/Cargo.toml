@@ -1,0 +1,24 @@
+[package]
+name = "dardo-vault"
+description = "The safe place of each system for the user's keys: Keychain, Credential Manager, Secret Service"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dardo-kernel.workspace = true
+dardo-providers.workspace = true
+
+# Already locked: it reads which certificates the system trusts.
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "=3.7.0"
+
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
+features = ["Win32_Foundation", "Win32_Security_Credentials"]
+
+# A keyring is only spoken to over D-Bus, as the desktop's portal is.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+serde.workspace = true
+zbus.workspace = true

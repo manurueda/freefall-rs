@@ -56,9 +56,10 @@ impl Model for ClaudeCodeModel {
     fn stream<'a>(&'a self, turn: Turn<'a>) -> LocalBoxStream<'a, Result<String, ModelError>> {
         let system = prompt::system(turn.messages);
         let message = message(turn.messages);
+        let images: Vec<_> = prompt::images(turn.messages).cloned().collect();
         Box::pin(try_stream! {
             let mut process = self.process(&system)?;
-            for await text in process.ask(&message, turn.images, turn.timing) {
+            for await text in process.ask(&message, &images, turn.timing) {
                 yield text?;
             }
             drop(process);
@@ -108,7 +109,6 @@ mod tests {
     fn turn<'a>(messages: &'a [Message], timing: &'a StreamTiming) -> Turn<'a> {
         Turn {
             messages,
-            images: &[],
             max_tokens: 800,
             timing,
         }

@@ -29,6 +29,7 @@ pub enum Problem {
 pub struct HttpError {
     pub problem: Problem,
     message: String,
+    is_silent: bool,
 }
 
 impl HttpError {
@@ -36,12 +37,16 @@ impl HttpError {
         HttpError {
             problem,
             message: message.into(),
+            is_silent: false,
         }
     }
 
     pub(crate) fn status(host: &str, code: u16, retry_after: Option<f64>, body: &[u8]) -> HttpError {
         let message = format!("HTTP {code} from {host}: {}", error_text(body));
-        HttpError::new(Problem::Status { code, retry_after }, message)
+        HttpError {
+            is_silent: body.trim_ascii().is_empty(),
+            ..HttpError::new(Problem::Status { code, retry_after }, message)
+        }
     }
 
     pub(crate) fn transport(host: &str, e: &reqwest::Error) -> HttpError {
@@ -55,17 +60,16 @@ impl HttpError {
         HttpError::new(problem, format!("{host} {what}"))
     }
 
-    /// Say more after the message, such as what to change.
-    pub fn with_hint(mut self, hint: &str) -> HttpError {
-        self.message.push_str(hint);
-        self
-    }
-
     pub fn code(&self) -> Option<u16> {
         match self.problem {
             Problem::Status { code, .. } => Some(code),
             _ => None,
         }
+    }
+
+    /// A server answered with only the number of an error, and no word of why.
+    pub fn says_nothing(&self) -> bool {
+        self.is_silent
     }
 }
 
@@ -126,7 +130,7 @@ fn message_in(body: &Value) -> String {
             .get(name)
             .filter(|v| !matches!(v, Value::Null) && v.as_str() != Some(""))
     };
-    let text = ["message", "type", "status"]
+    let text = ["message", "detail", "type", "status"]
         .iter()
         .find_map(|n| filled(n))
         .map_or_else(|| error.to_string(), plain);
@@ -180,6 +184,14 @@ mod tests {
         );
         let text = error_text(body.as_bytes());
         assert!(!text.contains("a1B2") && text.chars().count() <= 400, "{text}");
+    }
+
+    #[test]
+    fn a_server_that_gives_no_reason_is_known() {
+        let refused = |body: &[u8]| HttpError::status("127.0.0.1", 403, None, body);
+        assert!(refused(b"").says_nothing() && refused(b"\r\n").says_nothing());
+        assert!(!refused(br#"{"error": "no key"}"#).says_nothing());
+        assert!(!HttpError::new(Problem::Network, "127.0.0.1 closed the connection").says_nothing());
     }
 
     #[test]

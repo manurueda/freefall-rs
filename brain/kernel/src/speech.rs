@@ -6,14 +6,13 @@ use std::sync::Arc;
 use dardo_language::hearing;
 use futures_util::future::{LocalBoxFuture, ready};
 
+use crate::config::MissingKey;
+
 /// Why a recording was not transcribed.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SpeechError {
-    /// The service needs a key that is not set.
-    MissingKey {
-        service: String,
-        env: String,
-    },
+    /// The service needs a key that nobody gave.
+    MissingKey(MissingKey),
     /// The service takes shorter audio than this. Nothing was sent.
     TooLong {
         service: String,
@@ -37,7 +36,7 @@ impl SpeechError {
     /// A few words for a status line.
     pub fn reason(&self) -> String {
         match self {
-            SpeechError::MissingKey { env, .. } => format!("no {env}"),
+            SpeechError::MissingKey(missing) => format!("no {} API key", missing.of),
             SpeechError::TooLong { .. } => "the recording is too long".into(),
             SpeechError::Off => "speech is off".into(),
             SpeechError::Local(_) => "on-device speech failed".into(),
@@ -52,7 +51,7 @@ impl SpeechError {
     /// For the user, in a line that fits over the screen. All of it is in the log.
     pub fn told(&self, says: &hearing::Texts) -> String {
         match self {
-            SpeechError::MissingKey { .. } => says.no_key.into(),
+            SpeechError::MissingKey(_) => says.no_key.into(),
             SpeechError::TooLong { seconds, .. } => says.too_long(&seconds.ceil().to_string()),
             SpeechError::Off => says.no_model.into(),
             SpeechError::Local(_) => says.local_failed.into(),
@@ -68,12 +67,7 @@ impl SpeechError {
 impl fmt::Display for SpeechError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SpeechError::MissingKey { service, env } => {
-                write!(
-                    f,
-                    "{service} speech-to-text needs a key: set {env}, or pick a speech model on this computer"
-                )
-            }
+            SpeechError::MissingKey(missing) => write!(f, "{missing}. Or pick a speech model on this computer"),
             SpeechError::TooLong {
                 service,
                 seconds,
@@ -118,14 +112,12 @@ mod tests {
     use dardo_language::ENGLISH;
 
     use super::*;
+    use crate::Config;
 
     /// The app shows one short line over the screen, and the log has the rest.
     #[test]
     fn they_read_one_short_line() {
-        let missing = SpeechError::MissingKey {
-            service: "Groq".into(),
-            env: "GROQ_API_KEY".into(),
-        };
+        let missing = SpeechError::MissingKey(Config::default().key_of("groq").unwrap_err());
         let long = SpeechError::TooLong {
             service: "DeepSeek".into(),
             seconds: 130.2,

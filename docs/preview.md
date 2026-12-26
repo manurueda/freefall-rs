@@ -26,21 +26,42 @@ press Enter, and it does not. A payment waits until you type `yes, pay`.
 
 ## A model of your own
 
-Any server that speaks the API of OpenAI will do, at its own address, if its model takes pictures:
-Dardo works from what is on your screen. With a model named like this, Claude Code is not used.
-
-On Windows, in a Command Prompt; after that, start Dardo anew:
+Claude Code thinks for whoever chooses nobody. Open a terminal in the folder where you unpacked Dardo
+(on Windows: type `cmd` where that folder shows its address, and press Enter), and look who else can.
+On Linux each line begins with `./dardo`:
 
 ```
-setx DARDO_PROVIDER "openai-compatible:MODEL"
-setx DARDO_OPENAI_COMPATIBLE_BASE_URL "https://your-server/v1"
-setx OPENAI_COMPATIBLE_API_KEY "your key"
+dardo models
 ```
 
-On Linux, in the terminal that you start it from: `export DARDO_PROVIDER=openai-compatible:MODEL`,
-and the other two in the same way.
+It lists who works on a plan that you have, who wants a key, and what runs on a computer of yours. To
+take one of them from then on, here OpenAI:
+
+```
+dardo key openai
+dardo use openai
+```
+
+The first line asks for your key, and nothing shows while you paste it. It goes into the Credential
+Manager of Windows, or into the keyring of your Linux desktop, and into no file of Dardo. The second one
+says who gets your screen now, and what is still missing.
+
+**A server of your own** will do if it speaks the API of OpenAI and its model takes pictures: Dardo works
+from what is on your screen. With a model named like this, Claude Code is not used.
+
+```
+dardo use openai-compatible:MODEL --at https://your-server/v1
+dardo key openai-compatible
+```
 
 `MODEL` is the name that your server gives it. Leave out the key if it needs none. The address has
-to begin with `https://`, unless the server runs on the same computer. `dardo doctor --ping` asks the
-model for a word and says whether it answers. How well Dardo does depends on the model: tell us which
-one you took.
+to begin with `https://`, unless the server runs on the same computer. What Dardo tells a model is long:
+give yours a context length of 20,000 or more. Many servers give 4,096, and with Ollama Dardo sees to it
+by itself. `dardo doctor --ping` asks the model for a word, and says whether it answers and whether it
+has too little room. How well Dardo does depends on the model: tell us which one you took.
+
+The same can be said with variables, which count before what you chose there:
+`DARDO_PROVIDER=openai-compatible:MODEL`, `DARDO_OPENAI_COMPATIBLE_BASE_URL` and
+`OPENAI_COMPATIBLE_API_KEY`. On Windows `setx NAME "value"` sets one for every window that you open after
+that, so open a new Command Prompt and start Dardo there. On Linux `export NAME=value` sets it for the
+terminal that you are in.

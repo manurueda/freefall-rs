@@ -251,7 +251,7 @@ mod tests {
                 config.key_envs.get_mut(vendor).unwrap().insert(0, variable.into());
                 let decider = made(spec, &config).unwrap().unwrap();
                 let answer = judgments(&*decider, &[predicate("done")], Observation::default()).await;
-                let why = format!("no {whose} API key (set {variable})");
+                let why = format!("no {whose} API key (dardo key {vendor}, or set {variable})");
                 assert_eq!(answer, Err(DecideError::Unreachable(why)), "{spec}");
             }
         }

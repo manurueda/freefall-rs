@@ -1426,8 +1426,8 @@ slow_model = "Το μοντέλο σε αυτόν τον υπολογιστή ε
 slow_model_on_linux = "Το μοντέλο σε αυτόν τον υπολογιστή είναι πολύ αργό για στιγμιότυπα αυτού του μεγέθους: ξεκινήστε το πρόγραμμα για Linux με --max-width 1280 για να στέλνει μικρότερα, ή επιλέξτε ένα μικρότερο μοντέλο."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Σας άκουσα. Το Claude αργεί."
+# en: I heard you. {who} is slow.
+slow = "Σας άκουσα. Το {who} αργεί."
 # en: No internet. I'll go on when it's back.
 offline = "Δεν υπάρχει διαδίκτυο. Θα συνεχίσω μόλις επανέλθει."
 # en: Stopped

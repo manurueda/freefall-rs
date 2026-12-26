@@ -252,7 +252,7 @@ mod tests {
         let without = decider(config.key_of("gemini"));
         assert_eq!(without.name(), "gemini-decision:gemini-decision-1");
         let no_key = judgments(&without, &[predicate("done")], Observation::default()).await;
-        let expected = DecideError::Unreachable("no Gemini API key (set GEMINI_API_KEY)".into());
+        let expected = DecideError::Unreachable("no Gemini API key (dardo key gemini, or set GEMINI_API_KEY)".into());
         assert_eq!(no_key, Err(expected));
         let long = "x".repeat(65);
         for name in ["has space", "señal", &long] {

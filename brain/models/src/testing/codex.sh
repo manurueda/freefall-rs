@@ -9,6 +9,7 @@ hello='{"result":{}}'
 account='{"type":"chatgpt","planType":"plus"}'
 page='{"result":{"data":[{"name":"demo-server","tools":{}}],"nextCursor":"p2"}}'
 last_page='{"result":{"data":[{"name":"already_off","tools":{}}],"nextCursor":null}}'
+limits='{"result":{"rateLimits":{}}}'
 [ -f "$seen/settings" ] && . "$seen/settings"
 case "$*" in
   *'features list') printf '%s\n' "$features"; exit ;;
@@ -24,6 +25,7 @@ lines() { ask "$1" item/tool/call "{\"callId\":\"$2\",\"tool\":\"dardo_commands\
 wait_for() { for _ in $(seq 3000); do [ -e "$seen/$1" ] && return; sleep 0.01; done; }
 chat() { note item/agentMessage/delta "{\"delta\":\"$1\"}"; }
 finish() { note turn/completed '{"turn":{"id":"U","status":"completed"}}'; }
+interrupted() { hear; note turn/completed '{"turn":{"id":"U","status":"interrupted"}}'; }
 threads=0
 while hear; do
   id=${line#*\"id\":}
@@ -31,6 +33,7 @@ while hear; do
   case "$line" in
     *'"method":"initialize"'*) answer "$hello" ;;
     *'"method":"account/read"'*) answer "{\"result\":{\"account\":$account}}" ;;
+    *'"method":"account/rateLimits/read"'*) answer "$limits" ;;
     *'"method":"mcpServerStatus/list"'*'"cursor"'*) answer "$last_page" ;;
     *'"method":"mcpServerStatus/list"'*) answer "$page" ;;
     *'"method":"thread/start"'*)
@@ -41,6 +44,7 @@ while hear; do
       thread=${line#*\"threadId\":\"}
       thread=${thread%%\"*}
       answer '{"result":{"turn":{"id":"U"}}}'
+      note turn/started '{"turn":{"id":"U"}}'
       TURN
       ;;
   esac

@@ -5,10 +5,10 @@ use std::env::current_dir;
 use std::io;
 
 use dardo_http::Http;
-use dardo_kernel::Config;
 use dardo_kernel::config::{ConfigError, Env, Sources};
 use dardo_kernel::egress::keep_unnamed_local;
 use dardo_kernel::keyless::leave_out;
+use dardo_kernel::{Config, redact};
 use dardo_models::accounts;
 use dardo_models::first_model::{self, Plans};
 use dardo_speech::tongue_of;
@@ -91,7 +91,7 @@ impl Given {
 }
 
 /// Where settings come from, besides the usual files and the environment.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Settings {
     pub(crate) file: Option<String>,
     pub(crate) options: Table,
@@ -104,14 +104,17 @@ impl Settings {
         self
     }
 
+    /// Whoever has them says no key of the environment any more, whatever a service answers.
     pub fn load(self, env: Env) -> Result<Config, ConfigError> {
-        Config::load(Sources {
+        let config = Config::load(Sources {
             env,
             file: self.file.map(Into::into),
             working_directory: current_dir().ok(),
             overrides: self.options,
             app_provider: None,
-        })
+        })?;
+        redact::remember(redact::secrets_in(&config));
+        Ok(config)
     }
 
     /// What a brain can start with. Claude Code thinks for whoever names no
@@ -176,7 +179,7 @@ pub(crate) async fn name_a_model(config: &mut Config, http: &Http, plans: impl F
         return false;
     };
     config.notes.push(format!(
-        "you named no model, so this uses {spec}, which works here (another one: --provider)"
+        "you named no model, so this uses {spec}, which works here (another one: dardo use NAME)"
     ));
     config.provider = spec;
     true
@@ -213,10 +216,14 @@ mod tests {
             notes,
             ..
         } = settle("--provider anthropic:m", &[key]);
-        assert_eq!([&*decider, &*live_provider], ["local", "off"]);
+        assert_eq!([&*decider, &*live_provider], ["local", "anthropic:m"]);
         assert_eq!(stt, Config::default().stt, "it hears here");
+        assert!(notes.is_empty(), "{notes:?}");
+        // Nobody can talk with this one.
+        let clicks = settle("--provider gemini-computer-use:m", &[key]);
+        assert_eq!(clicks.live_provider, "off");
         let why = "this brain sends data only to hosted services you named";
-        assert!(notes.len() == 1 && notes[0].starts_with(why), "{notes:?}");
+        assert!(clicks.notes[0].starts_with(why), "{:?}", clicks.notes);
         let live = ("DARDO_LIVE_PROVIDER", "openai:y");
         let named = settle("--provider anthropic:m --decider openai:x", &[key, live]);
         assert_eq!([&*named.decider, &*named.live_provider], ["openai:x", "openai:y"]);
@@ -257,7 +264,7 @@ mod tests {
         };
         let config = first("--decider local");
         assert_eq!(config.provider, "openai:gpt-6-luna");
-        let note = "you named no model, so this uses openai:gpt-6-luna, which works here (another one: --provider)";
+        let note = "you named no model, so this uses openai:gpt-6-luna, which works here (another one: dardo use NAME)";
         assert_eq!(config.notes, [note]);
         assert_eq!(first("--provider anthropic:m --decider local").provider, "anthropic:m");
     }
@@ -281,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn a_silence_that_claude_code_does_not_keep_is_told() {
+    fn a_silence_that_nobody_keeps_is_told() {
         let notes = |ms, live| {
             let vars = [
                 ("DARDO_LIVE_SILENCE_MS", ms),
@@ -290,14 +297,30 @@ mod tests {
             ];
             settle("", &vars).notes
         };
-        let told = "live_silence_ms is 300, but Live with Claude Code waits for 500 ms: after less it would cut a \
-                    sentence in two";
-        assert_eq!(notes("300", "claude-code:m"), [told]);
+        for live in ["claude-code:m", "openai:m"] {
+            let told = format!(
+                "live_silence_ms is 300, but Live with {live} waits for 500 ms: after less it would cut a sentence \
+                 in two"
+            );
+            assert_eq!(notes("300", live), [told]);
+        }
         // Enough, or somebody else listens.
         for (ms, live) in [("500", "claude-code:m"), ("300", "off"), ("300", "openai-realtime:x")] {
-            assert!(!notes(ms, live).contains(&told.to_owned()), "{ms} {live}");
+            let is_told = notes(ms, live).iter().any(|note| note.contains("live_silence_ms"));
+            assert!(!is_told, "{ms} {live}");
         }
         assert!(settle("", &[]).notes.is_empty(), "nobody asked for less");
+    }
+
+    /// No command has to think of it.
+    #[test]
+    fn a_key_of_the_environment_is_scrubbed_from_then_on() {
+        let key = "sleepertothecoast";
+        let said = format!("no such key: {key}");
+        assert_eq!(redact::redact(&said), said, "nobody could know it by its shape");
+        let (settings, env) = typed("", &[("GROQ_API_KEY", key)]);
+        settings.load(env).unwrap();
+        assert_eq!(redact::redact(&said), "no such key: [redacted]");
     }
 
     #[test]

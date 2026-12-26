@@ -8,6 +8,7 @@ use std::process::Output;
 use std::time::Duration;
 
 use dardo_kernel::Config;
+use dardo_providers::{Provider, SignIn, Speaks};
 use futures_util::future::join;
 use serde_json::Value;
 
@@ -19,6 +20,7 @@ use crate::program::Program;
 
 const LIMIT: Duration = Duration::from_secs(5);
 
+#[derive(Default)]
 pub struct Report {
     /// One line for each program.
     pub programs: [String; 2],
@@ -27,7 +29,7 @@ pub struct Report {
 }
 
 /// A plan of the user's that can run the model, through their own program.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Plan {
     /// Where the program is and whether they are signed in.
     pub state: String,
@@ -37,6 +39,14 @@ pub struct Plan {
 }
 
 impl Report {
+    /// `provider`: a plan of the table.
+    pub fn sign_in(&self, provider: &Provider) -> SignIn {
+        match provider.speaks {
+            Speaks::Codex => self.chatgpt.sign_in,
+            _ => self.claude.sign_in,
+        }
+    }
+
     pub fn plans(&self) -> Plans {
         Plans {
             chatgpt: self.chatgpt.fix.is_none(),
@@ -66,17 +76,6 @@ pub async fn check(config: &Config) -> Report {
         chatgpt: plan("Codex CLI", codex, with_codex, codex::SIGN_IN_HINT),
         claude: plan("Claude Code", claude, with_claude, claude_process::SIGN_IN_HINT),
     }
-}
-
-/// Whether somebody is signed in to a program.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SignIn {
-    Yes,
-    WithApiKey,
-    No,
-    Unknown,
-    NoAnswer,
-    NotInstalled,
 }
 
 /// `read` tells it from the output of a command that succeeded. Both fail when
@@ -116,18 +115,6 @@ fn of_claude(text: &str) -> SignIn {
         Some((_, status)) if status["loggedIn"] == Value::Bool(true) => SignIn::Yes,
         Some((_, status)) if status["loggedIn"] == Value::Bool(false) => SignIn::No,
         _ => SignIn::Unknown,
-    }
-}
-
-impl SignIn {
-    fn words(self) -> &'static str {
-        match self {
-            SignIn::Yes => "signed in",
-            SignIn::WithApiKey => "signed in with an API key (not a ChatGPT plan)",
-            SignIn::No => "not signed in",
-            SignIn::Unknown | SignIn::NoAnswer => "sign-in state unknown",
-            SignIn::NotInstalled => "not found",
-        }
     }
 }
 

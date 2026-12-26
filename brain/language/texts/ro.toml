@@ -1445,8 +1445,8 @@ slow_model = "Modelul de pe acest computer este prea lent: alegeți unul mai mic
 slow_model_on_linux = "Modelul de pe acest computer este prea lent pentru capturi de ecran de această mărime: porniți clientul Linux cu --max-width 1280 ca să trimită capturi mai mici sau alegeți un model mai mic."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "V-am auzit. Claude este lent."
+# en: I heard you. {who} is slow.
+slow = "V-am auzit. {who} este lent."
 # en: No internet. I'll go on when it's back.
 offline = "Nu există internet. Continui când revine."
 # en: Stopped

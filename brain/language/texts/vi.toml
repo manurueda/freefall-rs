@@ -1373,8 +1373,8 @@ slow_model = "Mô hình trên máy tính này quá chậm: hãy chọn mô hình
 slow_model_on_linux = "Mô hình trên máy tính này quá chậm với ảnh màn hình cỡ này: hãy chạy bản Dardo cho Linux với --max-width 1280 để gửi ảnh nhỏ hơn, hoặc chọn mô hình nhỏ hơn."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Tôi nghe rồi. Claude đang chậm."
+# en: I heard you. {who} is slow.
+slow = "Tôi nghe rồi. {who} đang chậm."
 # en: No internet. I'll go on when it's back.
 offline = "Không có internet. Khi có mạng lại, tôi sẽ làm tiếp."
 # en: Stopped

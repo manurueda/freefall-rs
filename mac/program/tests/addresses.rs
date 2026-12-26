@@ -4,6 +4,9 @@
 #[cfg(target_os = "macos")]
 use std::collections::BTreeSet;
 
+#[cfg(target_os = "macos")]
+use dardo_providers::{At, BARRED, Provider, all};
+
 /// Of a service that somebody can choose, each with a key or a yes of theirs.
 #[cfg(target_os = "macos")]
 const CHOSEN: [&str; 8] = [
@@ -42,6 +45,23 @@ const NAMED: [&str; 12] = [
 #[cfg(target_os = "macos")]
 const THIS_MAC: [&str; 2] = ["127.0.0.1", "localhost"];
 
+/// Those in the table of who can think, each asked only once somebody chose it, and the
+/// pages where one makes a key, gets a program or reads why a plan may not be used.
+#[cfg(target_os = "macos")]
+fn offered() -> BTreeSet<String> {
+    let named = |provider: &Provider| {
+        let at = match provider.at {
+            At::Web(address) | At::Theirs(address) | At::Own { address, .. } => Some(address),
+            At::Program(program) => Some(program.page),
+            At::With(_) => None,
+        };
+        [at, provider.key.and_then(|key| key.page)]
+    };
+    let pages = BARRED.iter().map(|plan| plan.page);
+    let named: Vec<&str> = all().flat_map(named).flatten().chain(pages).collect();
+    hosts(named.join(" ").as_bytes())
+}
+
 /// The host after each `http://` and `https://`. Texts lie one behind the
 /// other in a program, without a sign between them.
 #[cfg(target_os = "macos")]
@@ -49,7 +69,9 @@ fn hosts(program: &[u8]) -> BTreeSet<String> {
     let text = String::from_utf8_lossy(program).to_lowercase();
     let after = |scheme| text.split(scheme).skip(1).map(host).collect::<Vec<_>>();
     let hosts = ["http://", "https://"].into_iter().flat_map(after);
-    hosts.filter(|host| host.contains('.') || host == "localhost").collect()
+    // "It has to begin with https://." names none.
+    let is_one = |host: &String| host.contains('.') && !host.starts_with('.') || host == "localhost";
+    hosts.filter(is_one).collect()
 }
 
 #[cfg(target_os = "macos")]
@@ -62,7 +84,9 @@ fn host(rest: &str) -> String {
 #[test]
 fn it_has_no_address_that_nobody_knows() {
     let program = std::fs::read(env!("CARGO_BIN_EXE_dardo-mac")).unwrap();
-    let known: Vec<_> = [&CHOSEN[..], &ASKED, &NAMED, &THIS_MAC].concat();
+    let offered = offered();
+    let mut known = [&CHOSEN[..], &ASKED, &NAMED, &THIS_MAC].concat();
+    known.extend(offered.iter().map(String::as_str));
     let is_known = |host: &String| known.iter().any(|known| host.starts_with(known));
     let found = hosts(&program);
     for asked in ASKED {

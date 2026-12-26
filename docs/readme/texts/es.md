@@ -654,7 +654,7 @@ Y ahora, lo malo
 ## bad.text
 **Se equivoca, y se equivoca con tu ratón.** En nuestra propia prueba hizo bien 27 de 30 tareas habladas. Las otras tres, no.
 
-**Necesita un plan de pago de Claude.** Lo que le pides cuenta para los límites de ese plan. [Otros modelos](#models) también funcionan, con menos de lo que has visto arriba.
+**Necesita un plan de pago de Claude.** Lo que le pides cuenta para los límites de ese plan. [Otro modelo](#models) puede pensar en su lugar, pero todo lo que has visto arriba se hizo con Claude.
 
 **Solo le puedes hablar.** No hay dónde escribirle.
 
@@ -710,16 +710,16 @@ Si añadiste Dardo a Claude Code, `claude mcp remove dardo --scope user` lo quit
 Modelos
 
 ## models.text
-Claude Code con Sonnet 5.6 piensa, y Cohere Transcribe Nano escribe lo que dices, en tu Mac. Solo con Claude tienes todo Dardo. Con otro modelo mantienes una tecla mientras hablas, y una petición larga no sale en una lista en la pantalla.
+Claude Code con Sonnet 5.6 piensa, y Cohere Transcribe Nano escribe lo que dices, en tu Mac. Puede pensar otro modelo, si ve imágenes: con tu plan de ChatGPT, con una clave o en tu propio ordenador. Dardo está hecho y probado con Claude, así que cuéntame qué tal va con el tuyo.
 
 ## models.others
 Cómo usar otro modelo
 
 ## models.file
-Crea el archivo `~/.config/dardo/config.toml`:
+Escribe esto en un terminal, aquí para OpenAI, y arranca Dardo de nuevo:
 
 ## models.file.means
-`provider` piensa. `live_provider` tiene que estar en off con cualquier modelo que no sea Claude. `stt` escribe lo que dices, en 25 idiomas.
+La segunda línea te pide la clave y la guarda en el llavero, sin enseñarla. La tercera dice quién piensa a partir de ahora. `dardo models` da la lista de todos los que pueden, y lo que necesita cada uno.
 
 ## models.you
 Tienes
@@ -743,16 +743,16 @@ Un plan de ChatGPT
 Un modelo tuyo
 
 ## models.own.needs
-Un modelo que vea imágenes
+Un modelo que vea imágenes, con una longitud de contexto de 20.000 o más. Con Ollama se encarga Dardo
 
 ## models.key
 Una clave de API
 
 ## models.key.needs
-`dardo serve`, el cerebro sin la app. La app no admite claves
+La clave, que te pide `dardo key`
 
 ## models.live
-Escuchar todo el rato se llama `live` en ese archivo. Con `off`, pulsa Control dos veces y mantenla pulsada mientras hablas.
+Con una clave pagas por todo lo que oye. Siléncialo, y solo oirá lo que digas mientras mantienes pulsada Control: púlsala dos veces, y no la sueltes la segunda.
 
 Con un plan, Dardo arranca `claude` o `codex` como lo harías tú, y nunca lee cómo has iniciado sesión. Comprueba que las condiciones de tu plan lo permiten.
 
@@ -772,7 +772,7 @@ Preguntas
 
 **¿Puedo escribirle?** En la app no. Desde Claude Code sí: activa **Dejar que otros programas usen Dardo** en los ajustes y escribe «pídele a Dardo que abra el presupuesto y me diga el total».
 
-**¿Tengo que mantener una tecla mientras hablo?** Con Claude no: escucha hasta que lo silencias.
+**¿Tengo que mantener una tecla mientras hablo?** No: escucha hasta que lo silencias.
 
 **¿Escucha a todos los que están en la habitación?** Sí. No distingue tu voz de otra. Siléncialo cuando hablen otros: pulsa Control dos veces. Acaba lo que está haciendo, y si vuelves antes de media hora todavía sabe de qué hablabais.
 
@@ -790,7 +790,7 @@ Privacidad
 ## privacy.text
 Dardo habla con estos, y con nadie más:
 
-- **Claude**, a través de tu propio Claude Code: tus palabras, cuando ya son texto, e imágenes de tu pantalla. Te pregunta antes de que salga la primera imagen.
+- **Claude**, a través de tu propio Claude Code: tus palabras, cuando ya son texto, e imágenes de tu pantalla. Te pregunta antes de que salga la primera imagen. Si eliges otro modelo, lo recibe quien lo tenga.
 - **GitHub**, una vez por hora y cuando abres su panel: si hay una versión nueva.
 - **Hugging Face**, una vez: para el modelo de voz.
 

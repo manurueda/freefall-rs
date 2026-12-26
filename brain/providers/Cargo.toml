@@ -1,0 +1,10 @@
+[package]
+name = "dardo-providers"
+description = "Who offers models that Dardo can use, what each one needs, and what it can"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dardo-language.workspace = true

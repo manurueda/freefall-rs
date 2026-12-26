@@ -4,6 +4,7 @@ use std::future::pending;
 use std::rc::Rc;
 
 use dardo_data::Record;
+use dardo_kernel::model::System;
 use dardo_kernel::speech::Samples;
 use dardo_kernel::{Conversation, Decider, Model, Platform, Recognizer, Tokens};
 use dardo_live::{Finder, Live, Past};
@@ -19,9 +20,9 @@ pub trait Services {
     /// The error says what is wrong with the spec.
     fn model(&self, spec: &str) -> Result<Rc<dyn Model>, String>;
 
-    /// One that is kept running and remembers what it was told, after the
-    /// instructions in `system`. `None`: this one is asked anew each time.
-    fn conversation(&self, spec: &str, system: &str) -> Option<Box<dyn Conversation>>;
+    /// One that goes on with what it was told, after the instructions in
+    /// `system`. `None`: this one is asked anew each time, or nobody knows it.
+    fn conversation(&self, spec: &str, system: System) -> Option<Box<dyn Conversation>>;
 
     /// Judges a line when no rule does. `None`: only the safety gate's own
     /// check on this computer. The error says what is wrong with the spec.

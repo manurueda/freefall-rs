@@ -8,11 +8,9 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
-use std::str::FromStr;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dardo_http::{Http, json_body};
-use dardo_kernel::config::ConfigError;
 use dardo_kernel::{Config, ModelError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -28,26 +26,17 @@ pub enum Vendor {
 }
 
 impl Vendor {
+    /// `None`: there is no public list of it.
+    pub fn named(name: &str) -> Option<Vendor> {
+        let mut vendors = [Vendor::OpenRouter, Vendor::Vercel].into_iter();
+        vendors.find(|vendor| vendor.as_str() == name)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Vendor::OpenRouter => "openrouter",
             Vendor::Vercel => "vercel",
         }
-    }
-}
-
-impl FromStr for Vendor {
-    type Err = ConfigError;
-
-    fn from_str(name: &str) -> Result<Vendor, ConfigError> {
-        let vendor = [Vendor::OpenRouter, Vendor::Vercel]
-            .into_iter()
-            .find(|v| v.as_str() == name);
-        vendor.ok_or_else(|| {
-            ConfigError::new(format!(
-                "no public catalog for {name:?}; pick one of: openrouter, vercel"
-            ))
-        })
     }
 }
 
@@ -519,13 +508,9 @@ mod tests {
     fn the_list_of_tested_models_can_be_read() {
         for vendor in [Vendor::OpenRouter, Vendor::Vercel] {
             tested(vendor);
-            assert_eq!(vendor.as_str().parse(), Ok(vendor));
+            assert_eq!(Vendor::named(vendor.as_str()), Some(vendor));
         }
-        let error = "ollama".parse::<Vendor>().unwrap_err().to_string();
-        assert_eq!(
-            error,
-            "no public catalog for \"ollama\"; pick one of: openrouter, vercel"
-        );
+        assert_eq!(Vendor::named("ollama"), None);
     }
 
     #[test]

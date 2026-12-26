@@ -16,7 +16,6 @@
   <a href="#install"><img src="https://img.shields.io/badge/notarized-by%20Apple-555" alt="Apple의 공증을 받았어요"></a>
   <a href="../../ARCHITECTURE.md"><img src="https://img.shields.io/badge/written%20in-Rust-555" alt="Rust로 만들었어요"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/github/license/manurueda/dardo?label=licence&color=555" alt="MIT 라이선스"></a>
-  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
 <p align="center">
@@ -289,20 +288,20 @@ Claude Code에 Dardo를 추가했다면 `claude mcp remove dardo --scope user`�
 
 `~/.config/dardo/config.toml` 파일을 만드세요.
 
-```toml
-provider = "chatgpt:default"
-live_provider = "off"
-stt = "parakeet:ultra"
+```sh
+alias dardo=/Applications/Dardo.app/Contents/MacOS/Dardo
+dardo key openai
+dardo use openai
 ```
 
 `provider`는 생각을 해요. `live_provider`는 Claude가 아닌 모델이면 꼭 off여야 해요. `stt`는 말을 글로 옮겨요. 여기 적힌 `parakeet:ultra`는 유럽의 25개 언어를 알지만 한국어는 몰라요. 한국어로 말한다면 `stt` 줄은 쓰지 마세요. 그러면 원래대로 Cohere Transcribe Nano가 받아 적어요.
 
-| 가진 것 | `provider` | 필요한 것 |
+| 가진 것 | `dardo use` | 필요한 것 |
 |---|---|---|
-| Claude 요금제 | `claude-code:claude-sonnet-5-6` | [Claude Code](https://code.claude.com). 앱이 받아 와요 |
-| ChatGPT 요금제 | `chatgpt:default` | [Codex CLI](https://github.com/openai/codex). 로그인해 두세요 |
-| 직접 마련한 모델 | `ollama:`, `lmstudio:`, `vllm:`, `openai-compatible:` | 이미지를 볼 수 있는 모델 |
-| API 키 | `openai:`, `anthropic:`, `gemini:`, `openrouter:`, `deepseek:`, `vercel:` | `dardo serve`. 앱 없이 두뇌만 있는 거예요. 앱은 키를 받지 않아요 |
+| Claude 요금제 | `claude-code` | [Claude Code](https://code.claude.com). 앱이 받아 와요 |
+| ChatGPT 요금제 | `chatgpt` | [Codex CLI](https://github.com/openai/codex). 로그인해 두세요 |
+| 직접 마련한 모델 | `ollama`, `lmstudio`, `vllm`, `openai-compatible` … | 이미지를 볼 수 있는 모델 |
+| API 키 | `openai`, `anthropic`, `gemini`, `xai`, `mistral`, `openrouter` … | `dardo serve`. 앱 없이 두뇌만 있는 거예요. 앱은 키를 받지 않아요 |
 
 계속 듣고 있는 걸 앱에서는 **Live**라고 불러요. `off`일 때는 Control 키를 두 번 누르되, 두 번째에는 말이 끝날 때까지 누르고 계세요.
 

@@ -1,5 +1,6 @@
 //! What the user wants, from the windows of the app.
 
+use dardo_providers::{Pick, Provider};
 use dardo_system::Point;
 
 use crate::settings::Settings;
@@ -26,6 +27,14 @@ pub enum Wish {
     /// Claude Code has it among its tools from then on, and can ask it for
     /// something.
     AddToClaude,
+    /// They look at who could think for them: how does each of them stand now?
+    SeeOffers,
+    /// They look at one of them: which models are there? With what they typed so far.
+    SeeModels(Pick),
+    /// This one thinks from now on, if it answers.
+    Take(Pick),
+    /// The key that is saved for this one goes.
+    ForgetKey(&'static Provider),
     /// macOS asks for what is missing, one after another.
     Allow,
     /// They change there what it asked for last.

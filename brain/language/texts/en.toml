@@ -380,6 +380,8 @@ history = "History"
 
 settings = "Settings"
 general = "General"
+# Who thinks for Dardo: the services, plans and servers whose models it can use.
+models = "Models"
 before_it_acts = "Before it acts"
 privacy = "Privacy"
 
@@ -1011,7 +1013,8 @@ slow_model_on_linux = "The model on this computer is too slow for this screensho
 
 # What Dardo says while it works or waits.
 [meanwhile]
-slow = "I heard you. Claude is slow."
+# "who" is who thinks for Dardo: "Claude", "OpenAI", "Ollama".
+slow = "I heard you. {who} is slow."
 offline = "No internet. I'll go on when it's back."
 # When they have stopped it, also before it began to do what it was about to do. Not "Canceled": then somebody who
 # wanted to end a subscription, and did not let Dardo do it, reads that the subscription has ended.
@@ -1055,6 +1058,104 @@ did_not_work = "That did not work"
 another_agent = "Another Dardo agent is acting on this computer. Stop it first (Esc twice, or Stop in the app), then try again."
 home_is_closed = "Dardo cannot write in your home folder ({why}), so it does nothing. Make it writable, then try again."
 only_a_script = "This model only replays a script, and does so in a dry run. Name a real one as provider in ~/.config/dardo/config.toml."
+
+# Why somebody whose models Dardo could use does not think for it now, and what one can do about it. "name" is
+# that somebody: "OpenAI", "Ollama", "Claude Code". Each is a sentence, and mostly a second one from here comes behind.
+[unready]
+# "page" is where one gets that program.
+no_program = "Dardo does not find {name} on this computer. Get it here: {page}"
+# "command" is what one types there, here and below: "claude auth login".
+no_sign_in = "Nobody is signed in to {name}. Type {command} in a terminal and sign in."
+
+# A key is what a service gives to who pays there, so that a program can use it. Two such sentences are what one does then.
+no_key = "{name} needs a key."
+# Behind it, where one gives a key in the settings. "page" is what that page is called ("window.models").
+give_key = "Give it one in the settings, under {page}."
+# Behind it, or behind one about an address, where one gives it by typing: "dardo key openai".
+type_it = "Type {command} in a terminal, then start Dardo again."
+# "why" is what the system says of it, or one of the two below.
+key_is_kept = "The key of {name} is saved, but your system does not hand it out: {why}"
+# Behind that, or behind "not_kept". A keyring is the program of a Linux that keeps passwords.
+no_keyring = "There is no keyring here. GNOME Keyring, KWallet and KeePassXC are one."
+# Behind one of them, too. It asked in a window of its own, such as for the password that opens it.
+keyring_waits = "Your keyring asked you something and got no answer."
+is_no_key = "That is no key: it has a space in it, or a sign that no key has."
+bad_key = "{name} does not accept this key."
+# Behind it. "page" is where one makes a key.
+see_key = "Look at it here: {page}"
+no_money = "Nothing is left to pay {name} with. Top up your account there, or take another model."
+
+no_more = "{name} gives you no more for now."
+# Behind it.
+in_seconds.one = "Try again in {count} second."
+in_seconds.other = "Try again in {count} seconds."
+in_minutes.one = "Try again in {count} minute."
+in_minutes.other = "Try again in {count} minutes."
+in_hours.one = "Try again in {count} hour."
+in_hours.other = "Try again in {count} hours."
+later = "Try again later, or take another model."
+
+# "model" is the name of one, in quotes.
+no_model = "{name} has no model {model}, or not for you."
+blind = "{model} takes no pictures, and Dardo has to show it the screen."
+no_room = "{model} has too little room for all that Dardo tells it."
+# Behind it, when it runs on a computer of theirs. "Context length" is what such programs call that room.
+more_room = "Load it there with a context length of 20,000 or more."
+# Behind one of those: in a terminal, and in the settings.
+see_models = "To see those that there are, type {command} in a terminal."
+take_another = "Take another one in the settings, under {page}."
+all_blind = "{name} has no model that takes pictures, and Dardo has to show it the screen."
+# Behind it.
+get_one = "To get one, type {command} in a terminal."
+which_model = "Which model of {name}? Take one."
+write_model = "{name} does not say which models you have there. Write the name of one."
+
+# An address on the internet or in their own network. "example" is how one looks.
+no_address = "{name} needs an address, which looks like {example}."
+# Behind it, where one gives an address in the settings.
+give_address = "Write it in the settings, under {page}."
+is_no_address = "That is no address. One looks like {example}."
+has_password = "That address has a name or a password in it. Take it out, and give Dardo the key by itself."
+is_open = "That address begins with http://, so others on the way could read your key and your screen. It has to begin with https://."
+bad_address = "{name} answers at {address}, but not as a model does."
+# Behind it. "/v1" is what most such addresses end in.
+is_v1_missing = "Is /v1 missing at the end?"
+is_it_right = "Is that address right?"
+
+# A program that one runs on a computer of one's own.
+away = "{name} does not answer at {address}. Is it running?"
+# Behind it.
+start_it = "To start it, type {command} in a terminal."
+start_there = "Start its server in {name}."
+
+unreached = "Dardo cannot reach {name}. Check your connection or proxy, then try again."
+busy = "{name} is busy, or has a problem of its own. Try again in a minute."
+slow.one = "{name} has not said a word in {count} minute."
+slow.other = "{name} has not said a word in {count} minutes."
+# It had begun to answer, and then nothing more came.
+broke_off = "{name} broke off in the middle of its answer. Try again."
+# It answered, and its answer was empty.
+no_words = "{name} answered without a word. Take another model."
+# "said" is what came instead, mostly in English.
+odd = "{name} did not answer as it should: {said}"
+not_kept = "{name} answers, but Dardo could not write that down: {why}"
+
+# This one is no reason why not: whoever is about to take one of them reads it before. They pay for each word that is read.
+charges_again = "{name} charges for the whole conversation again at every step."
+
+# Plans that one pays for by the month and that Dardo does not use. "plan" is what it is called, such as "Kimi Code", or
+# several of them.
+[barred]
+no_others = "{company} does not let other programs use {plan}."
+only_tools = "{company} allows {plan} only in programming tools, and Dardo is none."
+only_named = "{company} allows {plan} only in programs that it names, and Dardo is none of them."
+no_way = "There is no documented way for other programs to use {plan}."
+unclear = "It is not clear yet whether other programs may use {plan}."
+# Behind one of those. "name" is a service that has models of the same maker, or of many: "Gemini", "OpenRouter".
+with_a_key = "Dardo does work with a key of {name}."
+# Behind that. "page" is the address of a page of that company. Nothing stands behind it, no full stop either, so that
+# one can press or copy it.
+see = "What {company} says: {page}"
 
 # Why Dardo did not understand what they said while they held the keys, in one line beside the companion.
 [hearing]

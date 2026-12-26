@@ -8,6 +8,7 @@ use dardo_data::Lack;
 use dardo_language::Written;
 use dardo_protocol::Label;
 use dardo_protocol::brain::{Order, OrderBegan, Tokens};
+use dardo_providers::{Offer, Trouble};
 use dardo_text::tongue::Tongue;
 use dardo_update::Update;
 
@@ -64,6 +65,14 @@ pub struct View {
     pub seeks_icon: bool,
     /// Empty until somebody asked them what they need.
     pub providers: Vec<Provider>,
+    /// Everybody who could think for them, in the order to show them in. Empty until
+    /// they look at them.
+    pub offers: Vec<Offer>,
+    /// The models of the one that they looked at last. `None`: they are on their way, or
+    /// nobody has looked. None in it: the user writes the name of one.
+    pub models: Option<Result<Vec<String>, Trouble>>,
+    /// Whom they took last.
+    pub taken: Option<Taken>,
     pub speech: Vec<SpeechModel>,
     pub download: Option<Download>,
     /// The model knows something about the user: what they asked for or said
@@ -197,6 +206,14 @@ pub enum Rehearsal {
     /// The newest task has its steps.
     Done,
     Failed(String),
+}
+
+/// Somebody who thinks from now on, once they have said a word.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Taken {
+    pub provider: &'static dardo_providers::Provider,
+    /// `None`: they are asked right now, and the one before goes on.
+    pub end: Option<Result<(), Trouble>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

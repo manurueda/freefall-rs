@@ -8,11 +8,15 @@ use dardo_app::{Provider, SpeechModel, Why};
 use dardo_http::Http;
 use dardo_kernel::config::Env;
 use dardo_kernel::connection::Connection;
+use dardo_kernel::job::off_thread;
 use dardo_kernel::{Config, Job};
 use dardo_language::Texts;
+use dardo_models::accounts;
 use dardo_models::claude_process::{ClaudeCode, SetupError};
-use dardo_models::servers::Found;
-use dardo_models::{accounts, servers};
+use dardo_models::offers::look_at_ollama;
+use dardo_models::survey::survey;
+use dardo_models::take::{forget_key, models_of, take};
+use dardo_providers::{Offer, Pick, Trouble};
 use dardo_speech::{MODELS, Store, find};
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, join};
@@ -47,7 +51,7 @@ impl dardo_app::Brains for Brains {
     fn providers(&self, config: Rc<Config>) -> LocalBoxFuture<'static, Vec<Provider>> {
         let http = self.http.clone();
         let look = async move {
-            let (accounts, ollama) = join(accounts::check(&config), ollama(&config, &http)).await;
+            let (accounts, ollama) = join(accounts::check(&config), look_at_ollama(&config, &http)).await;
             providers::all(&Facts {
                 config: &config,
                 accounts: &accounts,
@@ -55,6 +59,26 @@ impl dardo_app::Brains for Brains {
             })
         };
         look.boxed_local()
+    }
+
+    fn offers(&self, config: Rc<Config>) -> LocalBoxFuture<'static, Vec<Offer>> {
+        let http = self.http.clone();
+        async move { survey(&config.with_keys_of_now(), &http).await.offers }.boxed_local()
+    }
+
+    fn models(&self, pick: Pick, config: Rc<Config>) -> LocalBoxFuture<'static, Result<Vec<String>, Trouble>> {
+        let http = self.http.clone();
+        async move { models_of(&pick, &config, &http).await }.boxed_local()
+    }
+
+    fn take(&self, pick: Pick, config: Rc<Config>) -> LocalBoxFuture<'static, Result<(), Trouble>> {
+        let http = self.http.clone();
+        async move { take(&pick, &config, &http).await }.boxed_local()
+    }
+
+    fn forget_key(&self, provider: &'static dardo_providers::Provider) -> LocalBoxFuture<'static, Result<(), String>> {
+        let env = self.env.clone();
+        off_thread(move || forget_key(provider, &env)).boxed_local()
     }
 
     fn speech_models(&self) -> Vec<SpeechModel> {
@@ -106,11 +130,6 @@ fn in_english(why: String) -> Why {
     Box::new(move |_: &Texts| why.clone())
 }
 
-async fn ollama(config: &Config, http: &Http) -> Found {
-    let ollama = servers::of("ollama").expect("it is one of them");
-    ollama.look(config, http).await
-}
-
 struct Brain {
     brain: Rc<dardo_server::Brain>,
     _others: Job<()>,
@@ -146,7 +165,7 @@ mod tests {
     use dardo::Installed;
     use dardo_app::testing::home;
     use dardo_app::{Brains as _, Missing};
-    use dardo_http::testing::StubServer;
+    use dardo_http::testing::{Answer, StubServer};
     use dardo_kernel::config::Sources;
     use dardo_server::{answering, ask};
     use serde_json::json;
@@ -206,6 +225,27 @@ mod tests {
         assert!(refusal.contains("“Let other programs use Dardo”"), "{refusal}");
         brain.let_programs_ask(true);
         assert_eq!(looks().await, Ok(None), "no app is connected");
+    }
+
+    #[tokio::test]
+    async fn whom_they_take_is_in_their_settings_from_then_on() {
+        let word = r#"data: {"choices": [{"delta": {"content": "ok"}}]}"#;
+        let server = StubServer::start([Answer::ok(format!("{word}\n\ndata: [DONE]\n\n"))]);
+        let (_home, brains) = brains(&[]);
+        let settings = || {
+            let env = brains.env.clone();
+            Config::load(Sources {
+                env,
+                ..Sources::default()
+            })
+        };
+        let pick = Pick {
+            model: "mine".into(),
+            address: server.url("/v1"),
+            ..Pick::of(dardo_providers::find("vllm").unwrap())
+        };
+        assert_eq!(brains.take(pick, Rc::new(settings().unwrap())).await, Ok(()));
+        assert_eq!(settings().unwrap().provider, "vllm:mine");
     }
 
     #[test]

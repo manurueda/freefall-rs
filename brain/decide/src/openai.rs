@@ -231,7 +231,7 @@ mod tests {
         let config = Config::default();
         let without = decider(&server, config.key_of("openai"));
         let error = judgments(&without, &[predicate("done")], Observation::default()).await;
-        let expected = DecideError::Unreachable("no OpenAI API key (set OPENAI_API_KEY)".into());
+        let expected = DecideError::Unreachable("no OpenAI API key (dardo key openai, or set OPENAI_API_KEY)".into());
         assert_eq!(error, Err(expected));
         assert!(server.requests().is_empty());
     }

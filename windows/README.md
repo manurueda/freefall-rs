@@ -13,6 +13,9 @@ dardo --text "find the invoice of March"   # does that and ends
 dardo --mode dry-run                       # tells what it would do, and does nothing
 dardo --mode background --private notepad --text "write down the date"
 dardo doctor                               # which model works here, and what to fix
+dardo models                               # who else can think, and what each one needs
+dardo key openai                           # asks for your key and saves it, without showing it
+dardo use openai                           # from now on that one thinks
 dardo --help
 ```
 
@@ -60,10 +63,12 @@ In the background the app gets clicks, drags, text and single keys. No shortcut
 such as Ctrl+S reaches it and nothing stays held down, so Dardo goes through
 its menus and buttons.
 
-Whoever names no model gets the first that works: a key in the environment, the
-plan of a Claude Code or Codex CLI that is signed in, or Ollama. Before the
-first picture Dardo says who gets to see what and what it uses, and asks for your
-yes, once for each of them (kept in `%USERPROFILE%\.dardo`).
+Whoever names no model gets the first that works: one whose key you saved or have
+in the environment, the plan of a Claude Code or Codex CLI that is signed in, or
+Ollama. `dardo key` saves a key in the Credential Manager of Windows, under
+"Dardo", and nowhere else. Before the first picture Dardo says who gets to see what
+and what it uses, and asks for your yes, once for each of them (kept in
+`%USERPROFILE%\.dardo`).
 
 Dardo runs a Claude Code only where nobody else could have put it. It looks
 where its own installer and npm put it and on your PATH, and asks Windows who

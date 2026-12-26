@@ -1,4 +1,5 @@
-//! The environment variables, read once.
+//! What a program finds where it starts: the variables of its environment, read once,
+//! and the safe place that the system has for keys.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -7,14 +8,29 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::ConfigError;
+use crate::vault::Vault;
 
-/// The environment as the brain found it at start.
 #[derive(Clone, Default)]
-pub struct Env(Arc<HashMap<String, String>>);
+pub struct Env {
+    variables: Arc<HashMap<String, String>>,
+    vault: Option<Arc<dyn Vault>>,
+}
 
 impl Env {
+    /// The variables alone: a program adds the safe place of its system.
     pub fn from_process() -> Env {
         std::env::vars().collect()
+    }
+
+    pub fn with_vault(self, vault: Arc<dyn Vault>) -> Env {
+        Env {
+            vault: Some(vault),
+            ..self
+        }
+    }
+
+    pub fn vault(&self) -> Option<&Arc<dyn Vault>> {
+        self.vault.as_ref()
     }
 
     /// The value of a variable that is set and not empty.
@@ -49,7 +65,7 @@ impl Env {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.0.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+        self.variables.iter().map(|(k, v)| (k.as_str(), v.as_str()))
     }
 
     pub fn home(&self) -> PathBuf {
@@ -73,14 +89,17 @@ pub fn is_same_name(one: &str, other: &str, on_windows: bool) -> bool {
 
 impl FromIterator<(String, String)> for Env {
     fn from_iter<T: IntoIterator<Item = (String, String)>>(vars: T) -> Env {
-        Env(Arc::new(vars.into_iter().collect()))
+        Env {
+            variables: Arc::new(vars.into_iter().collect()),
+            vault: None,
+        }
     }
 }
 
 /// Names only: the values may be keys.
 impl fmt::Debug for Env {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Env({} variables)", self.0.len())
+        write!(f, "Env({} variables)", self.variables.len())
     }
 }
 

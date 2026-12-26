@@ -7,10 +7,11 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dardo_kernel::redact::redact_provider_text;
 use dardo_kernel::{Job, ModelError};
+use dardo_providers::{SignIn, Trouble};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -22,11 +23,13 @@ use tokio::time::timeout;
 
 use super::SIGN_IN_HINT;
 use super::launch::Launch;
-use super::problem::{Asked, not_started, problem, stopped};
+use super::problem::{Asked, more_in, not_ready, not_started, problem, stopped};
 use crate::program::Program;
 
 const START_LIMIT: Duration = Duration::from_secs(30);
 const REQUEST_LIMIT: Duration = Duration::from_secs(60);
+/// The user waits for the reason why nothing comes. This would only add to it.
+const PLAN_LIMIT: Duration = Duration::from_secs(5);
 /// Once its input ends it stops by itself. It may be writing its own sign-in
 /// file, so it gets a moment for that.
 const STOP_LIMIT: Duration = Duration::from_secs(2);
@@ -82,7 +85,11 @@ impl Server {
     }
 
     fn is_running(&self, codex: &Program, launch: &Launch) -> bool {
-        self.inbox.stopped.get().is_none() && self.program == codex.path() && self.launch == *launch
+        !self.has_stopped() && self.program == codex.path() && self.launch == *launch
+    }
+
+    pub fn has_stopped(&self) -> bool {
+        self.inbox.stopped.get().is_some()
     }
 
     fn start(codex: &Program, launch: &Launch, folder: &Path) -> Result<Server, ModelError> {
@@ -123,9 +130,8 @@ impl Server {
         // It reads the sign-in once, at its start. A signed-out one is not
         // kept, so that the next request sees a `codex login`.
         if account["account"].is_null() {
-            return Err(ModelError::other(format!(
-                "the Codex CLI is not signed in. {SIGN_IN_HINT}"
-            )));
+            let message = format!("the Codex CLI is not signed in. {SIGN_IN_HINT}");
+            return Err(not_ready(&message, SignIn::No));
         }
         Ok(())
     }
@@ -175,7 +181,7 @@ impl Server {
         let (sender, answer) = oneshot::channel();
         let id = self.request_and_forget(method, params);
         self.inbox.answers.borrow_mut().insert(id, sender);
-        if self.inbox.stopped.get().is_some() {
+        if self.has_stopped() {
             return Err(self.stopped(""));
         }
         let late = |_| {
@@ -210,7 +216,7 @@ impl Server {
     /// What Codex says about `thread` from now on.
     pub fn listen(&self, thread: &str) -> UnboundedReceiver<Value> {
         let (sender, messages) = unbounded_channel();
-        if self.inbox.stopped.get().is_none() {
+        if !self.has_stopped() {
             self.inbox.threads.borrow_mut().insert(thread.to_owned(), sender);
         }
         messages
@@ -218,6 +224,19 @@ impl Server {
 
     pub fn stop_listening(&self, thread: &str) {
         self.inbox.threads.borrow_mut().remove(thread);
+    }
+
+    /// With how long the user has to wait, where their plan is used up.
+    pub async fn with_the_wait(&self, e: ModelError) -> ModelError {
+        let Some(Trouble::NoMore { of, .. }) = e.trouble else {
+            return e;
+        };
+        let read = self
+            .request_within("account/rateLimits/read", &Value::Null, PLAN_LIMIT)
+            .await;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let wait = more_in(&read.unwrap_or_default()["rateLimits"], now.as_secs());
+        e.means(Trouble::NoMore { of, wait })
     }
 
     /// The error of whoever waited for a Codex that is gone.

@@ -86,6 +86,7 @@ fn list(value: &Value) -> impl Iterator<Item = &Value> {
 #[cfg(test)]
 mod tests {
     use dardo_http::testing::{Answer, StubServer};
+    use dardo_kernel::Config;
     use serde_json::json;
 
     use super::*;
@@ -134,10 +135,7 @@ mod tests {
             gemini.transcribe([0].into(), 16_000).await,
             Err(SpeechError::Status(429))
         );
-        let missing = SpeechError::MissingKey {
-            service: "Gemini".into(),
-            env: "GEMINI_API_KEY".into(),
-        };
+        let missing = SpeechError::MissingKey(Config::default().key_of("gemini").unwrap_err());
         let gemini = Gemini::new(&Http::new(), "m", "", Err(missing.clone()), &server.url(""));
         assert_eq!(gemini.transcribe([0].into(), 16_000).await, Err(missing));
         assert_eq!(server.requests().len(), 1);

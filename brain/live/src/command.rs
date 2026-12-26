@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use dardo_lines::drawing::only_draws;
-use dardo_lines::{self as lines, Button, Grammar, Point, Verb, all_said, is_verb, said, verb_of};
+use dardo_lines::{self as lines, Button, Grammar, Point, Scale, Verb, all_said, is_verb, said, verb_of};
 use dardo_planner::{Ended, How, Obstacle, line_on};
 use dardo_text::text::prefix;
 use regex::Regex;
@@ -174,11 +174,12 @@ impl Command {
         matches!(self, Command::Theirs { .. })
     }
 
-    /// Where it is about, when it says so in pixels: where it clicks, drags or scrolls.
-    pub fn points(&self) -> Vec<Point> {
+    /// Where it is about, when it says so in numbers: where it clicks, drags or scrolls. They
+    /// are pixels here.
+    pub fn points(&self, scale: Scale) -> Vec<Point> {
         match self {
-            Command::Act(line) => ends(line),
-            Command::Theirs { at: Some(at), .. } => ends(&place(at)),
+            Command::Act(line) => ends(line, scale),
+            Command::Theirs { at: Some(at), .. } => ends(&place(at), scale),
             _ => vec![],
         }
     }
@@ -324,6 +325,11 @@ impl<'a> Doer<'a> {
         if self.turn.is_none() {
             self.tools.make_room().await;
         }
+    }
+
+    /// See [`Command::points`].
+    pub fn points(&self, command: &Command) -> Vec<Point> {
+        command.points(self.tools.scale())
     }
 
     /// Waits until the screen shows what the last command on it did.
@@ -502,12 +508,19 @@ impl<'a> Doer<'a> {
             None => self.eyes.at(Instant::now()).into(),
         });
         let mut outcome = match ended {
-            Ok(ended) => Outcome {
-                held_back: matches!(ended.how, How::Answered(_)),
-                is_undone: matches!(ended.how, How::Skipped(_)),
-                came: came(&ended),
-                ..Outcome::new(&line_on(&ended.line, ended.on.as_deref()), ended.ran(), ended.how)
-            },
+            Ok(ended) => {
+                // One that counts on a grid would take pixels for its own numbers.
+                let told = match self.tools.scale() {
+                    Scale::Grid(..) => line,
+                    _ => &ended.line,
+                };
+                Outcome {
+                    held_back: matches!(ended.how, How::Answered(_)),
+                    is_undone: matches!(ended.how, How::Skipped(_)),
+                    came: came(&ended),
+                    ..Outcome::new(&line_on(told, ended.on.as_deref()), ended.ran(), ended.how)
+                }
+            }
             Err(why) => Outcome {
                 came: Some(Err(Obstacle::of(&why))),
                 ..Outcome::new(line, false, why)
@@ -713,7 +726,7 @@ mod tests {
             ("theirs \"Say yes on your phone\"", &[]),
             ("tasks", &[]),
         ] {
-            assert_eq!(read(line).points(), points, "{line}");
+            assert_eq!(read(line).points(Scale::Unknown), points, "{line}");
         }
     }
 

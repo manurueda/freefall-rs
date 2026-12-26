@@ -33,6 +33,7 @@ pub mod shared;
 pub mod speech;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+pub mod vault;
 pub mod wav;
 pub mod wire;
 

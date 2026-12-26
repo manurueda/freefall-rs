@@ -6,8 +6,9 @@ mod actions;
 
 use async_stream::try_stream;
 use dardo_http::Http;
-use dardo_kernel::config::MissingKey;
+use dardo_kernel::config::Access;
 use dardo_kernel::{Model, ModelError, Turn};
+use dardo_providers::Provider;
 use futures_util::stream::LocalBoxStream;
 use serde_json::json;
 
@@ -19,8 +20,8 @@ const SCREEN: (u32, u32) = (1280, 800);
 pub struct ComputerUse(Service);
 
 impl ComputerUse {
-    pub fn new(http: &Http, model: &str, key: Result<&str, MissingKey>, base_url: &str) -> ComputerUse {
-        ComputerUse(Service::new(http, "gemini-computer-use", model, key, base_url))
+    pub fn new(http: &Http, provider: &Provider, model: &str, access: Access<'_>) -> ComputerUse {
+        ComputerUse(Service::new(http, provider, model, access))
     }
 }
 
@@ -30,7 +31,7 @@ impl Model for ComputerUse {
     }
 
     fn stream<'a>(&'a self, turn: Turn<'a>) -> LocalBoxStream<'a, Result<String, ModelError>> {
-        let screen = turn.images.last().map_or(SCREEN, |f| (f.width, f.height));
+        let screen = turn.shown().map_or(SCREEN, |f| (f.width, f.height));
         let tools = json!([{"computerUse": {"environment": "ENVIRONMENT_DESKTOP"}}]);
         Box::pin(try_stream! {
             // What it writes is talk, not lines: it is said, a line at a time.
@@ -67,13 +68,20 @@ fn said(talk: &mut String) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{counted, events, frame, reply_to, sent, text_of};
+    use std::rc::Rc;
+
+    use crate::testing::{counted, events, frame, made, reply_to, sent, text_of};
     use dardo_http::testing::{Answer, StubServer};
     use dardo_kernel::StreamTiming;
     use serde_json::Value;
 
-    fn at(server: &StubServer) -> ComputerUse {
-        ComputerUse::new(&Http::new(), "models/gemini-4-neon", Ok("g"), &server.url("/v1beta"))
+    fn at(server: &StubServer) -> Rc<dyn Model> {
+        let key = ("GEMINI_API_KEY", "g");
+        made(
+            "gemini-computer-use:models/gemini-4-neon",
+            server.url("/v1beta"),
+            &[key],
+        )
     }
 
     fn parts(parts: Value) -> Value {
@@ -99,7 +107,7 @@ mod tests {
         ])]);
         let (model, timing) = (at(&server), StreamTiming::start());
         assert_eq!(model.name(), "gemini-computer-use:gemini-4-neon");
-        let pieces = reply_to(&model, "go", &[frame(1440, 900)], &timing).await.unwrap();
+        let pieces = reply_to(&*model, "go", &[frame(1440, 900)], &timing).await.unwrap();
         let lines: Vec<&str> = pieces.iter().map(|piece| piece.trim_end()).collect();
         assert_eq!(
             lines,
@@ -136,7 +144,7 @@ mod tests {
         let server = StubServer::start([Answer::status(400, "{}"), click(), click()]);
         let model = at(&server);
         for _ in 0..2 {
-            assert_eq!(text_of(&model, &[]).await, "click 640 400\n");
+            assert_eq!(text_of(&*model, &[]).await, "click 640 400\n");
         }
         let sent = sent(&server);
         assert!(sent[0] != sent[1] && sent[1] == sent[2]);

@@ -16,7 +16,6 @@
   <a href="#install"><img src="https://img.shields.io/badge/notarized-by%20Apple-555" alt="Appleの公証済み"></a>
   <a href="../../ARCHITECTURE.md"><img src="https://img.shields.io/badge/written%20in-Rust-555" alt="Rustで書かれています"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/github/license/manurueda/dardo?label=licence&color=555" alt="MITライセンス"></a>
-  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
 <p align="center">
@@ -289,20 +288,20 @@ Claude CodeにDardoを追加していたら、`claude mcp remove dardo --scope u
 
 `~/.config/dardo/config.toml`というファイルを作ります。
 
-```toml
-provider = "chatgpt:default"
-live_provider = "off"
-stt = "parakeet:ultra"
+```sh
+alias dardo=/Applications/Dardo.app/Contents/MacOS/Dardo
+dardo key openai
+dardo use openai
 ```
 
 `provider`が考えます。`live_provider`は、Claude以外のモデルでは必ずoffにします。`stt`は、話した言葉を文字にします。この`parakeet:ultra`が知っているのはヨーロッパの25の言語で、日本語は入っていません。日本語で話すなら、`stt`の行は書かないでください。そうすれば、いつものCohere Transcribe Nanoが聞き取ります。
 
-| お持ちのもの | `provider` | 必要なもの |
+| お持ちのもの | `dardo use` | 必要なもの |
 |---|---|---|
-| Claudeのプラン | `claude-code:claude-sonnet-5-6` | [Claude Code](https://code.claude.com)。アプリが取ってきます |
-| ChatGPTのプラン | `chatgpt:default` | [Codex CLI](https://github.com/openai/codex)。サインインしておきます |
-| 自前のモデル | `ollama:`, `lmstudio:`, `vllm:`, `openai-compatible:` | 画像を見られるモデル |
-| APIキー | `openai:`, `anthropic:`, `gemini:`, `openrouter:`, `deepseek:`, `vercel:` | `dardo serve`。アプリなしの、頭脳だけのものです。アプリはキーを受け付けません |
+| Claudeのプラン | `claude-code` | [Claude Code](https://code.claude.com)。アプリが取ってきます |
+| ChatGPTのプラン | `chatgpt` | [Codex CLI](https://github.com/openai/codex)。サインインしておきます |
+| 自前のモデル | `ollama`, `lmstudio`, `vllm`, `openai-compatible` … | 画像を見られるモデル |
+| APIキー | `openai`, `anthropic`, `gemini`, `xai`, `mistral`, `openrouter` … | `dardo serve`。アプリなしの、頭脳だけのものです。アプリはキーを受け付けません |
 
 ずっと聞いている状態を、アプリでは**Live**と呼びます。`off`のときは、Controlキーを2回押し、2回目は話し終わるまで押したままにします。
 

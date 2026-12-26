@@ -5,7 +5,10 @@
 //! (the model it runs with and `allowed_*` in the settings) and what stays on
 //! this computer. Anything else is refused by name, never swapped for another.
 
+use dardo_providers::{Provider, find, ollama};
+
 use crate::config::{Config, is_loopback_url, split_spec};
+use crate::online::Online;
 
 /// What a spec is picked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,28 +45,26 @@ const OFFLINE_SPEECH: [&str; 2] = ["fake", OFF];
 const WHISPER_SERVER: &str = "whisper-local";
 /// Speech models the brain runs itself (`brain/speech`).
 pub const ON_DEVICE_SPEECH: [&str; 4] = ["parakeet", "canary", "cohere", "whisper"];
-/// Servers the user runs: local when their address is this computer's, but for
-/// the models of Ollama's cloud.
-const SELF_HOSTED: [&str; 5] = ["openai-compatible", "ollama", "lmstudio", "vllm", "nemotron"];
+/// A server of the user's that only judges.
+const NEMOTRON: &str = "nemotron";
 /// Where the Nemotron server listens when the settings do not say.
 pub const NEMOTRON_DEFAULT_URL: &str = "http://127.0.0.1:8000/v1";
-/// Vendors that hand the request to another company, named in the model id.
-const ROUTERS: [&str; 2] = ["openrouter", "vercel"];
 const MAX_SPEC: usize = 256;
 
-/// Ollama runs these in its own cloud, although the Ollama on this computer is
-/// asked for them: `gemma4:cloud`, `gpt-oss:120b-cloud`.
-pub fn in_ollamas_cloud(model: &str) -> bool {
-    let tag = model.rsplit_once(':').map(|(_, tag)| tag.to_ascii_lowercase());
-    tag.is_some_and(|tag| tag.ends_with("cloud"))
-}
-
+/// A server of the user's is local when its address is this computer's, but for
+/// the models of Ollama's cloud, and unless it hands on what it gets.
 fn on_this_computer(config: &Config, vendor: &str, model: &str) -> bool {
-    if in_ollamas_cloud(model) {
+    let theirs = find(vendor).filter(|provider| provider.is_their_own() && !provider.passes_on);
+    let id = match theirs {
+        Some(provider) => provider.id,
+        None if vendor == NEMOTRON => NEMOTRON,
+        None => return false,
+    };
+    if ollama::in_its_cloud(model) {
         return false;
     }
-    match config.base_url(vendor) {
-        Ok(url) if url.is_empty() && vendor == "nemotron" => is_loopback_url(NEMOTRON_DEFAULT_URL),
+    match config.base_url(id) {
+        Ok(url) if url.is_empty() && id == NEMOTRON => is_loopback_url(NEMOTRON_DEFAULT_URL),
         Ok(url) => is_loopback_url(&url),
         Err(_) => false,
     }
@@ -82,7 +83,7 @@ pub fn is_local(job: Job, spec: &str, config: &Config) -> bool {
     } else if vendor == "fake" {
         return true;
     }
-    SELF_HOSTED.contains(&vendor.as_str()) && on_this_computer(config, &vendor, rest)
+    on_this_computer(config, &vendor, rest)
 }
 
 /// True when this speech-to-text keeps the voice on this computer.
@@ -109,9 +110,25 @@ fn recognizes_here(vendor: &str) -> bool {
 }
 
 /// The live model gets what the user says in words, which are written down on
-/// this computer, and never their voice.
+/// this computer, and never their voice. Whoever thinks can do that. The others are
+/// services that hear by themselves, or nobody.
 pub fn gets_words(live: &str) -> bool {
-    split_spec(live).0 == "claude-code"
+    let (vendor, model) = split_spec(live);
+    let Some(provider) = find(&vendor) else {
+        return false;
+    };
+    // Both have models that hear, too, and those are the ones for Live.
+    let hears = matches!(provider.id, "openai" | "gemini")
+        && (model.is_empty() || ["realtime", "live"].iter().any(|word| model.contains(word)));
+    provider.can_talk() && !hears
+}
+
+/// The internet that this model waits for. One on this computer needs none.
+pub fn online_for(spec: &str, config: &Config) -> Online {
+    match is_local(Job::Planner, spec, config) {
+        true => Online::default(),
+        false => config.online.clone(),
+    }
 }
 
 /// No model runs Live.
@@ -159,12 +176,18 @@ pub fn service(spec: &str) -> Vec<String> {
             let inner = if rest.contains(':') { service(rest) } else { vec![] };
             std::iter::once(outer).chain(inner).collect()
         }
-        v if ROUTERS.contains(&v) => {
+        // To another company, which the name of the model tells.
+        id if find(id).is_some_and(|provider| provider.passes_on) => {
             let company = rest.split('/').next().unwrap_or(rest).trim().to_lowercase();
-            vec![vendor, company]
+            vec![id_of(vendor), company]
         }
-        _ => vec![vendor],
+        _ => vec![id_of(vendor)],
     }
+}
+
+/// One provider has one name here, whichever of its names somebody wrote.
+fn id_of(vendor: String) -> String {
+    find(&vendor).map_or(vendor, |Provider { id, .. }| id.to_string())
 }
 
 fn allows(allowed: &str, spec: &str) -> bool {
@@ -173,7 +196,8 @@ fn allows(allowed: &str, spec: &str) -> bool {
     }
     let (vendor, model) = split_spec(spec);
     let (allowed_vendor, allowed_model) = split_spec(allowed);
-    !allowed_vendor.is_empty() && vendor == allowed_vendor && (allowed_model.is_empty() || model == allowed_model)
+    let is_the_same = !allowed_vendor.is_empty() && id_of(vendor) == id_of(allowed_vendor);
+    is_the_same && (allowed_model.is_empty() || model == allowed_model)
 }
 
 /// `spec` when the user configured it or it stays on this computer.
@@ -231,6 +255,7 @@ mod tests {
         assert!(check(Job::Decider, "gemini:anything", &c).is_err());
         c.allowed_deciders = vec!["*".into()];
         assert!(check(Job::Decider, "gemini:anything", &c).is_ok());
+        assert!(check(Job::Planner, "google:anything", &c).is_ok(), "it is the same one");
         assert!(check(Job::Planner, " ", &c).is_err());
         assert!(check(Job::Planner, &"x".repeat(300), &c).is_err());
     }
@@ -244,6 +269,9 @@ mod tests {
         assert!(!is_local(Job::Decider, "structured:ollama:llava", &c));
         assert!(is_local(Job::Decider, "structured:vllm:x", &c));
         assert!(is_local(Job::Decider, "nemotron", &c));
+        assert!(is_local(Job::Planner, "llama.cpp:x", &c));
+        assert!(!is_local(Job::Planner, "litellm:x", &c), "it hands on what it gets");
+        assert!(!is_local(Job::Planner, "openai:x", &c));
     }
 
     #[test]
@@ -301,6 +329,28 @@ mod tests {
     }
 
     #[test]
+    fn whoever_thinks_reads_what_they_say_and_the_others_hear_it() {
+        for (live, reads) in [
+            ("claude-code:claude-opus-5-6", true),
+            ("claude-code:", true),
+            ("chatgpt", true),
+            ("openai:gpt-6-luna", true),
+            ("Google:gemini-helium", true),
+            ("ollama:qwen3-vl:4b", true),
+            ("openai:gpt-realtime-2.1", false),
+            ("openai", false),
+            ("gemini:gemini-live-1", false),
+            ("gemini-live:x", false),
+            ("qwen", false),
+            ("gemini-computer-use:x", false),
+            ("off", false),
+            ("nonsense:x", false),
+        ] {
+            assert_eq!(gets_words(live), reads, "{live}");
+        }
+    }
+
+    #[test]
     fn the_voice_stays_when_the_user_picked_that() {
         let mut c = Config::default();
         assert!(hears_here(&c) && !voice_stays_local(&c), "it is only the default");
@@ -322,6 +372,8 @@ mod tests {
         );
         assert_eq!(service("structured:openrouter:x/y"), ["structured", "openrouter", "x"]);
         assert_eq!(service("typesafe:model"), ["jev"]);
+        assert_eq!(service("grok:grok-4.7"), service("xai:other"));
+        assert_ne!(service("litellm:a/x"), service("litellm:b/x"));
     }
 
     #[test]

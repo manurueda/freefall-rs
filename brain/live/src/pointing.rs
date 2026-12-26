@@ -18,7 +18,6 @@ pub async fn point_at(model: &dyn Model, target: &str, frame: &Rc<Frame>) -> Res
     let timing = StreamTiming::start();
     let turn = Turn {
         messages: &messages,
-        images: std::slice::from_ref(frame),
         max_tokens: MAX_TOKENS,
         timing: &timing,
     };
@@ -36,7 +35,7 @@ pub async fn point_at(model: &dyn Model, target: &str, frame: &Rc<Frame>) -> Res
     Ok(point_in(lines.end()))
 }
 
-fn question(target: &str, frame: &Frame, space: Space) -> [Message; 2] {
+fn question(target: &str, frame: &Rc<Frame>, space: Space) -> [Message; 2] {
     let units = match space {
         Space::Norm1000 => format!("on a 0-{GRID} grid (0 0 top-left, {GRID} {GRID} bottom-right)"),
         Space::Pixels => format!(
@@ -53,7 +52,7 @@ fn question(target: &str, frame: &Frame, space: Space) -> [Message; 2] {
             Role::System,
             "You are a GUI grounding model. Output one command line only.",
         ),
-        Message::new(Role::User, ask),
+        Message::new(Role::User, ask).showing(std::slice::from_ref(frame)),
     ]
 }
 

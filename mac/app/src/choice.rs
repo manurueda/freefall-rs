@@ -87,6 +87,9 @@ mod tests {
         let (_home, env) = user("");
         let config = settled(&model(claude), &env);
         assert_eq!((&*config.provider, &*config.live_provider), (claude, claude));
+        let (_home, env) = user("provider = 'ollama:qwen3-vl:4b'");
+        let config = settled(&Choice::default(), &env);
+        assert_eq!(config.live_provider, "ollama:qwen3-vl:4b", "they talk with it, too");
         let (_home, env) = user("provider = 'ollama:qwen3-vl:4b'\nlive_provider = 'claude-code:claude-haiku-5-5'");
         let config = settled(&Choice::default(), &env);
         assert_eq!(config.provider, "ollama:qwen3-vl:4b");

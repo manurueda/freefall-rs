@@ -45,7 +45,7 @@ may run, and checks what came of it.
    user's own is what it stands for: they said "when I say mail, open Gmail", and
    whoever reads "mail" from then on reads "open Gmail". Only the record keeps the
    word that they said.
-3. In Live, and for what is asked in Drive, `live` lets Claude Code write the
+3. In Live, and for what is asked in Drive, `live` lets the model write the
    whole way at once, a line for each step: `open "Notes"`, `press cmd+n`,
    `type "Laura"`. What is not on the screen yet goes by its words, as in
    `click @"New note"`, and is looked for once the screen stands still. What was
@@ -82,17 +82,20 @@ may run, and checks what came of it.
    wait for it. One process of Claude Code takes 24 turns; the next one starts
    before that, so nobody waits for it. It reads the last of the conversation
    whole, and of what was before that what they said and were told, a line each
-   (`history.rs` in `brain/live`).
+   (`history.rs` in `brain/live`). Other models keep nothing: all that was said goes
+   with each question, and after three screenshots they begin anew in the same way
+   (`talk.rs` in `brain/models`).
 4. A long job that Live hands over goes the same way, beside the conversation.
-   Other models and other modes are for `planner`. Before each step it shows the
-   model the newest picture and a list of what can be pressed in it. When the
-   model says `done`, another question with a new picture finds out whether it
-   worked. Here and in Live a model that did not get through three replies in a row
-   hears that it has to take another way. Six end it, and the user reads what was in
-   the way (`obstacles.rs`). A reply of which a part got through counts as a quarter
-   of one, and a no of the user as none. One that waits for something, such as a film
-   that is being made, looks again once it has waited as long again, and each minute
-   in the end. After half an hour it gives up (`waiting.rs` in `brain/live`).
+   Other modes, and a model that was made for computers, are for `planner`. Before
+   each step it shows the model the newest picture and a list of what can be
+   pressed in it. When the model says `done`, another question with a new picture
+   finds out whether it worked. Here and in Live a model that did not get through
+   three replies in a row hears that it has to take another way. Six end it, and
+   the user reads what was in the way (`obstacles.rs`). A reply of which a part
+   got through counts as a quarter of one, and a no of the user as none. One that
+   waits for something, such as a film that is being made, looks again once it has
+   waited as long again, and each minute in the end. After half an hour it gives
+   up (`waiting.rs` in `brain/live`).
 5. `gate` lets a line pass, announces it, asks the user or refuses it. Nothing
    runs around it. What the user asked for in their own words passes. What else
    sends, deletes or closes is announced, and runs unless they stop it. After a
@@ -207,8 +210,6 @@ When the user says several things, or something happens meanwhile, `live.rs` in
   More than that is a new request, and the line does not run. To money "sí" is
   nothing: it takes "sí, paga" (`says_to_pay` in `brain/gate`). Whoever says less gets
   the question once more with what to say in front, under the same number.
-- "Escape" alone is a no to a line that waits, and nothing is pressed. Where none waits it
-  is the key (`says_escape` in `brain/gate`).
 - To what only they can do, "ya está" and "sí" say that it is done, and "déjalo" that it
   stays as it is. "Vale, voy" is said before one does it: it goes on waiting. Their mouse
   and their keys stop nothing meanwhile. While they talk about it nothing runs, for there
@@ -346,7 +347,7 @@ A crate uses only those below it.
 | `cli` | The command `dardo`, and the only place that picks who thinks, judges and hears |
 | `server` | A session with an app: one task at a time, whoever asked for it |
 | `realtime` | A conversation with a service that hears, sees and speaks: Gemini, OpenAI, Qwen |
-| `live` | Claude Code, kept running, writes the whole way to what the user wants: in Live, and for one request |
+| `live` | A model writes the whole way to what the user wants: in Live, and for one request |
 | `data` | The files of the user: notes about apps, logs, the record of what they asked for and what in it did not work, the tokens of today and what they would cost, their voice if they want it recorded |
 | `planner` | A task, from what the user asked to what happened |
 | `instant` | The phrases that need no model, how people ask for a button by its name, and the shortcuts that the user says for something longer |
@@ -355,7 +356,9 @@ A crate uses only those below it.
 | `speech` | From sound to words, on this computer or with a service |
 | `gate` | Allow, ask or deny a line. One agent acts at a time, and a picture shows only what it may |
 | `http` | The one HTTP client: limits, streams, errors without secrets |
+| `vault` | The safe place that a system has for passwords, for the keys that the user gave Dardo: Keychain, Credential Manager, a keyring |
 | `kernel` | What everybody shares: settings, the clock, private files, what must not be shown, what a request costs, and the traits a part asks for |
+| `providers` | Who offers models that Dardo can use, what each one needs, and what it can: a row for each. Why one of them cannot think now, and whose plans Dardo does not use |
 | `lines` | The lines a model writes, the names of keys, what nearly every app writes on its buttons, the list of elements |
 | `picture` | Pictures of a screen: made, cut, compared, encoded |
 | `text` | What is a letter, a space or the same letter, for whatever must be safe; the languages that Dardo hears, which of them somebody talks in, and how they say stop, yes and no in each |

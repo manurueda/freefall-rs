@@ -124,6 +124,10 @@ impl App {
                 self.thinker = Some(thinker);
                 self.let_programs_ask();
                 self.look_at_models();
+                // They have them in front of them, and one has another address or key.
+                if !self.view.offers.is_empty() {
+                    self.look_at_offers();
+                }
                 self.look_at_what_it_knows();
                 self.read_orders();
             }
@@ -179,7 +183,7 @@ impl App {
         let provider = self.not_ready().and_then(|provider| {
             let short = texts.notices.not_ready(&provider.name);
             Some(Problem {
-                notice: Notice::new(&short, provider.problem.as_ref()?),
+                notice: Notice::new(&short, provider.problem.as_ref()?.told(texts)),
                 fix: Fix::Models,
             })
         });

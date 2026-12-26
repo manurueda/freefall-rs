@@ -485,19 +485,22 @@ dependencies = [
 
 [[package]]
 name = "dardo"
-version = "0.5.0"
+version = "0.4.89"
 dependencies = [
  "dardo-data",
  "dardo-decide",
  "dardo-http",
  "dardo-kernel",
+ "dardo-language",
  "dardo-live",
  "dardo-models",
  "dardo-planner",
  "dardo-protocol",
+ "dardo-providers",
  "dardo-realtime",
  "dardo-server",
  "dardo-speech",
+ "dardo-vault",
  "futures-util",
  "libc",
  "serde_json",
@@ -520,6 +523,7 @@ dependencies = [
  "dardo-language",
  "dardo-lines",
  "dardo-protocol",
+ "dardo-providers",
  "dardo-stage",
  "dardo-system",
  "dardo-text",
@@ -692,6 +696,7 @@ version = "0.0.0"
 dependencies = [
  "dardo-language",
  "dardo-protocol",
+ "dardo-providers",
  "dardo-text",
  "futures-util",
  "serde",
@@ -721,7 +726,7 @@ dependencies = [
 
 [[package]]
 name = "dardo-linux"
-version = "0.5.0"
+version = "0.4.89"
 dependencies = [
  "dardo",
  "dardo-console",
@@ -758,7 +763,7 @@ dependencies = [
 
 [[package]]
 name = "dardo-mac"
-version = "0.5.0"
+version = "0.4.89"
 dependencies = [
  "dardo",
  "dardo-app",
@@ -771,6 +776,7 @@ dependencies = [
  "dardo-models",
  "dardo-picture",
  "dardo-protocol",
+ "dardo-providers",
  "dardo-server",
  "dardo-speech",
  "dardo-stage",
@@ -796,6 +802,8 @@ dependencies = [
  "dardo-kernel",
  "dardo-language",
  "dardo-lines",
+ "dardo-picture",
+ "dardo-providers",
  "dardo-text",
  "futures-util",
  "regex",
@@ -839,6 +847,13 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "dardo-providers"
+version = "0.0.0"
+dependencies = [
+ "dardo-language",
 ]
 
 [[package]]
@@ -886,6 +901,7 @@ dependencies = [
  "dardo-picture",
  "dardo-planner",
  "dardo-protocol",
+ "dardo-providers",
  "dardo-speech",
  "dardo-text",
  "futures-util",
@@ -1029,6 +1045,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dardo-vault"
+version = "0.0.0"
+dependencies = [
+ "dardo-kernel",
+ "dardo-providers",
+ "security-framework",
+ "serde",
+ "windows",
+ "zbus",
+]
+
+[[package]]
 name = "dardo-voice"
 version = "0.0.0"
 dependencies = [
@@ -1055,7 +1083,7 @@ dependencies = [
 
 [[package]]
 name = "dardo-windows"
-version = "0.5.0"
+version = "0.4.89"
 dependencies = [
  "dardo-console",
  "dardo-lines",

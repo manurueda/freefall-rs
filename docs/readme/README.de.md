@@ -16,7 +16,6 @@
   <a href="#install"><img src="https://img.shields.io/badge/notarized-by%20Apple-555" alt="Von Apple beglaubigt"></a>
   <a href="../../ARCHITECTURE.md"><img src="https://img.shields.io/badge/written%20in-Rust-555" alt="In Rust geschrieben"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/github/license/manurueda/dardo?label=licence&color=555" alt="MIT-Lizenz"></a>
-  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
 <p align="center">
@@ -289,20 +288,20 @@ Das Denken übernimmt Claude Code mit Sonnet 5.6, und Cohere Transcribe Nano sch
 
 Leg die Datei `~/.config/dardo/config.toml` an:
 
-```toml
-provider = "chatgpt:default"
-live_provider = "off"
-stt = "parakeet:ultra"
+```sh
+alias dardo=/Applications/Dardo.app/Contents/MacOS/Dardo
+dardo key openai
+dardo use openai
 ```
 
 `provider` denkt. `live_provider` muss bei jedem Modell außer Claude auf `off` stehen. `stt` schreibt mit, was du sagst, in 25 Sprachen.
 
-| Du hast | `provider` | Du brauchst |
+| Du hast | `dardo use` | Du brauchst |
 |---|---|---|
-| Ein Claude-Abo | `claude-code:claude-sonnet-5-6` | [Claude Code](https://code.claude.com), das die App für dich holt |
-| Ein ChatGPT-Abo | `chatgpt:default` | [Codex CLI](https://github.com/openai/codex), mit angemeldetem Konto |
-| Ein eigenes Modell | `ollama:`, `lmstudio:`, `vllm:`, `openai-compatible:` | Ein Modell, das Bilder sieht |
-| Einen API-Schlüssel | `openai:`, `anthropic:`, `gemini:`, `openrouter:`, `deepseek:`, `vercel:` | `dardo serve`, das Gehirn ohne die App. Die App nimmt keine Schlüssel |
+| Ein Claude-Abo | `claude-code` | [Claude Code](https://code.claude.com), das die App für dich holt |
+| Ein ChatGPT-Abo | `chatgpt` | [Codex CLI](https://github.com/openai/codex), mit angemeldetem Konto |
+| Ein eigenes Modell | `ollama`, `lmstudio`, `vllm`, `openai-compatible` … | Ein Modell, das Bilder sieht |
+| Einen API-Schlüssel | `openai`, `anthropic`, `gemini`, `xai`, `mistral`, `openrouter` … | `dardo serve`, das Gehirn ohne die App. Die App nimmt keine Schlüssel |
 
 Das ständige Zuhören heißt in der App **Live**. Mit `off` drückst du zweimal Control und hältst die Taste, solange du redest.
 

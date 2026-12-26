@@ -4,18 +4,20 @@ use std::fmt::Display;
 use std::future::ready;
 
 use dardo_http::Http;
-use dardo_kernel::config::{key_vendor, split_spec};
+use dardo_kernel::config::{MissingKey, key_vendor, split_spec};
 use dardo_kernel::{Config, egress};
-use dardo_models::accounts::{Plan, Report};
+use dardo_models::accounts::{self, Plan, Report};
 use dardo_models::first_model;
-use dardo_models::servers::{self, Server};
+use dardo_models::offers::look;
+use dardo_providers::{At, Found, NoList, Provider, Speaks, Start};
 use dardo_speech::{HOW_TO_GET_ONE, MODELS, ServerState, Store, WhisperServer, find};
 
 /// For whoever just installed Dardo.
-const NO_OTHER: &str = "No other model is ready either. Pick one (README: Models) and name it with --provider: set \
-                        OPENROUTER_API_KEY (one key, many models), start Ollama (ollama serve) with a model that takes \
-                        images, or use a plan you have: install the Codex CLI, run codex login, then --provider \
-                        chatgpt:, or install Claude Code, run claude once, then --provider claude-code:.";
+const NO_OTHER: &str = "No other model is ready either. dardo models tells who can think for Dardo (README: Models). \
+                        One key for many models: dardo key openrouter, then dardo use openrouter. A model on this \
+                        computer: start Ollama (ollama serve) with one that takes images, then dardo use ollama. A \
+                        plan you have: install Claude Code and run claude once, then dardo use claude-code, or \
+                        install the Codex CLI and run codex login, then dardo use chatgpt.";
 const THE_APP: &str =
     "Using the app instead? It needs no key: it gets Claude Code for you and works on your Claude plan.";
 
@@ -82,6 +84,25 @@ impl From<&Plan> for Access {
     }
 }
 
+/// One model, whichever the settings name. The programs of the plans are asked only
+/// for one of theirs.
+pub async fn access_to(spec: &str, config: &Config, http: &Http) -> Access {
+    if let Err(why) = dardo_models::make(spec, config, http) {
+        return Access::wrong(why);
+    }
+    let provider = dardo_providers::find(&split_spec(spec).0);
+    let accounts = match provider.is_some_and(Provider::is_a_plan) {
+        true => accounts::check(config).await,
+        false => Report::default(),
+    };
+    let computer = Computer {
+        config,
+        http,
+        accounts: &accounts,
+    };
+    computer.model(spec).await
+}
+
 /// This computer, seen with the settings of the user.
 pub struct Computer<'a> {
     pub config: &'a Config,
@@ -100,8 +121,10 @@ impl Computer<'_> {
         if access.problem.is_none() {
             return access;
         }
-        match first_model::pick(self.config, self.http, ready(self.accounts.plans())).await {
-            Some(spec) => access.or(&format!("Or use a model that is ready: --provider {spec}")),
+        let other = first_model::pick(self.config, self.http, ready(self.accounts.plans())).await;
+        // It goes by whose keys are there, and the system may keep one to itself.
+        match other.filter(|spec| self.config.missing_key(spec).is_none()) {
+            Some(spec) => access.or(&format!("Or use a model that is ready: dardo use {spec}")),
             None => access.or(&no_other()),
         }
     }
@@ -166,7 +189,8 @@ impl Computer<'_> {
         if !gets_words && egress::voice_stays_local(config) {
             let stt = &config.stt;
             access = Access::wrong(format!(
-                "{stt} keeps your voice on this computer, so only claude-code: can run Live"
+                "{stt} keeps your voice on this computer, so only a model that reads can run Live, such as {}",
+                config.provider
             ));
         } else if gets_words && access.problem.is_none() && store.ready(&[], "").is_none() {
             let needs = format!("needs a speech model on this computer. {HOW_TO_GET_ONE}");
@@ -182,14 +206,18 @@ impl Computer<'_> {
     }
 
     /// A model that plans, answers small questions or talks.
-    async fn model(&self, spec: &str) -> Access {
-        let (vendor, _) = split_spec(spec);
-        if let Some(server) = servers::of(&vendor) {
-            return self.server(server).await;
-        }
-        match &vendor[..] {
-            "chatgpt" | "codex" => Access::from(&self.accounts.chatgpt),
-            "claude-code" => Access::from(&self.accounts.claude),
+    pub async fn model(&self, spec: &str) -> Access {
+        let (vendor, model) = split_spec(spec);
+        let Some(provider) = dardo_providers::find(&vendor) else {
+            return self.key(spec);
+        };
+        match (provider.at, provider.speaks) {
+            (At::Own { start, .. }, _) => {
+                let found = look(provider, self.config, self.http).await;
+                server(provider, start, model, &found)
+            }
+            (_, Speaks::Codex) => Access::from(&self.accounts.chatgpt),
+            (_, Speaks::ClaudeCode) => Access::from(&self.accounts.claude),
             _ => self.key(spec),
         }
     }
@@ -198,33 +226,32 @@ impl Computer<'_> {
         let Some(vendor) = key_vendor(spec) else {
             return Access::ready("needs no key");
         };
-        if let Some(name) = self.config.api_key_source(&vendor) {
-            return Access::ready(format!("key found in ${name}"));
+        let config = self.config;
+        match (config.key_of(&vendor), config.key_place(&vendor)) {
+            (Ok(_), Some(place)) => Access::ready(format!("key found in {place}")),
+            (Err(MissingKey { kept: Some(why), .. }), Some(place)) => Access::stopped(
+                format!("key kept in {place}"),
+                format!("needs its key, and {place} does not hand it out: {why}"),
+            ),
+            // One may have a place, and be gone from there when it is read.
+            _ => self.no_key(&vendor),
         }
-        let names = self.config.key_envs.get(&vendor).cloned();
-        let names = names.unwrap_or_else(|| vec![format!("the {vendor} key")]);
-        // The first is the usual one.
-        let name = &names[0];
-        Access::stopped(
-            format!("key missing ({})", names.join(" | ")),
-            format!("needs {name}, which is not set. Set {name} in your environment."),
-        )
     }
 
-    async fn server(&self, server: &Server) -> Access {
-        let found = server.look(self.config, self.http).await;
-        let (Server { name, start, .. }, address) = (server, &found.address);
-        let state = match &found.models {
-            Ok(models) => format!("reachable at {address} ({} models)", models.len()),
-            Err(why) => format!("{why} ({address})"),
+    fn no_key(&self, vendor: &str) -> Access {
+        let Some(names) = self.config.key_envs.get(vendor) else {
+            return Access::stopped(
+                format!("key missing (the {vendor} key)"),
+                format!("needs the {vendor} key, and Dardo knows nobody of that name."),
+            );
         };
-        if found.can_think() {
-            return Access::ready(state);
+        // The first is the usual one.
+        let or_set = names.first().map(|name| format!(", or set {name}")).unwrap_or_default();
+        let mut problem = format!("needs a key. Type dardo key {vendor}{or_set} in your environment.");
+        if let Some(why) = self.config.no_saved_keys() {
+            problem += &format!(" Nobody can see whether you saved one: {why}");
         }
-        let problem = format!(
-            "runs on {name}, which is not serving any model at {address}. Start it ({start}) and load a model."
-        );
-        Access::stopped(state, problem)
+        Access::stopped(format!("key missing ({})", names.join(" | ")), problem)
     }
 
     async fn whisper_server(&self, model: &str) -> Access {
@@ -250,9 +277,58 @@ impl Computer<'_> {
     }
 }
 
+/// A server that the user runs, by what was found there.
+fn server(server: &Provider, start: Start, model: &str, found: &Found) -> Access {
+    let (id, name, address) = (server.id, server.name, &found.address);
+    let state = match &found.models {
+        Ok(models) if found.can_think() && !has(found, model) => {
+            // Some answer to any name, so that is nothing to fix.
+            format!(
+                "reachable at {address} ({}, none is called {model})",
+                so_many(models.len())
+            )
+        }
+        Ok(models) => format!("reachable at {address} ({})", so_many(models.len())),
+        Err(why) => format!("{why} ({address})"),
+    };
+    let problem = match &found.models {
+        Ok(_) if found.can_think() => return Access::ready(state),
+        Err(NoList::Address(why)) => return Access::wrong(why),
+        Err(NoList::Key { .. }) => {
+            format!("runs on {name}, which wants a key, or another one than it got. Type dardo key {id}.")
+        }
+        Err(NoList::Status(404 | 405) | NoList::Other) => format!(
+            "runs on {name}, but what answers at {address} has no list of models. Most addresses end in /v1. If yours \
+             is right, dardo doctor --ping says whether it works all the same."
+        ),
+        Ok(_) | Err(NoList::Nobody | NoList::Status(_)) => {
+            let start = match start {
+                Start::Command(command) => format!(" ({command})"),
+                Start::InItsWindow | Start::Unknown => String::new(),
+            };
+            format!("runs on {name}, which is not serving any model at {address}. Start it{start} and load a model.")
+        }
+    };
+    Access::stopped(state, problem)
+}
+
+pub fn so_many(models: usize) -> String {
+    match models {
+        0 => "no model".into(),
+        1 => "1 model".into(),
+        many => format!("{many} models"),
+    }
+}
+
+/// Ollama writes the usual version of a model behind its name.
+fn has(found: &Found, model: &str) -> bool {
+    let is_it = |name: &str| name == model || name.strip_suffix(":latest") == Some(model);
+    model.is_empty() || found.names().any(is_it)
+}
+
 #[cfg(test)]
 pub mod testing {
-    use dardo_models::accounts::SignIn;
+    use dardo_providers::SignIn;
 
     use super::*;
 
@@ -290,8 +366,11 @@ pub mod testing {
 mod tests {
     #[cfg(feature = "speech-models")]
     use std::fs::{self, File};
+    use std::sync::Arc;
 
     use dardo_http::testing::{Answer, StubServer};
+    use dardo_kernel::testing::MemoryVault;
+    use dardo_kernel::vault::Vault;
 
     use super::testing::{accounts, config};
     use super::*;
@@ -339,8 +418,8 @@ mod tests {
             (
                 "claude:claude-x",
                 "key missing (ANTHROPIC_API_KEY | CLAUDE_API_KEY)",
-                "needs ANTHROPIC_API_KEY, which is not set. Set ANTHROPIC_API_KEY in your environment. Or use a model \
-                 that is ready: --provider openai:gpt-6-luna",
+                "needs a key. Type dardo key anthropic, or set ANTHROPIC_API_KEY in your environment. Or use a model \
+                 that is ready: dardo use openai:gpt-6-luna",
             ),
             ("chatgpt:", "Codex CLI at /bin/x, signed in", ""),
             (
@@ -360,12 +439,81 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_key_may_be_where_the_user_saved_it() {
+        let saved = || MemoryVault::with(&[("groq", "gsk-never-shown")]);
+        let is_locked = "needs its key, and the test's memory does not hand it out: It is locked.";
+        let nobody_knows = "needs a key. Type dardo key xai, or set XAI_API_KEY in your environment. Nobody can see \
+                            whether you saved one: There is no keyring here. ";
+        for (spec, vault, state, problem) in [
+            ("groq:m", saved(), "key found in the test's memory", ""),
+            (
+                "groq:m",
+                saved().locked("It is locked."),
+                "key kept in the test's memory",
+                is_locked,
+            ),
+            (
+                "xai:m",
+                MemoryVault::missing(),
+                "key missing (XAI_API_KEY)",
+                nobody_knows,
+            ),
+        ] {
+            let mut config = config(&[]);
+            config.env = config.env.with_vault(Arc::new(vault));
+            config.provider = spec.into();
+            let access = found(config, (false, false), async |computer| computer.planner().await).await;
+            check(&access, state, problem);
+        }
+    }
+
+    /// Who else could think is known by the names of the saved keys alone.
+    #[tokio::test]
+    async fn whose_key_the_system_keeps_to_itself_is_not_ready_either() {
+        for (is_locked, end) in [
+            (
+                false,
+                "Or use a model that is ready: dardo use groq:qwen/qwen3.8-27b".to_owned(),
+            ),
+            (true, no_other()),
+        ] {
+            let saved = MemoryVault::with(&[("groq", "gsk-never-shown")]);
+            let vault = if is_locked {
+                saved.locked("It is locked.")
+            } else {
+                saved
+            };
+            let mut config = config(&[]);
+            config.env = config.env.with_vault(Arc::new(vault));
+            config.provider = "mistral:m".into();
+            let access = found(config, (false, false), async |computer| computer.planner().await).await;
+            let problem = access.problem.unwrap();
+            assert!(
+                problem.starts_with("needs a key. ") && problem.ends_with(&end),
+                "{problem}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_key_that_is_gone_from_there_is_missing() {
+        let vault = Arc::new(MemoryVault::with(&[("groq", "gsk-never-shown")]));
+        let mut config = config(&[]);
+        config.env = config.env.with_vault(vault.clone());
+        assert!(config.key_place("groq").is_some());
+        vault.forget("groq").unwrap();
+        let access = found(config, (false, false), async |computer| computer.model("groq:m").await).await;
+        let problem = "needs a key. Type dardo key groq, or set GROQ_API_KEY in your environment.";
+        assert_eq!(access, Access::stopped("key missing (GROQ_API_KEY)", problem));
+    }
+
+    #[tokio::test]
     async fn a_server_of_the_users_has_to_list_a_model() {
         for (answer, said, works) in [
-            (Some(Answer::ok(MODELS)), "reachable at URL (1 models)", true),
+            (Some(Answer::ok(MODELS)), "reachable at URL (1 model)", true),
             (
                 Some(Answer::ok(r#"{"data": []}"#)),
-                "reachable at URL (0 models)",
+                "reachable at URL (no model)",
                 false,
             ),
             (None, "not running (URL)", false),
@@ -376,9 +524,45 @@ mod tests {
             let access = planner("vllm:m", &vars, (false, false)).await;
             let problem = format!(
                 "runs on vLLM, which is not serving any model at {url}. Start it (vllm serve <model>) and load a \
-                 model. Or use a model that is ready: --provider openai:gpt-6-luna"
+                 model. Or use a model that is ready: dardo use openai:gpt-6-luna"
             );
             check(&access, &said.replace("URL", &url), if works { "" } else { &problem });
+        }
+    }
+
+    #[tokio::test]
+    async fn a_server_that_answers_otherwise_says_what_that_means() {
+        for (answer, state, problem) in [
+            (
+                Answer::ok(r#"{"data": [{"id": "other"}, {"id": "more"}]}"#),
+                "reachable at URL (2 models, none is called m)",
+                "",
+            ),
+            (
+                Answer::ok(r#"{"data": [{"id": "m:latest"}]}"#),
+                "reachable at URL (1 model)",
+                "",
+            ),
+            (
+                Answer::status(401, "no"),
+                "asks for a key (URL)",
+                "runs on vLLM, which wants a key, or another one than it got. Type dardo key vllm.",
+            ),
+            (
+                Answer::status(404, "404 page not found"),
+                "HTTP 404 (URL)",
+                "runs on vLLM, but what answers at URL has no list of models. Most addresses end in /v1. ",
+            ),
+            (
+                Answer::ok("<html>"),
+                "unexpected response (URL)",
+                "runs on vLLM, but what answers at URL has no list of models.",
+            ),
+        ] {
+            let server = StubServer::start([answer]);
+            let url = server.url("/v1");
+            let access = planner("vllm:m", &[("DARDO_VLLM_BASE_URL", &url)], (true, true)).await;
+            check(&access, &state.replace("URL", &url), &problem.replace("URL", &url));
         }
     }
 
@@ -386,7 +570,7 @@ mod tests {
     async fn another_model_to_plan_with_is_one_that_works_here() {
         let ollama = StubServer::start([Answer::ok(r#"{"data": [{"id": "llama3:8b"}, {"id": "qwen3-vl:4b"}]}"#)]);
         let (nobody, ollama) = (StubServer::start([]).url("/v1"), ollama.url("/v1"));
-        let ready = "Or use a model that is ready: --provider ";
+        let ready = "Or use a model that is ready: dardo use ";
         for (key, at, signed_in, another) in [
             ("OPENAI_API_KEY", &nobody, (true, true), "openai:gpt-6-luna"),
             ("NO_KEY", &nobody, (true, true), "claude-code:claude-sonnet-5-6"),
@@ -426,7 +610,7 @@ mod tests {
     async fn push_to_talk_says_what_it_needs() {
         let away = ("DARDO_WHISPER_LOCAL_BASE_URL", "http://192.168.1.20:8178/v1");
         let no_key = format!(
-            "needs GEMINI_API_KEY, which is not set. Set GEMINI_API_KEY in your environment. Or keep the voice on this \
+            "needs a key. Type dardo key gemini, or set GEMINI_API_KEY in your environment. Or keep the voice on this \
              computer with a speech model. {HOW_TO_GET_ONE}"
         );
         for (stt, state, problem) in [
@@ -528,7 +712,7 @@ mod tests {
                 "openai:x",
                 true,
                 "key missing (OPENAI_API_KEY)",
-                "needs OPENAI_API_KEY, which is not set.",
+                "needs a key. Type dardo key openai, or set OPENAI_API_KEY in your environment.",
             ),
             (
                 "nonsense:x",
@@ -542,9 +726,10 @@ mod tests {
                 here,
                 true,
                 "cohere:transcribe-2-nano keeps your voice on this computer",
-                "cannot run: cohere:transcribe-2-nano keeps your voice on this computer, so only claude-code: can run \
-                 Live.",
+                "cannot run: cohere:transcribe-2-nano keeps your voice on this computer, so only a model that reads \
+                 can run Live, such as claude-code:claude-sonnet-5-6.",
             ),
+            ("gemini:x", here, true, "no speech model is on this computer", &no_model),
             (
                 "claude-code:",
                 here,

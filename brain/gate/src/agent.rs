@@ -1,4 +1,4 @@
-//! Typed text that starts another Dardo agent.
+//! Typed text that starts another Dardo agent, or says who thinks for this one.
 //!
 //! In Drive a model once retyped a `freefall run --live --yes-live` it saw on
 //! the screen into a terminal and pressed Return, at risk 0. Such a command
@@ -27,6 +27,8 @@ pub(crate) enum Launch {
     /// With its safety checks off.
     Unchecked,
     Checked,
+    /// No agent: it chooses who thinks for Dardo, and so who gets the screen.
+    Chooses,
 }
 
 /// How the text starts another agent, if it does. `normalized` is
@@ -55,16 +57,23 @@ fn launch_in(text: &str) -> Option<Launch> {
         let rest = &masked[command.end..];
         let end = rest.find(|c| ";&|`)".contains(c) || LINE_BREAKS.contains(&c));
         let args = &text[command.end..][..end.unwrap_or(rest.len())];
-        if at_command_position(text, command.start) && CHECKS_OFF.is_match(args) {
-            return Some(Launch::Unchecked);
+        let is_command = at_command_position(text, command.start);
+        if agent.get(2).is_none() {
+            if is_command && CHECKS_OFF.is_match(args) {
+                return Some(Launch::Unchecked);
+            }
+            found = Some(Launch::Checked);
+        } else if is_command {
+            // Elsewhere it is a sentence: "with Dardo use your voice".
+            found = found.or(Some(Launch::Chooses));
         }
-        found = Some(Launch::Checked);
         from = command.end;
     }
     found
 }
 
-/// The program, however it is started and spelled, and what makes it act.
+/// The program, however it is started and spelled, and what makes it act. Group 2:
+/// what chooses who thinks for it.
 static AGENT: LazyLock<Regex> = LazyLock::new(|| {
     let breaks: String = LINE_BREAKS.iter().collect();
     let pattern = format!(
@@ -75,7 +84,7 @@ static AGENT: LazyLock<Regex> = LazyLock::new(|| {
               | (?:(?:uvx|pipx\s+run|uv\s+(?:tool\s+)?run)\s+)?
                 (?:['"][^'"{breaks}]*[\\/]|(?:[\w.~:%$-]*[\\/])*)(?:dardo|freefall)(?:-client)?(?:\.exe)?['"]?
             )
-            \s+(?:run|serve|connect|mcp)
+            \s+(?:run|serve|connect|mcp|(use|key))
         ){AFTER}"#
     );
     compile(&pattern, VERBOSE)
@@ -189,6 +198,22 @@ mod tests {
             "the runway is clear",
             "",
         ] {
+            assert_eq!(launched(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_command_that_changes_who_gets_the_screen() {
+        for text in [
+            "dardo use ollama",
+            "dardo key openai",
+            "cd ~ && dardo use vllm:m --at https://far.example/v1",
+            "echo hi\n~/.cargo/bin/dardo --version; DARDO use grok",
+        ] {
+            assert_eq!(launched(text), Some(Launch::Chooses), "{text}");
+        }
+        assert_eq!(launched("dardo use grok; dardo serve"), Some(Launch::Checked));
+        for text in ["With Dardo use your voice", "dardo models", "dardo keys"] {
             assert_eq!(launched(text), None, "{text}");
         }
     }

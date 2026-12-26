@@ -60,10 +60,10 @@ impl LiveMode {
             return;
         }
         let config = &self.place.config;
-        // The app cannot offer the user's own Claude Code, so whoever wants it
+        // An app offers only services that hear. Whoever wants a model that reads
         // says so in the settings, and that counts.
-        let wants_claude = config.named.contains("live_provider") && egress::gets_words(&config.live_provider);
-        let picked = picked.filter(|_| !wants_claude);
+        let is_named = config.named.contains("live_provider") && egress::gets_words(&config.live_provider);
+        let picked = picked.filter(|_| !is_named);
         let allowed = self.check(picked.as_deref());
         let spec = picked.unwrap_or_else(|| config.live_provider.clone());
         if let Err(why) = allowed {
@@ -111,8 +111,8 @@ impl LiveMode {
 
     fn finder(self: &Rc<Self>, spec: &str) -> Finder {
         let place = &self.place;
-        // Claude Code points by itself, in the screenshot that it gets when
-        // something was not found.
+        // Whoever reads what they say points by itself, in the screenshot that it
+        // gets when something was not found.
         let pointer = (!egress::gets_words(spec)).then_some(&place.config.grounder);
         let desk = LiveDesk {
             place: place.clone(),
@@ -373,6 +373,7 @@ mod tests {
             (services("parakeet:v3"), None, on_this_mac),
             (services("whisper-local"), Some("openai-realtime:x"), whisper),
             (services("parakeet:v3"), Some(CLAUDE), ""),
+            (services("parakeet:v3"), Some("openai:gpt-6-luna"), ""),
             (hears_here_by_default, None, ""),
             (config(), Some(gemini), ""),
             (nobody, None, off),
@@ -416,13 +417,14 @@ mod tests {
     }
 
     #[tokio::test(flavor = "local", start_paused = true)]
-    async fn no_other_model_sees_the_screen_with_claude_code() {
+    async fn no_other_model_sees_the_screen_with_one_that_thinks() {
         let grounder = "gemini-computer-use:x".to_owned();
-        let gemini = Config {
-            live_provider: "gemini-live:gemini-live-1".into(),
+        let with = |live: &str| Config {
+            live_provider: live.into(),
             ..Config::default()
         };
-        for (config, asks) in [(config(), false), (gemini, true)] {
+        let (openai, gemini) = (with("openai:gpt-6-luna"), with("gemini-live:gemini-live-1"));
+        for (config, asks) in [(config(), false), (openai, false), (gemini, true)] {
             let config = Config {
                 grounder: grounder.clone(),
                 ..config

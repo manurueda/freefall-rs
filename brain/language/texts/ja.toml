@@ -1373,8 +1373,8 @@ slow_model = "このコンピュータで動くモデルは遅すぎます。も
 slow_model_on_linux = "このコンピュータで動くモデルは、このサイズのスクリーンショットには遅すぎます。Linuxのクライアントを--max-width 1280付きで起動して小さいスクリーンショットを送るか、もっと小さいモデルを選んでください。"
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "聞こえました。Claudeの返事が遅れています。"
+# en: I heard you. {who} is slow.
+slow = "聞こえました。{who}の返事が遅れています。"
 # en: No internet. I'll go on when it's back.
 offline = "インターネットにつながっていません。つながったら続けます。"
 # en: Stopped

@@ -1410,8 +1410,8 @@ slow_model = "Het model op deze computer is te traag: kies een kleiner model."
 slow_model_on_linux = "Het model op deze computer is te traag voor zulke grote schermafbeeldingen: start de Linux-client met --max-width 1280 om kleinere te sturen, of kies een kleiner model."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Ik heb je gehoord. Claude is traag."
+# en: I heard you. {who} is slow.
+slow = "Ik heb je gehoord. {who} is traag."
 # en: No internet. I'll go on when it's back.
 offline = "Geen internet. Ik ga verder als het terug is."
 # en: Stopped

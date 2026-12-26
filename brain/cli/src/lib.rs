@@ -1,10 +1,14 @@
 //! The brain of Dardo, put together: the only place that picks adapters.
 //! And the command line over it.
 
+mod access;
 mod adapters;
 mod args;
+mod choose;
 mod doctor;
 mod given;
+mod hidden;
+mod key;
 mod live;
 mod mcp;
 mod models;
@@ -15,12 +19,15 @@ mod serve;
 mod speech_model;
 mod start;
 mod tried;
+mod who;
 
 use std::env::args_os;
 use std::fmt;
 use std::io::{self, Write};
 
 use dardo_kernel::config::{ConfigError, Env};
+use dardo_providers::NotOpen;
+pub use dardo_vault::vault;
 
 use crate::args::Command;
 pub use crate::given::{Given, Settings};
@@ -44,6 +51,12 @@ impl From<io::Error> for Failure {
 impl From<ConfigError> for Failure {
     fn from(error: ConfigError) -> Failure {
         Failure::Usage(error.to_string())
+    }
+}
+
+impl From<NotOpen> for Failure {
+    fn from(why: NotOpen) -> Failure {
+        Failure::Other(why.to_string())
     }
 }
 
@@ -77,7 +90,7 @@ fn run() -> Result<(), Failure> {
     let args: Result<Vec<String>, _> = args_os().skip(1).map(|arg| arg.into_string()).collect();
     let args = args.map_err(|arg| Failure::Usage(format!("{arg:?} is not text")))?;
     let command = args::parse(&args).map_err(Failure::Usage)?;
-    let env = Env::from_process();
+    let env = Env::from_process().with_vault(vault());
     match command {
         Command::Help => tell(args::HELP),
         Command::Version => tell(concat!("dardo ", env!("CARGO_PKG_VERSION"))),
@@ -85,6 +98,8 @@ fn run() -> Result<(), Failure> {
         Command::SpeechModel(action) => speech_model::run(action, env)?,
         Command::Notes(notes) => notes::run(notes, env)?,
         Command::Models(models) => models::run(models, env)?,
+        Command::Use(chosen) => choose::run(chosen, env)?,
+        Command::Key(key) => key::run(key, env)?,
         Command::Tried(tried) => tried::run(tried, env)?,
         Command::Doctor(doctor) => doctor::run(doctor, env)?,
         Command::Mcp => mcp::run(env)?,

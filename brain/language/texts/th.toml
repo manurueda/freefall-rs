@@ -1373,8 +1373,8 @@ slow_model = "โมเดลบนคอมพิวเตอร์เครื
 slow_model_on_linux = "โมเดลบนคอมพิวเตอร์เครื่องนี้ช้าเกินไปสำหรับภาพหน้าจอขนาดนี้ ให้เริ่มไคลเอ็นต์ Linux ด้วย --max-width 1280 เพื่อส่งภาพหน้าจอที่เล็กลง หรือเลือกโมเดลที่เล็กลง"
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "ได้ยินแล้ว แต่ Claude ตอบช้า"
+# en: I heard you. {who} is slow.
+slow = "ได้ยินแล้ว แต่ {who} ตอบช้า"
 # en: No internet. I'll go on when it's back.
 offline = "ไม่มีอินเทอร์เน็ต เมื่อกลับมาใช้ได้จะทำต่อ"
 # en: Stopped

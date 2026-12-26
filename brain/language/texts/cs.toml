@@ -1445,8 +1445,8 @@ slow_model = "Model na tomto počítači je příliš pomalý: vyberte menší."
 slow_model_on_linux = "Model na tomto počítači je na snímky obrazovky této velikosti příliš pomalý: spusťte klienta pro Linux s --max-width 1280, aby posílal menší snímky, nebo vyberte menší model."
 
 [meanwhile]
-# en: I heard you. Claude is slow.
-slow = "Slyšel jsem vás. Claude je pomalý."
+# en: I heard you. {who} is slow.
+slow = "Slyšel jsem vás. {who} je pomalý."
 # en: No internet. I'll go on when it's back.
 offline = "Není internet. Až se vrátí, budu pokračovat."
 # en: Stopped

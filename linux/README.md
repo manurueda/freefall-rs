@@ -16,6 +16,9 @@ dardo --text "find the invoice of March"   # does that and ends
 dardo --mode dry-run                       # tells what it would do, and does nothing
 dardo --mode background --private gedit --text "write down the date"
 dardo doctor                               # which model works here, and what to fix
+dardo models                               # who else can think, and what each one needs
+dardo key openai                           # asks for your key and saves it, without showing it
+dardo use openai                           # from now on that one thinks
 dardo --help
 ```
 
@@ -68,10 +71,13 @@ It opens an app by its name in your language or in English, a folder, a link
 and a page of the settings ("Bluetooth settings"). It finds no tab by its name,
 as the app for the Mac does.
 
-Whoever names no model gets the first that works: a key in the environment,
-the Claude or ChatGPT plan of a Claude Code or Codex CLI that is signed in, or
-Ollama. Before the first picture Dardo says who gets to see what and what it
-uses, and asks for your yes, once for each of them (kept in `~/.dardo`).
+Whoever names no model gets the first that works: one whose key you saved or have
+in the environment, the Claude or ChatGPT plan of a Claude Code or Codex CLI that
+is signed in, or Ollama. `dardo key` saves a key in the keyring of your desktop
+(GNOME Keyring, KWallet or whoever else offers the Secret Service), and nowhere
+else. Where there is none, as on a server, a variable of the environment holds it.
+Before the first picture Dardo says who gets to see what and what it uses, and asks
+for your yes, once for each of them (kept in `~/.dardo`).
 
 To know what a button is called, Dardo turns on the accessibility of your desktop
 as it starts, and leaves it on: another program may need it by then, such as a

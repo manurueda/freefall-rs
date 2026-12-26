@@ -9,8 +9,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use dardo_kernel::job::unless;
-use dardo_kernel::model::Cause;
+use dardo_kernel::model::{Cause, Space};
 use dardo_kernel::online::Online;
+use dardo_kernel::recipient::thinker;
 use dardo_kernel::{Conversation, Frame, ModelError, StreamTiming};
 use dardo_language::Texts;
 use dardo_planner::{AGAIN, ANOTHER_WAY, Blocked, Circles, Obstacle, Obstacles, Round, answer_card};
@@ -167,7 +168,7 @@ impl Mind {
         thinking: Rc<Thinking>,
         most_steps: usize,
     ) -> Mind {
-        tools.are_for(model.name());
+        tools.are_for(model.name(), model.space());
         Mind {
             model,
             history: History::default(),
@@ -194,6 +195,7 @@ impl Mind {
         // Whoever asks it next gets the problem.
         if let Ok(remembers_nothing) = self.model.ready().await
             && talks
+            && self.model.reads_ahead()
             && self.online.is()
             && self.sight.is_worth_a_look(&self.eyes).await
         {
@@ -217,7 +219,8 @@ impl Mind {
             self.tools.wants_no_questions(),
             remembers_nothing,
         );
-        let message = format!("{news}\n\n{BEGINS} {} {WAIT}", attached(&frame));
+        let screen = attached(&frame, self.model.space());
+        let message = format!("{news}\n\n{BEGINS} {screen} {WAIT}");
         // It stays in the conversation also when nobody waits for the answer.
         self.sight.gets(&self.eyes, Some(&frame));
         let timing = StreamTiming::start();
@@ -384,9 +387,9 @@ impl Mind {
                     return Err(problem);
                 }
             }
-            if self.reply.get_mut().is_cut_off {
+            if let Some(why) = self.reply.get_mut().broke_off {
                 self.close("");
-                self.history.tell(CUT_OFF);
+                self.history.tell(why);
                 (look, recheck) = (true, true);
                 continue;
             }
@@ -610,7 +613,7 @@ impl Mind {
         };
         let (model, history, eyes, reply) = (&mut self.model, &mut self.history, &self.eyes, &self.reply);
         let (sight, kept) = (&mut self.sight, &mut self.kept);
-        let tools = &self.tools;
+        let (tools, space, who) = (&self.tools, model.space(), thinker(model.name()));
         let reading = async {
             let remembers_nothing = model.ready().await.map_err(Halt::Failed)?;
             // What was said longer ago does not have it.
@@ -624,7 +627,7 @@ impl Mind {
             if picture.is_some() || remembers_nothing {
                 sight.gets(eyes, picture);
             }
-            let screen = about_the_screen(eyes, &limits, is_known);
+            let screen = about_the_screen(eyes, &limits, is_known, space);
             let about = [Some(news), procedure, waited, Some(screen), given];
             let message = about.into_iter().flatten().collect::<Vec<_>>().join("\n\n");
             let timing = StreamTiming::start();
@@ -639,7 +642,8 @@ impl Mind {
                 answers();
                 tools.note(Note::Writes);
             };
-            read(stream.inspect(writes).boxed_local(), &limits, reply, tools, commands).await
+            let stream = stream.inspect(writes).boxed_local();
+            read(stream, &timing, &limits, reply, tools, commands).await
         };
         // What was written by the time the connection is lost runs to its end.
         let is_cut_off = |problem: &ModelError| {
@@ -650,7 +654,7 @@ impl Mind {
             limits.sure.wait().await;
             sleep(PATIENCE).await;
             if !has_begun.get() {
-                tools.say(self.tongue.texts().meanwhile.slow);
+                tools.say(&self.tongue.texts().meanwhile.slow(&who));
                 // They can say more, and a noise breaks nothing off.
                 is_late.set(true);
                 gives_time.set(true);
@@ -664,7 +668,9 @@ impl Mind {
                 Err(()) => None,
             };
             answers();
-            reply.borrow_mut().is_cut_off = read.is_none();
+            if read.is_none() {
+                reply.borrow_mut().broke_off = Some(CUT_OFF);
+            }
             read.unwrap_or(Ok(()))
         };
         let doer = Doer::new(tools, eyes, &self.gives_time);
@@ -797,23 +803,29 @@ impl Mind {
     }
 }
 
-fn about_the_screen(eyes: &Eyes, limits: &Limits<'_>, is_known: bool) -> String {
+fn about_the_screen(eyes: &Eyes, limits: &Limits<'_>, is_known: bool, space: Space) -> String {
     match limits.shown {
         Some(frame) if is_known => format!(
-            "[The screen still looks as in the last screenshot, which counts as attached; it is {}x{} pixels.]",
-            frame.width, frame.height
+            "[The screen still looks as in the last screenshot, which counts as attached{}.]",
+            size(frame, space)
         ),
-        Some(frame) => format!("[{}]", attached(frame)),
+        Some(frame) => format!("[{}]", attached(frame, space)),
         None if limits.may_look => "[No screenshot is attached. Reply LOOK if you need to see the screen.]".into(),
         None => format!("[The screen cannot be shown now: {}.]", eyes.why_not()),
     }
 }
 
-fn attached(frame: &Frame) -> String {
-    format!(
-        "A screenshot of the screen as it is now is attached; it is {}x{} pixels.",
-        frame.width, frame.height
-    )
+fn attached(frame: &Frame, space: Space) -> String {
+    let size = size(frame, space);
+    format!("A screenshot of the screen as it is now is attached{size}.")
+}
+
+/// It is only for a model that writes pixels.
+fn size(frame: &Frame, space: Space) -> String {
+    match space {
+        Space::Pixels => format!("; it is {}x{} pixels", frame.width, frame.height),
+        Space::Norm1000 => String::new(),
+    }
 }
 
 /// What the model is told of a command that does not wait for it.

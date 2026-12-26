@@ -1,12 +1,12 @@
 //! A request that a model does as it does things in Live: it writes the whole
-//! way at once, and looks again only where it has to. That takes a model that
-//! is kept running, which is Claude Code. The planner asks the others.
+//! way at once, and looks again only where it has to.
 
 use std::rc::{Rc, Weak};
 
 use dardo_kernel::job::unless;
-use dardo_kernel::{Conversation, Frame, ModelError, StreamTiming};
-use dardo_live::{Answer, Errand, Past, Reaches, after_the_end, instructions};
+use dardo_kernel::model::Space;
+use dardo_kernel::{Conversation, Frame, ModelError, StreamTiming, egress};
+use dardo_live::{Answer, Errand, Past, Reaches, after_the_end, for_space, instructions};
 use dardo_planner::{Briefing, Outcome};
 use dardo_protocol::{Label, Mode};
 use futures_util::StreamExt;
@@ -40,8 +40,9 @@ impl Planning {
             return None;
         }
         self.next.take().or_else(|| {
-            let system = instructions(place.terms.platform, Reaches::AsRequest);
-            place.services.conversation(&place.config.provider, &system)
+            let text = instructions(place.terms.platform, Reaches::AsRequest);
+            let system = move |space| for_space(text.clone(), space);
+            place.services.conversation(&place.config.provider, Box::new(system))
         })
     }
 
@@ -83,7 +84,7 @@ impl Planning {
         let errand = Errand {
             model: Box::new(Watched { model, begins }),
             finder: desk.finder(None),
-            online: place.config.online.clone(),
+            online: egress::online_for(&place.config.provider, &place.config),
             steps: place.config.most_turns() as usize,
             is_new,
             tongue: place.tongue(),
@@ -136,6 +137,14 @@ struct Watched {
 impl Conversation for Watched {
     fn name(&self) -> &str {
         self.model.name()
+    }
+
+    fn space(&self) -> Space {
+        self.model.space()
+    }
+
+    fn reads_ahead(&self) -> bool {
+        self.model.reads_ahead()
     }
 
     fn ready(&mut self) -> LocalBoxFuture<'_, Result<bool, ModelError>> {
@@ -670,6 +679,26 @@ mod tests {
             ask(&world, typed("tidy up")).await;
             assert_eq!(model.turns(), 0, "{mode}");
             assert_eq!(world.services.asked.borrow()[0], "claude-code:m");
+        }
+    }
+
+    #[tokio::test(flavor = "local", start_paused = true)]
+    async fn a_model_on_this_computer_waits_for_no_internet() {
+        for (provider, turns) in [("claude-code:m", 0), ("ollama:m", 1)] {
+            let config = Config {
+                provider: provider.into(),
+                ..judged()
+            };
+            let world = World::with(json!({"mode": "drive"}), ScriptedModel::new([""; 0]), config);
+            let model = ScriptedModel::new(["press tab\nDONE"]);
+            world.services.kept.replace(Some(model.clone()));
+            world.place.config.online.set(false);
+            let started = world.session.planning.start(typed("check the box")).unwrap();
+            sleep(Duration::from_secs(600)).await;
+            assert_eq!(model.turns(), turns, "{provider}");
+            world.place.config.online.set(true);
+            started.work.await.unwrap();
+            assert_eq!(world.app.lines(), ["press tab"], "{provider}");
         }
     }
 

@@ -1,4 +1,4 @@
-//! Google Gemini over `streamGenerateContent`.
+//! Google's Gemini over `streamGenerateContent`, at Google AI and at Vertex.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -7,9 +7,10 @@ use std::sync::LazyLock;
 use async_stream::try_stream;
 use dardo_http::Http;
 use dardo_http::image::{Base64, MIME};
-use dardo_kernel::config::{MissingKey, bare_model};
+use dardo_kernel::config::{Access, bare_model};
 use dardo_kernel::model::{Cause, Space};
 use dardo_kernel::{Frame, Model, ModelError, Role, StreamTiming, Turn};
+use dardo_providers::Provider;
 use futures_util::Stream;
 use futures_util::stream::LocalBoxStream;
 use regex::Regex;
@@ -17,7 +18,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::endpoint::{Endpoint, count, shown};
-use crate::prompt::{said, system, with_images};
+use crate::prompt::{said, system, written};
 
 /// Room for thinking on top of the turn's own tokens. Gemini counts thinking
 /// against the limit: at level "low" one planner turn spent 53 to 183 tokens
@@ -42,13 +43,11 @@ pub enum Piece {
 }
 
 impl Service {
-    /// `vendor`: how the settings name this way of asking.
-    pub fn new(http: &Http, vendor: &str, model: &str, key: Result<&str, MissingKey>, base_url: &str) -> Service {
+    pub fn new(http: &Http, provider: &Provider, model: &str, access: Access<'_>) -> Service {
         let model = bare_model(model);
-        let url = format!("{base_url}/models/{model}:streamGenerateContent?alt=sse");
+        let path = format!("/models/{model}:streamGenerateContent?alt=sse");
         Service {
-            endpoint: Endpoint::new(http, format!("{vendor}:{model}"), url)
-                .key("x-goog-api-key", key.map(|key| Some(key.into()))),
+            endpoint: Endpoint::new(http, provider, model, access, &path),
             thinking: Cell::new(least_thinking(model)),
         }
     }
@@ -64,10 +63,10 @@ impl Service {
         turn: Turn<'a>,
         tools: Option<Value>,
     ) -> impl Stream<Item = Result<Piece, ModelError>> + 'a {
-        try_stream! {
+        self.endpoint.explained(try_stream! {
             let system = system(turn.messages);
             let mut body = Body {
-                contents: with_images(said(turn.messages), turn.images, Content::new),
+                contents: written(said(turn.messages), Content::new),
                 generation_config: Generation::new(turn.max_tokens, self.thinking.get()),
                 system_instruction: (!system.is_empty()).then_some(Content { role: None, parts: vec![Part::Text(&system)] }),
                 tools,
@@ -96,7 +95,7 @@ impl Service {
                 body.generation_config = Generation::new(turn.max_tokens, None);
             }
             turn.timing.mark_done();
-        }
+        })
     }
 }
 
@@ -251,8 +250,8 @@ impl<'a> Content<'a> {
 pub struct Gemini(Service);
 
 impl Gemini {
-    pub fn new(http: &Http, model: &str, key: Result<&str, MissingKey>, base_url: &str) -> Gemini {
-        Gemini(Service::new(http, "gemini", model, key, base_url))
+    pub fn new(http: &Http, provider: &Provider, model: &str, access: Access<'_>) -> Gemini {
+        Gemini(Service::new(http, provider, model, access))
     }
 }
 
@@ -281,13 +280,16 @@ impl Model for Gemini {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{counted, events, frame, reply_to, sent, text_of};
+    use crate::testing::{counted, events, frame, made, reply_to, sent, text_of};
     use dardo_http::testing::{Answer, StubServer};
-    use dardo_kernel::Config;
     use serde_json::json;
 
-    fn at(server: &StubServer, model: &str) -> Gemini {
-        Gemini::new(&Http::new(), model, Ok("g"), &server.url("/v1beta"))
+    fn at(server: &StubServer, model: &str) -> Rc<dyn Model> {
+        made(
+            &format!("gemini:{model}"),
+            server.url("/v1beta"),
+            &[("GEMINI_API_KEY", "g")],
+        )
     }
 
     fn text(texts: &[&str]) -> Value {
@@ -316,7 +318,7 @@ mod tests {
             (model.name(), model.space()),
             ("gemini:gemini-3.1-flash-lite", Space::Norm1000)
         );
-        let pieces = reply_to(&model, "go", &[frame(4, 2)], &timing).await.unwrap();
+        let pieces = reply_to(&*model, "go", &[frame(4, 2)], &timing).await.unwrap();
         assert_eq!(pieces, ["press return\n"]);
         assert_eq!(counted(&timing), (Some(9), Some(8), Some(5)));
         assert!(timing.truncated.get() && timing.done().is_some());
@@ -353,8 +355,8 @@ mod tests {
     async fn a_model_that_refuses_the_thinking_setting_is_asked_without_it() {
         let server = StubServer::start([refusal(), events(&[text(&[" ", "ready"])]), events(&[text(&["ready"])])]);
         let model = at(&server, "gemini-4-neon");
-        assert_eq!(text_of(&model, &[frame(4, 2)]).await, " ready");
-        assert_eq!(text_of(&model, &[frame(4, 2)]).await, "ready");
+        assert_eq!(text_of(&*model, &[frame(4, 2)]).await, " ready");
+        assert_eq!(text_of(&*model, &[frame(4, 2)]).await, "ready");
         let mut sent = sent(&server);
         let refused = sent[0]["generationConfig"]
             .as_object_mut()
@@ -369,9 +371,9 @@ mod tests {
         for second in [refusal(), events(&[text(&[" ", "\t\n"])])] {
             let server = StubServer::start([refusal(), second, events(&[text(&["ready"])])]);
             let model = at(&server, "gemini-4-neon");
-            let _ = reply_to(&model, "go", &[], &StreamTiming::start()).await;
+            let _ = reply_to(&*model, "go", &[], &StreamTiming::start()).await;
             assert_eq!(sent(&server).len(), 2);
-            assert_eq!(text_of(&model, &[]).await, "ready");
+            assert_eq!(text_of(&*model, &[]).await, "ready");
             let sent = sent(&server);
             assert!(sent[0] == sent[2] && sent[0] != sent[1]);
         }
@@ -394,7 +396,7 @@ mod tests {
             (events(&[json!({"error": {}})]), "Gemini error: unknown"),
         ] {
             let server = StubServer::start([answer]);
-            let e = reply_to(&at(&server, "gemini-4-neon"), "go", &[], &StreamTiming::start())
+            let e = reply_to(&*at(&server, "gemini-4-neon"), "go", &[], &StreamTiming::start())
                 .await
                 .unwrap_err();
             assert_eq!(e.to_string(), shown);
@@ -403,12 +405,22 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn without_a_key_it_is_not_asked() {
-        let server = StubServer::start([Answer::ok("")]);
-        let model = Gemini::new(&Http::new(), "m", Config::default().key_of("gemini"), &server.url(""));
-        let e = reply_to(&model, "go", &[], &StreamTiming::start()).await.unwrap_err();
-        assert_eq!(e.to_string(), "no Gemini API key (set GEMINI_API_KEY)");
-        assert!(sent(&server).is_empty());
+    async fn at_vertex_it_is_asked_in_the_same_way() {
+        let server = StubServer::start([events(&[text(&["ok"])])]);
+        let address = server.url("/v1/publishers/google");
+        let model = made("vertex:gemini-3-flash-preview", address, &[("GOOGLE_API_KEY", "v")]);
+        assert_eq!(
+            (text_of(&*model, &[]).await.as_str(), model.space()),
+            ("ok", Space::Norm1000)
+        );
+        let request = &server.requests()[0];
+        assert_eq!(
+            (request.path.as_str(), request.header("x-goog-api-key")),
+            (
+                "/v1/publishers/google/models/gemini-3-flash-preview:streamGenerateContent?alt=sse",
+                Some("v")
+            )
+        );
     }
 
     #[test]
