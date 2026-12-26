@@ -16,8 +16,8 @@ use crate::reading::normalize;
 use crate::still::is_still;
 use crate::sum::{only_buys, only_pays};
 use crate::words::{
-    PLUS, adds, amount, amounts, has_an_amount, is_a_minus, is_as_much, is_some_money, only_words, takes_off,
-    without_amounts,
+    PLUS, adds, amount, amounts, before_an_amount, has_an_amount, is_a_minus, is_as_much, is_some_money, only_words,
+    takes_off, without_amounts,
 };
 
 /// What is there only to be read.
@@ -63,6 +63,21 @@ const BEFORE_SOMETHING: &str = "\
     without|excluding|ex[ck]l|sin|sans|hors|ohne|senza|sem|zonder|bez|χωρίς|بدون|voor (?:korting|aftrek)|\
     \\w*(?:割引|値引き?|適用|优惠|優惠|折扣)前|\\w*(?:할인|적용) ?전|(?:trước(?: khi)?|chưa) giảm|\
     parcial|partiel|parziale|provvisorio|الفرعي|tổng phụ";
+
+/// In the name of what they save, or of what it costs somewhere else: "Total savings", "Total retail value". Whole words.
+/// The Spanish "PVP" is not here: it has the tax in it, and that can be the sum that goes out.
+const SAVED: &str = "\
+    savings?|saved|list price|retail|msrp|rrp|ahorr\\w*|économis\\w*|gespart|uvp|risparmi\\w*|economizad\\w*|\
+    bespaard|oszczędz\\w*|定価";
+
+/// Right before a sum that all of it has to come to for something: "Order total over $35 ships free".
+const AT_LEAST: &str = "\
+    over|above|at least|more than|superior(?:es)? a|más de|a partir de|al menos|supérieure? à|à partir de|dès|plus de|\
+    ab|über|mindestens|superiore a|oltre|a partire da|almeno|acima de|mais de|pelo menos|vanaf|boven|minimaal|\
+    od|powyżej|από|άνω των|أكثر من|trên|từ";
+/// The same where no space is around it, and behind the sum: "合計3,000円以上で送料無料".
+const REACHES: &str = "满|滿|超过|超過";
+const OR_MORE: [&str; 2] = ["以上", "이상"];
 
 /// What a shop calls all that goes out, as people write it there. No word is here that some shops use for the goods
 /// alone, as the German "Summe".
@@ -222,15 +237,17 @@ pub(crate) fn total<'a>(listed: &'a [Element], button: &Element) -> Option<&'a s
         .iter()
         .map(|(total, _)| total.area)
         .max_by_key(|area| area.y + area.h)?;
-    let is_sure = is_all && !has_a_larger_total(&texts, first) && !has_another(&texts, first);
+    let is_now = totals.iter().any(|(total, _)| is_for_now(words(total)));
+    let is_sure = is_all && !has_a_larger_total(&texts, first, is_now) && !has_another(&texts, first);
     (is_sure && !is_more_or_less_by_now(&texts, last, it.area)).then_some(first)
 }
 
 /// A longer name of the total has more in it than `all`, as "Total with tax and delivery", and nobody can tell which of the
-/// two goes out.
-fn has_a_larger_total(texts: &[&Element], all: &str) -> bool {
+/// two goes out. `is_now`: beside `all` stands that it goes out now, and "Total trip cost" is for later as well.
+fn has_a_larger_total(texts: &[&Element], all: &str, is_now: bool) -> bool {
     let is_more = |sum: &&str| cents(sum) > cents(all);
-    let mut longer = texts.iter().filter(|it| is_a_longer_total(words(it)));
+    let is_one = |text: &str| is_a_longer_total(text) && (!is_now || is_for_now(text));
+    let mut longer = texts.iter().filter(|it| is_one(words(it)));
     longer.any(|it| sums_of(it, texts).is_some_and(|sums| sums.iter().any(is_more)))
 }
 
@@ -363,13 +380,33 @@ pub(crate) fn is_a_total(text: &str) -> bool {
 /// It begins with one of them and can say more, as "Total with tax and delivery" does.
 fn is_a_longer_total(text: &str) -> bool {
     static NAME: LazyLock<Regex> = LazyLock::new(|| one_of(names, "(?: .*)?"));
-    static BEFORE: LazyLock<Regex> = LazyLock::new(|| {
-        let words = format!("(?:^| )(?:{BEFORE_SOMETHING})(?: |$)");
+    static OTHER: LazyLock<Regex> = LazyLock::new(|| {
+        let words = format!("(?:^| )(?:{BEFORE_SOMETHING}|{SAVED})(?: |$)");
         build(&without_marks(&normalize(&words)))
     });
-    // "Total savings −60,00 €" is none, nor is what is only about right.
+    // "Total discounts −60,00 €" is none, nor is what is only about right.
     let is_exact = !text.contains(['~', '≈']);
-    is_exact && is_called(text, &NAME) && !is_called(text, &BEFORE) && !takes_off(text)
+    is_exact && is_called(text, &NAME) && !is_called(text, &OTHER) && !takes_off(text) && !is_a_limit(text)
+}
+
+/// It tells how much it has to be for something, and not how much it is.
+fn is_a_limit(text: &str) -> bool {
+    static BEFORE: LazyLock<Regex> = LazyLock::new(|| {
+        let words = format!("(?:(?:^| )(?:{AT_LEAST})|{REACHES}) ?$");
+        build(&without_marks(&normalize(&words)))
+    });
+    let before = before_an_amount(text);
+    let behind = amounts(text)
+        .next()
+        .map(|sum| text[before.len() + sum.len()..].trim_start());
+    let is_or_more = behind.is_some_and(|behind| OR_MORE.iter().any(|it| behind.starts_with(it)));
+    is_or_more || behind.is_some() && BEFORE.is_match(&without_marks(&normalize(before)))
+}
+
+/// It says that this is what goes out now: "Due today". It can say more: "Total due now with delivery".
+fn is_for_now(text: &str) -> bool {
+    static NOW: LazyLock<Regex> = LazyLock::new(|| build("(?:^| )(?:today|now|hoy|ahora)(?: |$)"));
+    is_called(text, &NOW)
 }
 
 /// The same of what is none, however it is written, and whatever stands behind its name: "Deposit (20%)".
@@ -802,8 +839,42 @@ mod tests {
         ] {
             assert_eq!(on(page).as_deref(), sum, "{page}");
         }
-        // Something was still to be taken off from these.
+        // It says itself that it goes out now.
+        for (page, sum) in [
+            ("Total trip cost | $900.00 / Due today | $100.00", Some("$100.00")),
+            ("Due now | $20.00 / Due later | $63.00", Some("$20.00")),
+            (
+                "Total due now | €30.00 / Total due at check-in | €120.00",
+                Some("€30.00"),
+            ),
+            ("A pagar hoy | 100 € / A pagar en el alojamiento | 800 €", Some("100 €")),
+            ("Total trip cost | $900.00 / Total | $100.00", None),
+            (
+                "Due today | $100.00 / Total due today with shipping & handling | $112.00",
+                None,
+            ),
+        ] {
+            assert_eq!(on(page).as_deref(), sum, "{page}");
+        }
+        // Something was still to be taken off from these, or it is no sum of theirs at all.
         for line in [
+            "Total savings | $60.00",
+            "Total retail value | $60.00",
+            "Total ahorro | 60,00 €",
+            "Total ahorrado (3 artículos) | 60,00 €",
+            "Total économisé | 60,00 €",
+            "Gesamt gespart | 60,00 €",
+            "Totale risparmiato | 60,00 €",
+            "Total economizado | 60,00 €",
+            "Totaal bespaard | 60,00 €",
+            "合計（定価） | 6,000円",
+            "Order total over $60 ships free",
+            "Total superior a 60 €: envío gratis",
+            "Total dès 60 € : livraison offerte",
+            "Gesamt ab 60 € versandkostenfrei",
+            "合計6,000円以上で送料無料",
+            "합계 60,000원 이상 구매 시 무료배송",
+            "总计满60元包邮",
             "Total without discount | $60.00",
             "Total excluding voucher | $60.00",
             "Total excl. voucher | $60.00",
