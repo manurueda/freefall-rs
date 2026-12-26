@@ -96,7 +96,7 @@ impl dardo_app::Mac for Mac {
     }
 
     fn guard(&self) -> Result<(Rc<dyn Guard>, UnboundedReceiver<Takeover>), String> {
-        let (tap, takeovers) = Tap::start(self.hands.brake())?;
+        let (tap, takeovers) = Tap::start(self.hands.brake(), self.hands.touched())?;
         Ok((Rc::new(Listening(tap)), takeovers))
     }
 

@@ -6,7 +6,7 @@ use std::mem::take;
 use std::rc::Rc;
 use std::time::Duration;
 
-use dardo_gate::{Question, says_escape};
+use dardo_gate::Question;
 use dardo_kernel::job::unless;
 use dardo_kernel::speech::Samples;
 use dardo_live::{Desk, NOT_UNDERSTOOD, News, Targets, Tools, asks};
@@ -276,8 +276,7 @@ impl Talk {
         if is_for_it || self.desk.question().is_some_and(|line| line.by_itself) {
             self.desk.answer(words, waited.as_ref().filter(|_| is_for_it));
         }
-        // "Escape" is for that line alone, too, but a no to it.
-        let leaves_it = |line: Question| line.stays_or_goes(words) && !says_escape(words);
+        let leaves_it = |line: Question| line.stays_or_goes(words);
         if take(&mut self.is_broken_off) && !words.is_empty() && !waited.is_some_and(leaves_it) {
             self.desk.tell(News::HeldBack);
         }
@@ -572,7 +571,6 @@ mod tests {
         let messages = Matter::Messages { talked_since: false };
         for (says, matter, held_back) in [
             ("no", Matter::Line, true),
-            ("escape", Matter::Line, true),
             ("how much is it?", Matter::Line, true),
             ("yes", Matter::Line, false),
             ("OK, go on", Matter::Line, false),

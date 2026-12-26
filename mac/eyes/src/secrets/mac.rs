@@ -12,7 +12,7 @@ use objc2_application_services::AXIsProcessTrusted;
 
 use super::focus::{self, Focus, Keys, Scope};
 use super::probe::Probe;
-use super::shown::Shown;
+use super::shown::{SHOWN, as_it_was};
 use super::trees::{self, Trees};
 use super::{Errand, Found, Look, Looker, behind, front, page, scan};
 use crate::budget::{Budget, after};
@@ -31,9 +31,6 @@ const TRUST: Duration = Duration::from_secs(1);
 
 /// Of all that look: what one switches on in an app, the next one finds on.
 static TREES: Mutex<Trees> = Mutex::new(Trees::new());
-
-/// What one of them found, the list of elements knows, too.
-pub(super) static SHOWN: Shown = Shown::new();
 
 pub(crate) struct Accessibility {
     keys: Probe<Scope, (Focus, Vec<Rect>)>,
@@ -147,16 +144,6 @@ fn run(errand: Errand, desk: &dyn Desk, found: &dyn Fn(Found)) {
     }
 }
 
-/// What an element is, and what it was found to hide it still hides.
-pub(crate) fn as_it_was(element: &Handle, facts: Facts) -> Facts {
-    SHOWN.as_it_was(element, facts)
-}
-
-/// Whether it is on a page that Dardo does not look into.
-pub(crate) fn is_on_a_closed_page(element: &Handle) -> bool {
-    SHOWN.is_on_a_closed_page(element)
-}
-
 struct MacKeys(Arc<dyn Desk>);
 
 /// The app that gets what is typed, as far as anybody can tell. It asks
@@ -199,6 +186,7 @@ fn trees() -> MutexGuard<'static, Trees> {
 mod tests {
     use std::sync::mpsc::channel;
 
+    use dardo_system::Window;
     use dardo_system::testing::{FakeDesk, FakeElement};
 
     use super::super::ask::WEB_AREA;
@@ -214,5 +202,21 @@ mod tests {
         let mut looker = Accessibility::new(Arc::new(FakeDesk::new()), None, found);
         looker.send(Errand::Check(FakeElement::new(WEB_AREA)));
         assert!(told.recv_timeout(Duration::from_secs(20)).unwrap());
+    }
+
+    #[test]
+    #[ignore = "reads where this Mac's menu bars are: it needs a screen that is on and unlocked"]
+    fn the_window_list_tells_where_the_menu_bars_are() {
+        let desk = dardo_system::Mac;
+        let bars: Vec<_> = desk.windows().into_iter().filter(Window::is_menu_bar).collect();
+        for display in desk.displays() {
+            let at_its_top = |bar: &Window| {
+                (bar.area.x, bar.area.y, bar.area.w) == {
+                    let Rect { x, y, w, .. } = display.area;
+                    (x, y, w)
+                }
+            };
+            assert!(bars.iter().any(at_its_top));
+        }
     }
 }

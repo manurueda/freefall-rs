@@ -12,6 +12,7 @@ mod ask;
 mod behind;
 mod focus;
 mod front;
+#[cfg(target_os = "macos")]
 mod mac;
 mod names;
 mod page;
@@ -29,9 +30,12 @@ use dardo_system::{Handle, Rect, Window};
 pub(crate) use ask::WEB_AREA;
 pub(crate) use focus::Focus;
 pub use focus::Scope;
+#[cfg(target_os = "macos")]
 pub use mac::typing;
-pub(crate) use mac::{Accessibility, as_it_was, is_on_a_closed_page, undo_a_crash};
+#[cfg(target_os = "macos")]
+pub(crate) use mac::{Accessibility, undo_a_crash};
 pub(crate) use page::Page;
+pub(crate) use shown::{as_it_was, is_on_a_closed_page};
 
 use crate::budget::Budget;
 use crate::hold::Hold;

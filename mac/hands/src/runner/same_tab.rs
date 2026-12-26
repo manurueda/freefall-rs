@@ -54,7 +54,10 @@ impl Runner {
         ticket: &Ticket,
     ) -> Option<Done> {
         let field = field_with(page, &window.window, Instant::now() + TAKES).filter(|_| ticket.holds())?;
+        self.keep_page(app, window, ticket).ok()?;
         let done = self.bring_forward(app, window, ticket)?;
+        // Their next keys would go into its address.
+        self.may_come_up(|_| false, ticket).ok()?;
         let is_sent = self.sends_off(link, &field, scope, ticket);
         let has_left = || address_in(&window.window, Instant::now() + TAKES).is_some_and(|now| now != page);
         let has_the_keys = || self.has_the_keys(&field);

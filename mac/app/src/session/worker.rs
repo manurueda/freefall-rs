@@ -4,15 +4,16 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::rc::Rc;
+use std::time::Instant;
 
-use dardo_hands::{Action, Done, Hands, Order, Refusal, Scope, Target, unchanged};
+use dardo_hands::{Action, Done, Hands, Order, Refusal, Scope, Target, TookBack, unchanged};
 use dardo_kernel::job::{off_thread, unless};
 use dardo_kernel::wire::Wire;
 use dardo_lines::keys::copies_the_screen;
 use dardo_lines::{Command, Verb};
 use dardo_protocol::brain::{CommandResult, CommandResults};
 use dardo_protocol::{Mode, NotDone, WireCommand, ev};
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::sync::{Notify, oneshot};
 use tokio::time::sleep;
@@ -20,7 +21,7 @@ use tokio::time::sleep;
 use super::plan::Plan;
 use super::screen::Screen;
 use super::told::{Showing, Told};
-use super::wanted::{Wanted, What, copied};
+use super::wanted::{Wanted, What, copied, mode_of};
 use crate::show::now;
 
 pub struct Worker {
@@ -49,6 +50,9 @@ pub struct Worker {
     /// The last line that has run.
     last: RefCell<Option<String>>,
 }
+
+/// Of a line that is done: when it began, and what the brain hears beside that.
+type Observed = (Instant, Map<String, Value>);
 
 impl Worker {
     pub fn new(
@@ -84,7 +88,7 @@ impl Worker {
 
     /// It comes from a plan that was stopped.
     pub fn refuse(&self, line: &WireCommand) {
-        self.answer(line, &Err(Refusal::new(NotDone::Interrupted)));
+        self.answer(line, Err(&Refusal::new(NotDone::Interrupted)));
     }
 
     /// No line is wanted any more, and nothing stays held. The brain waits
@@ -143,6 +147,11 @@ impl Worker {
     }
 
     async fn run(&self, line: &WireCommand) {
+        if let Some(lines) = &line.undoes {
+            let at = now();
+            let took = self.take_back(line, lines).await;
+            return self.ends(line, took.as_ref().map(|took| (at, became(took))));
+        }
         let wanted = {
             let (frames, tables) = (self.screen.frames.borrow(), self.screen.tables.borrow());
             Wanted::read(line, self.mode.get(), &frames, &tables)
@@ -155,17 +164,24 @@ impl Worker {
             Ok(wanted) => self.carry_out(wanted).await,
             Err(refusal) => Err(refusal),
         };
-        self.answer(line, &done);
-        self.last.replace(Some(line.cmd_id.clone()));
-        if let Err(Refusal { note: Some(note), .. }) = &done {
-            self.tell(Told::Blocked(note.clone()));
-        }
+        self.ends(line, done.as_ref().map(seen));
         if let Some((command, mode)) = told.filter(|_| done.is_ok()) {
             if let Some(picture) = self.copied(&command, line).filter(|_| mode != Mode::DryRun) {
                 self.tell(Told::Copied(picture));
             }
             self.tell(Told::Ran(Box::new(command)));
         }
+    }
+
+    /// What these `lines` did goes back.
+    async fn take_back(&self, line: &WireCommand, lines: &[String]) -> Result<TookBack, Refusal> {
+        let mode = mode_of(line, self.mode.get())?;
+        if mode.posts_nothing() {
+            // No line has done anything there.
+            return Ok(TookBack::Things(vec![]));
+        }
+        let untouched = line.untouched == Some(true);
+        self.hands.take_back(lines.to_vec(), untouched, mode).await
     }
 
     /// The picture of the screen that the line has put into the clipboard.
@@ -236,6 +252,10 @@ impl Worker {
                     own: wanted.own,
                     ..self.scope(wanted.mode)
                 };
+                // It is for the next order, so nothing here may wait before that one.
+                if let Some(keeping) = wanted.keeping {
+                    self.hands.keeps(keeping);
+                }
                 let done = match wanted.sends {
                     true => self.hands.run_to_send(order, scope).await?,
                     false => self.hands.run(order, scope).await?,
@@ -251,27 +271,27 @@ impl Worker {
         Ok(Done::since(at))
     }
 
-    fn answer(&self, line: &WireCommand, done: &Result<Done, Refusal>) {
-        let (began, error) = match done {
-            Ok(done) => (Some(done.at), None),
-            Err(refusal) => (refusal.at, Some(refusal.error.to_string())),
+    /// It has had its turn, and this came of it. Of a refusal the user may hear why.
+    fn ends(&self, line: &WireCommand, done: Result<Observed, &Refusal>) {
+        let note = done.as_ref().err().and_then(|refusal| refusal.note.clone());
+        self.answer(line, done);
+        self.last.replace(Some(line.cmd_id.clone()));
+        if let Some(note) = note {
+            self.tell(Told::Blocked(note));
+        }
+    }
+
+    fn answer(&self, line: &WireCommand, done: Result<Observed, &Refusal>) {
+        let (began, error, observed) = match done {
+            Ok((at, seen)) => (Some(at), None, Some(seen)),
+            Err(refusal) => (refusal.at, Some(refusal.error.to_string()), None),
         };
-        let seen = |done: &Done| {
-            let opened = done.opened.as_ref().map(|app| ("opened_app".into(), json!(app)));
-            let unread = done.unread.then(|| ("unread".into(), json!(true)));
-            let behind = done.stayed_behind.then(|| ("stayed_behind".into(), json!(true)));
-            let was_open = done.was_open.then(|| ("was_open".into(), json!(true)));
-            let chosen = done.chosen.as_ref().map(|says| ("chosen".into(), json!(says)));
-            let seen = opened.into_iter().chain(unread).chain(behind).chain(was_open);
-            seen.chain(chosen).collect::<Map<_, _>>()
-        };
-        let observed = done.as_ref().ok().map(seen).filter(|seen| !seen.is_empty());
         let result = CommandResult {
             cmd_id: line.cmd_id.clone(),
-            ok: done.is_ok(),
+            ok: error.is_none(),
             at: began.map_or(self.wire.clock.now(), |began| self.wire.clock.at(began.into())),
             error,
-            observed,
+            observed: observed.filter(|seen| !seen.is_empty()),
         };
         self.wire
             .tell(ev::COMMAND_RESULTS, &CommandResults { results: vec![result] });
@@ -281,4 +301,24 @@ impl Worker {
         // The app that let go of its session wants to hear nothing more.
         let _ = self.told.send(news);
     }
+}
+
+fn seen(done: &Done) -> Observed {
+    let opened = done.opened.as_ref().map(|app| ("opened_app".into(), json!(app)));
+    let unread = done.unread.then(|| ("unread".into(), json!(true)));
+    let behind = done.stayed_behind.then(|| ("stayed_behind".into(), json!(true)));
+    let was_open = done.was_open.then(|| ("was_open".into(), json!(true)));
+    let chosen = done.chosen.as_ref().map(|says| ("chosen".into(), json!(says)));
+    let seen = opened.into_iter().chain(unread).chain(behind).chain(was_open);
+    (done.at, seen.chain(chosen).collect())
+}
+
+/// What the brain hears of that. The list comes also when nothing is in it: without one it takes it that nothing went
+/// back.
+fn became(took: &TookBack) -> Map<String, Value> {
+    let (name, says) = match took {
+        TookBack::Touched => ("touched", json!(true)),
+        TookBack::Things(things) => ("taken", json!(things)),
+    };
+    Map::from_iter([(name.into(), says)])
 }

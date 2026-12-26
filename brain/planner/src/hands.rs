@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use dardo_kernel::Frame;
+pub use dardo_lines::LineId;
 use dardo_lines::{Command, Element, Point};
 use futures_util::future::{LocalBoxFuture, ready};
 
@@ -23,9 +24,6 @@ pub struct Report {
     /// The keys and buttons that are down.
     pub held: Vec<String>,
 }
-
-/// Names one line on the wire.
-pub type LineId = u64;
 
 /// A part of the screen, for the clipboard.
 pub struct Copied {

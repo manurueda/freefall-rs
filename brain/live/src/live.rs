@@ -1,5 +1,7 @@
 //! The conversation: who talks, what is under way, and what breaks it off.
 
+mod meanwhile;
+
 use std::cell::Cell;
 use std::future::pending;
 use std::mem::take;
@@ -7,17 +9,22 @@ use std::pin::pin;
 use std::rc::Rc;
 use std::time::Duration;
 
+use dardo_director::Director;
 use dardo_gate::says_escape;
 use dardo_kernel::job::unless;
 use dardo_kernel::online::Online;
 use dardo_kernel::phrases::Phrases;
 use dardo_kernel::speech::Samples;
 use dardo_kernel::{Conversation, Job, ModelError, Recognizer, SpeechError};
+use dardo_list::Keeper;
 use dardo_speech::{ends_with_para_dardo, is_cancel, is_murmur, is_mute, is_stop, may_be_for_dardo};
-use tokio::sync::SetOnce;
+use dardo_undo::TakesBack;
+use futures_util::future::LocalBoxFuture;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::{SetOnce, oneshot};
 use tokio::time::sleep;
 
+use self::meanwhile::Alongside;
 use crate::app_asks::{after_the_end, is_meant};
 use crate::desk::{Desk, News, Note, Order};
 use crate::ears::{Ears, Heard};
@@ -58,18 +65,40 @@ pub struct Parts {
     pub finder: Finder,
     /// Of the conversation before this one, and for the one after it.
     pub past: Past,
+    /// It works while they talk. `None`: it begins when they are silent, and what they say more breaks that off.
+    pub meanwhile: Option<Meanwhile>,
+}
+
+/// What a conversation needs to work while they talk.
+pub struct Meanwhile {
+    pub list: Listed,
+    /// It writes the list from what they say.
+    pub director: Box<dyn Director>,
+}
+
+/// The list of what they want, and what whoever works from it needs. The session has it for longer than a conversation
+/// lasts.
+#[derive(Clone)]
+pub struct Listed {
+    pub keeper: Rc<Keeper>,
+    pub back: Rc<dyn TakesBack>,
+    /// So many sentences were heard in this session.
+    pub sentences: Rc<Cell<u64>>,
 }
 
 /// A live conversation. It ends when this is dropped.
 pub struct Live {
     input: UnboundedSender<Input>,
     is_at_work: Rc<Cell<bool>>,
+    has_a_list: bool,
     _talk: Job<()>,
 }
 
 enum Input {
     Sound(Samples),
     Stop,
+    Finishes(oneshot::Sender<()>),
+    TheirHands,
 }
 
 impl Live {
@@ -83,6 +112,7 @@ impl Live {
         let is_dictation = move |words: &str| asked.is_dictation(words);
         let tools = Tools::new(desk.clone(), Targets::new(parts.finder), news).goes_on_from(parts.past.clone());
         let is_at_work = Rc::<Cell<bool>>::default();
+        let sentences = parts.meanwhile.as_ref().map(|it| it.list.sentences.clone());
         // As many replies as it takes: the user hears and sees what goes on.
         let thinking = Thinking::new(desk.clone());
         let mut mind = Mind::new(parts.model, tools, eyes, parts.online, thinking, usize::MAX);
@@ -90,7 +120,14 @@ impl Live {
         let talk = Talk {
             sounds: Sounds {
                 inbox,
-                ears: Ears::new(parts.speech, parts.phrases, parts.silence, is_dictation),
+                ears: Ears::new(
+                    parts.speech,
+                    parts.phrases,
+                    parts.silence,
+                    is_dictation,
+                    desk.tongue(),
+                    sentences,
+                ),
             },
             notes,
             user: User::new(desk.clone()),
@@ -98,11 +135,16 @@ impl Live {
             is_at_work: is_at_work.clone(),
             desk,
             past: parts.past,
+            missed: vec![],
         };
         Ok(Live {
             input,
             is_at_work,
-            _talk: Job::spawn(talk.go_on()),
+            has_a_list: parts.meanwhile.is_some(),
+            _talk: match parts.meanwhile {
+                None => Job::spawn(talk.go_on()),
+                Some(meanwhile) => Job::spawn(Alongside::new(talk, meanwhile).go_on()),
+            },
         })
     }
 
@@ -114,6 +156,27 @@ impl Live {
     /// The user stopped everything: what is under way ends here.
     pub fn stop(&self) {
         self.send(Input::Stop);
+    }
+
+    /// Nobody hears them any more. With a list what they have said until now counts, and is done to its end: this waits
+    /// until nothing of it is left and they were told all. If they are heard again before that, nothing has happened.
+    pub fn finishes(&self) -> LocalBoxFuture<'static, ()> {
+        let (leaves, is_over) = oneshot::channel();
+        if self.has_a_list {
+            self.send(Input::Finishes(leaves));
+        }
+        Box::pin(async move {
+            // Without a list, and when the conversation is gone, there is nothing to wait for.
+            let _ = is_over.await;
+        })
+    }
+
+    /// They have taken the mouse while they talk. That is no stop with a list: what is under way goes on when they have
+    /// finished.
+    pub fn their_hands(&self) {
+        if self.has_a_list {
+            self.send(Input::TheirHands);
+        }
     }
 
     /// Something is under way, waits or was asked.
@@ -133,6 +196,9 @@ enum Event {
     Note(String),
     /// An app, because of what was done last.
     AppAsks(String),
+    /// See [`Live::finishes`]. Only with a list, as the next one.
+    Finishes(oneshot::Sender<()>),
+    TheirHands,
 }
 
 struct Sounds {
@@ -147,6 +213,8 @@ impl Sounds {
             match unless(self.inbox.recv(), self.ears.next()).await {
                 Err(Some(Input::Sound(samples))) => self.ears.feed(&samples),
                 Err(Some(Input::Stop)) => return Event::Stop,
+                Err(Some(Input::Finishes(leaves))) => return Event::Finishes(leaves),
+                Err(Some(Input::TheirHands)) => return Event::TheirHands,
                 Err(None) => pending().await,
                 Ok(heard) => return Event::Heard(heard),
             }
@@ -197,6 +265,8 @@ struct Talk {
     is_at_work: Rc<Cell<bool>>,
     desk: Rc<dyn Desk>,
     past: Past,
+    /// Sentences that came while the work went on and they answered a line, for the list.
+    missed: Vec<Heard>,
 }
 
 impl Drop for Talk {
@@ -267,6 +337,7 @@ impl Talk {
             }
             Event::Heard(Heard::Paused(said)) => self.they_pause(said),
             Event::Heard(Heard::Done) => self.they_finish().await,
+            Event::Heard(Heard::Sentence(_) | Heard::Stands(_)) => None,
             Event::Stop => {
                 self.sounds.ears.forget();
                 self.user.takes_back();
@@ -279,11 +350,21 @@ impl Talk {
                 Some(Task::at_once(None))
             }
             Event::AppAsks(asks) => self.an_app_asks(&asks),
+            Event::Finishes(_) | Event::TheirHands => None,
         }
     }
 
     /// They may go on, but the model can already begin with what they said.
     fn they_pause(&mut self, said: Result<String, SpeechError>) -> Option<Task> {
+        match self.takes(said, false) {
+            true => self.words(),
+            false => None,
+        }
+    }
+
+    /// What they said until now. False: it is only for a line that waits. `is_on_trial`: with a list, nothing has come
+    /// yet of what they said before.
+    fn takes(&mut self, said: Result<String, SpeechError>, is_on_trial: bool) -> bool {
         let is_asked = self.user.asked.is_some() || self.mind.history.asks;
         let said = said.map(|words| match is_noise(&words) && !is_asked {
             true => String::new(),
@@ -300,35 +381,43 @@ impl Talk {
             let is_for_it = still_asks.is_some_and(|line| line.reply(words, Some(seen)).is_some());
             seen.stays_or_goes(words) || is_for_it && !is_stop(words) && !is_mute(words)
         };
-        let goes_on = self.goes_on();
+        let goes_on = self.goes_on() || is_on_trial;
         // Whatever the model has asked them, "escape" is for the card that they see.
         let is_escape = |words: &String| says_escape(self.desk.means(words).as_ref().unwrap_or(words));
         let may_answer_a_line = !goes_on || said.as_ref().is_ok_and(is_escape);
         if may_answer_a_line && self.user.answers(&said, is_answer) {
-            return None;
+            return false;
         }
         self.desk.note(Note::Silent(self.sounds.ears.quiet_since));
-        let may_say_for_whom = self.may_say_for_whom();
+        let may_say_for_whom = self.may_say_for_whom(is_on_trial);
         self.user.pauses(said, goes_on, may_say_for_whom);
-        self.words()
+        true
     }
 
     /// "Para Dardo" can belong to a request: nothing came of it yet, or the model
     /// asked them something, and there is nothing to stop. A stop that nobody takes
     /// is worse than a request that is lost.
-    fn may_say_for_whom(&self) -> bool {
-        let (user, mind) = (&self.user, &self.mind);
-        let is_open = user.unanswered.is_some() || mind.history.asks;
-        let is_at_work = user.interrupted.is_some() || mind.waits() || mind.tools.has_a_job();
+    fn may_say_for_whom(&self, is_on_trial: bool) -> bool {
+        let is_open = is_on_trial || self.user.unanswered.is_some() || self.mind.history.asks;
         // It may have gone on by itself while they talked.
-        let was_asked = user.asked.is_some() || self.desk.question().is_some();
-        is_open && !is_at_work && !was_asked
+        let was_asked = self.user.asked.is_some() || self.desk.question().is_some();
+        is_open && !self.is_elsewhere() && !was_asked
+    }
+
+    /// Something else is there that could be stopped.
+    fn is_elsewhere(&self) -> bool {
+        self.user.interrupted.is_some() || self.mind.waits() || self.mind.tools.has_a_job()
     }
 
     /// Nothing that they said was for the model, or it would be at work.
     async fn they_finish(&mut self) -> Option<Task> {
         let (was_asked, was_busy) = (self.user.asked.is_some(), self.goes_on());
         self.user.finishes();
+        self.nothing_for_the_model(was_asked, was_busy).await
+    }
+
+    /// They have finished, and it was a stop, or nothing that the model has to hear.
+    async fn nothing_for_the_model(&mut self, was_asked: bool, was_busy: bool) -> Option<Task> {
         let words = self.user.words().to_owned();
         if self.user.stops {
             // To a line that waited for them it was a no, and that is all.
@@ -491,6 +580,7 @@ impl Talk {
             user,
             mind,
             desk,
+            missed,
             ..
         } = self;
         let (gives_time, thinking) = (mind.gives_time.clone(), mind.thinking.clone());
@@ -537,6 +627,8 @@ impl Talk {
             let goes_on = match &next {
                 Event::Heard(Heard::Done) => {
                     user.finishes();
+                    // The work went on, so all of it was a noise or answered a line. That is nothing for the list.
+                    missed.clear();
                     holds = false;
                     // It is already when they only answered a question.
                     let _ = task.sure.set(());
@@ -553,21 +645,15 @@ impl Talk {
                 Event::Heard(Heard::Paused(said)) => {
                     let was_noise = holds && said.as_ref().is_ok_and(|words| is_noise(words));
                     holds &= user.is_at_theirs();
-                    let (line, now) = (user.asked.clone(), desk.question());
-                    let is_answer = |words: &str| {
-                        let Some(line) = &line else {
-                            return false;
-                        };
-                        // The work goes on without what they do not want to do themselves, and
-                        // without the line after an "escape". Any other no is for the model,
-                        // too: it may be about the rest of it.
-                        let still_waits = now.as_ref().is_some_and(|now| now.is_same(line));
-                        let stops = is_stop(words) || is_cancel(words) || is_mute(words);
-                        line.stays_or_goes(words) || still_waits && line.leaves_it(words) && !stops
-                    };
-                    user.answers(said, is_answer) || was_noise
+                    user.answers_at_work(said) || was_noise
                 }
-                Event::Stop | Event::Note(_) | Event::AppAsks(_) => false,
+                // What they mean for the work comes with the words of the pause.
+                Event::Heard(heard @ (Heard::Sentence(_) | Heard::Stands(_))) => {
+                    missed.push(heard.clone());
+                    true
+                }
+                Event::TheirHands => true,
+                Event::Stop | Event::Note(_) | Event::AppAsks(_) | Event::Finishes(_) => false,
             };
             if !goes_on {
                 let asked = desk.question().is_some();

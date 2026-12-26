@@ -1,0 +1,17 @@
+[package]
+name = "dardo-undo"
+description = "How each line is taken back, and what became of that"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dardo-lines.workspace = true
+dardo-text.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+dardo-lines = { workspace = true, features = ["testing"] }
+serde_json.workspace = true

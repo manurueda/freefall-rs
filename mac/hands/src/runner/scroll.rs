@@ -101,7 +101,7 @@ impl Runner {
     /// Whose page scrolls there. A line that nobody told where goes to the
     /// middle of the screen, and means the app in front: its window may be
     /// beside that.
-    fn meant(&self, at: Point) -> (Point, Option<i32>) {
+    pub(super) fn meant(&self, at: Point) -> (Point, Option<i32>) {
         let there = self.desk.app_at(at);
         let is_middle = |display: Display| {
             let middle = display.area.center();

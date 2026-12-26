@@ -1,8 +1,11 @@
-//! A model, or a conversation with one, whose tokens somebody adds up.
+//! A model, a conversation with one, or one that looks things up, whose tokens somebody
+//! adds up.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use async_stream::stream;
+use dardo_kernel::lookup::{Lookup, Rules};
 use dardo_kernel::model::Space;
 use dardo_kernel::{Conversation, Frame, Model, ModelError, StreamTiming, Tokens, Turn};
 use futures_util::future::LocalBoxFuture;
@@ -64,12 +67,34 @@ impl Conversation for Counted<Box<dyn Conversation>> {
     }
 }
 
+impl Lookup for Counted<Rc<dyn Lookup>> {
+    fn ask<'a>(
+        &'a self,
+        question: &'a str,
+        rules: &'a mut dyn Rules,
+        used: &'a Cell<Tokens>,
+    ) -> LocalBoxFuture<'a, Result<String, ModelError>> {
+        let request = Request {
+            took: move || used.get(),
+            count: &self.count,
+        };
+        let answer = self.model.ask(question, rules, used);
+        Box::pin(async move {
+            let _request = request;
+            answer.await
+        })
+    }
+}
+
 fn counted<'a, T: 'a>(
     reply: LocalBoxStream<'a, T>,
     timing: &'a StreamTiming,
     count: &'a Count,
 ) -> LocalBoxStream<'a, T> {
-    let request = Request { timing, count };
+    let request = Request {
+        took: move || timing.tokens(),
+        count,
+    };
     Box::pin(stream! {
         let _request = request;
         for await piece in reply {
@@ -78,14 +103,15 @@ fn counted<'a, T: 'a>(
     })
 }
 
-struct Request<'a> {
-    timing: &'a StreamTiming,
+/// It is told when this is dropped: one that is stopped runs no more code of its own.
+struct Request<'a, T: Fn() -> Tokens> {
+    took: T,
     count: &'a Count,
 }
 
-impl Drop for Request<'_> {
+impl<T: Fn() -> Tokens> Drop for Request<'_, T> {
     fn drop(&mut self) {
-        (self.count)(self.timing.tokens());
+        (self.count)((self.took)());
     }
 }
 
@@ -93,12 +119,12 @@ impl Drop for Request<'_> {
 mod tests {
     use std::cell::RefCell;
 
-    use dardo_kernel::testing::{Reply, ScriptedModel};
-    use futures_util::StreamExt;
+    use dardo_kernel::testing::{Move, Reply, ScriptedLookup, ScriptedModel};
     use futures_util::future::ready;
+    use futures_util::{FutureExt, StreamExt};
 
     use super::*;
-    use crate::testing::reply_to;
+    use crate::testing::{OnlyFound, reply_to};
 
     const USED: Tokens = Tokens {
         input: 3004,
@@ -146,6 +172,25 @@ mod tests {
         assert!(list.borrow().is_empty(), "there may be more to come");
         drop(pieces);
         assert_eq!(*list.borrow(), [USED]);
+    }
+
+    #[tokio::test]
+    async fn a_question_is_counted_once_also_when_nobody_waits_for_its_answer() {
+        let (list, count) = list();
+        let answered = vec![Move::Uses(USED), Move::Says("At six.".into())];
+        let scripts = [
+            ("When does it close?", answered),
+            ("Where is it?", vec![Move::Uses(USED)]),
+        ];
+        let lookup = Counted::new(ScriptedLookup::new(scripts) as Rc<dyn Lookup>, count);
+        let (used, mut rules) = (Cell::default(), OnlyFound::default());
+        let answer = lookup.ask("When does it close?", &mut rules, &used).await;
+        assert_eq!((answer, list.borrow().len()), (Ok("At six.".into()), 1));
+        let mut asks = lookup.ask("Where is it?", &mut rules, &used);
+        assert_eq!((&mut asks).now_or_never(), None);
+        assert_eq!(list.borrow().len(), 1, "there may be more to come");
+        drop(asks);
+        assert_eq!(*list.borrow(), [USED; 2]);
     }
 
     /// In everything else it is the model inside.

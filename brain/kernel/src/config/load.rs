@@ -282,6 +282,17 @@ mod tests {
     }
 
     #[test]
+    fn it_works_while_they_talk_only_when_they_want_that() {
+        let home = Home::new("while-talking");
+        let works = |variables: &[(&str, &str)]| home.load(variables, "", None).unwrap().works_while_talking;
+        assert!(!works(&[]));
+        assert!(works(&[("DARDO_WORKS_WHILE_TALKING", "1")]));
+        home.user_file("works_while_talking = true");
+        assert!(works(&[]));
+        assert!(!works(&[("DARDO_WORKS_WHILE_TALKING", "0")]));
+    }
+
+    #[test]
     fn what_is_no_setting_is_noted() {
         let home = Home::new("unknown");
         home.user_file("pointer = 'x'\nmax-turn = 3\nmax_turns = 4\n[key_envs]\nopenai = ['X']");

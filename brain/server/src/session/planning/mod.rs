@@ -149,7 +149,7 @@ impl Planning {
             };
             // "Paused" says that something was stopped.
             let rests = place.client.wire.label();
-            match cancel.run(place, turn).await {
+            match cancel.run(place, turn, &Asked::default(), None).await {
                 Ordered::Unknown { tried, .. } => {
                     let wanted = Wanted {
                         tried,
@@ -424,6 +424,8 @@ impl Planning {
                 }
                 Ordered::Nothing => Ending::Done,
                 Ordered::Failed(why) => self.gave_up(task, instant::CODE, why),
+                // Nobody talks here, so none has to wait for that.
+                Ordered::AfterTheEnd(why) => self.gave_up(task, instant::CODE, why.as_str().into()),
                 Ordered::Unknown { why, tried } => {
                     drop((run, this_line));
                     self.tried.replace(tried.map(|line| (task, line)));

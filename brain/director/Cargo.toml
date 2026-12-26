@@ -1,0 +1,30 @@
+[package]
+name = "dardo-director"
+description = "Writes on the list what follows from each sentence, while the user still talks"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Invented orders and a Director that knows them, for the tests of the crates above this one.
+testing = ["dep:serde", "dep:serde_json"]
+
+[dependencies]
+async-stream.workspace = true
+dardo-kernel.workspace = true
+dardo-lines.workspace = true
+dardo-list.workspace = true
+dardo-text.workspace = true
+futures-util.workspace = true
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tokio.workspace = true
+
+[dev-dependencies]
+dardo-director = { path = ".", features = ["testing"] }
+dardo-gate.workspace = true
+dardo-kernel = { workspace = true, features = ["testing"] }
+dardo-list = { workspace = true, features = ["testing"] }
+dardo-writer.workspace = true
+tokio = { workspace = true, features = ["macros", "test-util"] }

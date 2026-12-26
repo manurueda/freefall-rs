@@ -2,14 +2,17 @@
 //! and speaks by itself.
 
 use std::io::{Write, stderr};
+use std::rc::Rc;
 use std::time::Duration;
 
+use dardo_director::{INSTRUCTIONS, director};
 use dardo_http::Http;
 use dardo_kernel::egress::gets_words;
+use dardo_kernel::noted::NoNotes;
 use dardo_kernel::redact::redact;
 use dardo_kernel::speech::Samples;
 use dardo_kernel::{Config, Conversation, split_spec};
-use dardo_live::{Live, Parts, Reaches, instructions};
+use dardo_live::{Listed, Live, Meanwhile, Parts, Reaches, instructions};
 use dardo_models::counted::{Count, Counted};
 use dardo_realtime::{self as realtime, Realtime};
 use dardo_server::{Call, LiveParts};
@@ -31,7 +34,7 @@ pub async fn call(
     let (words, platform) = (config.words.clone(), parts.platform);
     let system = move || words.after(instructions(platform, Reaches::Live));
     Ok(match conversation(spec, system, config, outside, count) {
-        Some(model) => Box::new(with_words(model, parts, config, outside).await?),
+        Some(model) => Box::new(with_words(model, spec, parts, config, outside, count).await?),
         None => Box::new(with_service(spec, parts, config, http).await?),
     })
 }
@@ -68,17 +71,22 @@ pub fn longer_silence(config: &Config) -> Option<String> {
     })
 }
 
-/// The model reads what the user says.
+/// The model of `spec` reads what the user says.
 async fn with_words(
     model: Box<dyn Conversation>,
+    spec: &str,
     parts: LiveParts,
     config: &Config,
     outside: &dyn Outside,
+    count: &Count,
 ) -> Result<Live, String> {
     let speech = outside.ear(config)?;
     let warming = speech.clone();
     // It loads while the user begins to talk.
     spawn_local(async move { warming.warm().await });
+    let meanwhile = parts
+        .list
+        .and_then(|list| while_they_talk(list, spec, config, outside, count));
     let parts = Parts {
         model,
         online: config.online.clone(),
@@ -87,8 +95,26 @@ async fn with_words(
         silence: silence(config),
         finder: parts.finder,
         past: parts.past,
+        meanwhile,
     };
     Live::start(parts).await.map_err(|e| e.to_string())
+}
+
+/// A second one of the same model writes the list from what they say, so that the first one can work meanwhile.
+fn while_they_talk(
+    list: Listed,
+    spec: &str,
+    config: &Config,
+    outside: &dyn Outside,
+    count: &Count,
+) -> Option<Meanwhile> {
+    let words = config.words.clone();
+    let system = move || words.after(INSTRUCTIONS.into());
+    let model = conversation(spec, system, config, outside, count)?;
+    Some(Meanwhile {
+        list,
+        director: director(model, Rc::new(NoNotes), config.remembered.clone()),
+    })
 }
 
 async fn with_service(spec: &str, parts: LiveParts, config: &Config, http: &Http) -> Result<Service, String> {
@@ -144,12 +170,15 @@ impl Call for Service {
 
 #[cfg(test)]
 mod tests {
-    use std::rc::Rc;
+    use std::cell::RefCell;
 
-    use dardo_kernel::Job;
+    use dardo_kernel::config::ConfigError;
     use dardo_kernel::connection::{Connection, Message};
+    use dardo_kernel::testing::{ScriptedModel, ScriptedRecognizer};
+    use dardo_kernel::{Job, Model, Recognizer};
     use dardo_protocol::media::{self, MediaKind};
     use dardo_server::Brain;
+    use futures_util::future::ready;
     use futures_util::{SinkExt, StreamExt};
     use serde_json::{Value, json};
     use tokio::net::TcpListener;
@@ -181,6 +210,66 @@ mod tests {
                 return heard;
             }
         }
+    }
+
+    /// Their Claude and their ear are played. It keeps which model each Claude is, and what it is told before all else.
+    #[derive(Default)]
+    struct Played(RefCell<Vec<(String, String)>>);
+
+    impl Outside for Played {
+        fn model(&self, spec: &str, config: &Config, http: &Http) -> Result<Rc<dyn Model>, ConfigError> {
+            Installed.model(spec, config, http)
+        }
+
+        fn claude(&self, _: &Config, model: &str, system: Box<dyn Fn() -> String>) -> Box<dyn Conversation> {
+            self.0.borrow_mut().push((model.into(), system()));
+            Box::new(ScriptedModel::new([""; 0]))
+        }
+
+        fn ask_limits<'a>(&self, _: &'a Config) -> LocalBoxFuture<'a, ()> {
+            Box::pin(ready(()))
+        }
+
+        fn ear(&self, _: &Config) -> Result<Rc<dyn Recognizer>, String> {
+            Ok(ScriptedRecognizer::saying([]))
+        }
+    }
+
+    /// Every Claude that is made when they turn Live on.
+    async fn claudes(works_while_talking: bool) -> Vec<(String, String)> {
+        let config = Rc::new(Config {
+            live_provider: "claude-code:m".into(),
+            words: vec!["Ada Byron".to_owned()].into(),
+            works_while_talking,
+            ..Config::default()
+        });
+        let played = Rc::new(Played::default());
+        let adapters = Adapters::new(config.clone(), played.clone());
+        let brain = Brain::new("1.2.3", config, Rc::new(adapters)).unwrap();
+        let (ours, mut app) = Connection::pair();
+        let _serving = Job::spawn(async move { brain.attend(ours).await });
+        for (kind, data) in [
+            ("session.create", json!({"modes": ["dry-run"], "mode": "dry-run"})),
+            ("live.start", json!({})),
+        ] {
+            let event = json!({"type": kind, "ts": 1.0, "data": data}).to_string();
+            app.told.send(Message::Text(event)).unwrap();
+        }
+        let state = until(&mut app, "live.state").await.pop().unwrap().1;
+        assert_eq!(state, json!({"on": true, "provider": "claude-code:m"}));
+        played.0.take()
+    }
+
+    #[tokio::test(flavor = "local", start_paused = true)]
+    async fn a_second_claude_writes_the_list_where_there_is_one() {
+        let as_ever = claudes(false).await;
+        assert_eq!(as_ever.len(), 1);
+        let mut both = claudes(true).await;
+        let (model, told) = both.pop().unwrap();
+        assert_eq!(both, as_ever, "the first is the same one");
+        assert_eq!(model, "m");
+        let words = told.strip_prefix(INSTRUCTIONS).unwrap();
+        assert!(words.contains("as they write them: Ada Byron."), "{words}");
     }
 
     #[tokio::test(flavor = "local")]

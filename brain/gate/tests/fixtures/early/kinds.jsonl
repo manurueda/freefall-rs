@@ -1,0 +1,30 @@
+{"kind": "an app by its name", "line": "open \"Notes\"", "on": null, "app": "Google Chrome", "times": [31, 72, 212]}
+{"kind": "an address, home page only", "line": "open \"https://www.example.org\"", "on": null, "app": "Google Chrome", "times": [4, 7, 19]}
+{"kind": "an address that is a search", "line": "open \"https://www.google.com/search?q=night+trains+to+Bern\"", "on": null, "app": "Google Chrome", "times": [2, 3, 6]}
+{"kind": "a page of a site that everybody knows", "line": "open \"https://mail.google.com/mail/u/0/#inbox\"", "on": null, "app": "Google Chrome", "times": [6, 12, 25]}
+{"kind": "any other address", "line": "open \"https://trains.example.org/board/7f3k\"", "on": null, "app": "Google Chrome", "times": [1, 3, 8]}
+{"kind": "a tab by its name", "line": "tab \"Timetable\"", "on": null, "app": "Google Chrome", "times": [12, 25, 94]}
+{"kind": "a tab of the terminal by its number", "line": "tab 3", "on": null, "app": "Terminal", "times": [0, 0, 116]}
+{"kind": "a thing with a name of 1 to 3 words", "line": "press #1", "on": {"role": "AXButton", "title": "Night trains", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [14, 42, 119], "open": "nobody knows whether it was a tab, a row, a link or a button"}
+{"kind": "nothing is known of what is pressed", "line": "click 40 40", "on": null, "app": "Google Chrome", "times": [5, 21, 122]}
+{"kind": "a thing with a name of 4 words or more", "line": "press #1", "on": {"role": "AXLink", "title": "Night trains to Bern run again", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [4, 12, 28]}
+{"kind": "a thing whose name says that it sends", "line": "press #1", "on": {"role": "AXButton", "title": "Send", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [3, 7, 20]}
+{"kind": "a field without a name", "line": "press #1", "on": {"role": "AXTextArea", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [1, 5, 11]}
+{"kind": "something else without a name", "line": "press #1", "on": {"role": "AXGroup", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [1, 1, 4]}
+{"kind": "the window itself", "line": "click 40 40", "on": {"role": "AXWindow", "title": "Timetable", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [1, 1, 6]}
+{"kind": "a thing whose name says that it deletes or closes", "line": "press #1", "on": {"role": "AXButton", "title": "Close", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [2, 2, 7]}
+{"kind": "a thing whose name says that it pays", "line": "press #1", "on": {"role": "AXButton", "title": "Pay now", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [0, 1, 3]}
+{"kind": "a pop-up button without a name", "line": "press #1", "on": {"role": "AXPopUpButton", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [0, 0, 2]}
+{"kind": "a text of more than 60 letters into a terminal", "line": "type \"please look at the timetable of the night trains once more and tell me which of them stop in Bern\"", "on": {"role": "AXTextArea", "app": "com.apple.Terminal"}, "app": "Terminal", "times": [33, 58, 120]}
+{"kind": "a short text into a terminal", "line": "type \"yes please\"", "on": {"role": "AXTextArea", "app": "com.apple.Terminal"}, "app": "Terminal", "times": [2, 17, 94]}
+{"kind": "a text into a page, a long one", "line": "type \"please look at the timetable of the night trains once more and tell me which of them stop in Bern\"", "on": {"role": "AXTextArea", "title": "Comment", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [0, 0, 4]}
+{"kind": "a long text into another program", "line": "type \"please look at the timetable of the night trains once more and tell me which of them stop in Bern\"", "on": {"role": "AXTextArea", "title": "Write a message", "app": "net.whatsapp.WhatsApp"}, "app": "WhatsApp", "times": [0, 0, 2]}
+{"kind": "return", "line": "press return", "on": {"role": "AXTextArea", "app": "com.apple.Terminal"}, "app": "Terminal", "times": [0, 1, 14]}
+{"kind": "cmd+w", "line": "press cmd+w", "on": {"role": "AXWebArea", "title": "Timetable", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [3, 7, 36]}
+{"kind": "cmd and a number", "line": "press cmd+2", "on": {"role": "AXWebArea", "title": "Timetable", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [13, 20, 87]}
+{"kind": "escape", "line": "press escape", "on": {"role": "AXWebArea", "title": "Timetable", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [6, 11, 22]}
+{"kind": "cmd+a", "line": "press cmd+a", "on": {"role": "AXTextArea", "title": "Comment", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [0, 0, 1]}
+{"kind": "control+s", "line": "press control+s", "on": {"role": "AXTextArea", "app": "com.apple.Terminal"}, "app": "Terminal", "times": [0, 0, 2]}
+{"kind": "scrolling", "line": "scroll 200 300 down", "on": {"role": "AXWebArea", "title": "Timetable", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [5, 18, 150]}
+{"kind": "a drag", "line": "drag 10 10 90 90", "on": {"role": "AXWebArea", "title": "Timetable", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [0, 1, 4]}
+{"kind": "moving the pointer", "line": "move 40 40", "on": {"role": "AXWebArea", "title": "Timetable", "app": "com.google.Chrome"}, "app": "Google Chrome", "times": [0, 0, 2]}

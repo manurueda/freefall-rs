@@ -6,11 +6,15 @@
 //! settings (so no hooks or plugins), no slash commands, no saved session and
 //! an empty working folder. If it reports a tool or a server anyway, the turn
 //! fails.
+//!
+//! The one of `lookup` is another: it has two tools, for the web, and asks
+//! before each use.
 
 mod events;
 mod kept;
 mod launch;
 mod limits;
+mod lookup;
 mod output;
 mod setup;
 mod usage;
@@ -39,6 +43,7 @@ use events::{Event, exit_error, read};
 pub use kept::KeptClaude;
 pub use launch::ClaudeCode;
 pub(crate) use launch::or_default;
+pub use lookup::ClaudeLookup;
 pub use setup::SetupError;
 pub use usage::ask_limits;
 

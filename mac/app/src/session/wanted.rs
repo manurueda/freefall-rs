@@ -5,10 +5,10 @@ use std::time::Duration;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use dardo_eyes::Row;
-use dardo_hands::{Action, Order, Refusal, Use};
+use dardo_hands::{Action, Keeping, Order, Refusal, Use};
 use dardo_lines::itself::{Part, part_of};
 use dardo_lines::{Command, Tables, Verb, received};
-use dardo_protocol::{Mode, NotDone, WireCommand};
+use dardo_protocol::{Keeps, Mode, NotDone, WireCommand};
 use dardo_system::Point;
 
 use super::frames::Frames;
@@ -23,6 +23,8 @@ pub struct Wanted {
     pub sends: bool,
     /// It was checked for a window of Dardo itself.
     pub own: bool,
+    /// Before the hands do it they keep how things are.
+    pub keeping: Option<Keeping>,
 }
 
 pub enum What {
@@ -41,18 +43,30 @@ pub enum What {
     },
 }
 
+impl What {
+    /// The app opens it by itself, and nobody can take it away again.
+    fn is_ours(&self) -> bool {
+        matches!(self, What::Report | What::ShowWhatIsNew | What::ShowToDo)
+    }
+}
+
+/// Where it may act, also when it has no line and puts back what others did. `mode`: the one the user chose.
+pub fn mode_of(line: &WireCommand, mode: Mode) -> Result<Mode, Refusal> {
+    match (line.mode, mode) {
+        // To say what it would do is always fine.
+        (Some(Mode::DryRun), _) => Ok(Mode::DryRun),
+        // They chose another one while the brain wrote it. It takes their
+        // mouse only when both say so.
+        (Some(Mode::Background), Mode::Drive) | (Some(Mode::Drive), Mode::Background) => Ok(Mode::Background),
+        (Some(other), _) if other != mode => Err(Refusal::new(NotDone::ModeUnavailable)),
+        _ => Ok(mode),
+    }
+}
+
 impl Wanted {
     /// `mode`: the one the user chose.
     pub fn read(line: &WireCommand, mode: Mode, frames: &Frames, tables: &Tables<Row>) -> Result<Wanted, Refusal> {
-        let mode = match (line.mode, mode) {
-            // To say what it would do is always fine.
-            (Some(Mode::DryRun), _) => Mode::DryRun,
-            // They chose another one while the brain wrote it. It takes their
-            // mouse only when both say so.
-            (Some(Mode::Background), Mode::Drive) | (Some(Mode::Drive), Mode::Background) => Mode::Background,
-            (Some(other), _) if other != mode => return Err(Refusal::new(NotDone::ModeUnavailable)),
-            _ => mode,
-        };
+        let mode = mode_of(line, mode)?;
         let row = match &line.element {
             // Of a table that is gone: the brain plans again on a newer one.
             Some(element) => Some(tables.find(element).ok_or_else(|| Refusal::new(NotDone::StaleTarget))?),
@@ -112,12 +126,21 @@ impl Wanted {
                     .map(|((x, y), picture)| picture.on_screen(x as f64, y as f64)),
             },
         };
+        let all = line.keeps == Some(Keeps::Everything);
+        // A dry run opens nothing.
+        if all && what.is_ours() && mode != Mode::DryRun {
+            return Err(Refusal::told(NotDone::OnlyAfterTheEnd.saying("unknown")));
+        }
         Ok(Wanted {
             line: command,
             mode,
             what,
             sends: line.sends == Some(true),
             own: line.own == Some(true),
+            keeping: line.keeps.map(|_| Keeping {
+                line: line.cmd_id.clone(),
+                all,
+            }),
         })
     }
 }
@@ -199,13 +222,7 @@ mod tests {
             line: text.into(),
             frame_seq: Some(1),
             mode: Some(Mode::Background),
-            element: None,
-            ax_only: None,
-            image: None,
-            reach: None,
-            sends: None,
-            own: None,
-            to_read: None,
+            ..WireCommand::default()
         }
     }
 
@@ -384,6 +401,46 @@ mod tests {
         };
         assert_eq!(copied(&copy("aGk=")), b"hi");
         assert!(copied(&copy("not base64")).is_empty());
+    }
+
+    #[test]
+    fn a_line_is_kept_by_its_name_and_only_when_it_says_so() {
+        let keeping = |keeps| {
+            let line = WireCommand {
+                keeps,
+                ..line("press cmd+t")
+            };
+            read(&line).unwrap().keeping
+        };
+        let kept = |all| {
+            let line = "c_1".into();
+            Some(Keeping { line, all })
+        };
+        assert_eq!(keeping(None), None);
+        assert_eq!(keeping(Some(Keeps::WhatItCan)), kept(false));
+        assert_eq!(keeping(Some(Keeps::Everything)), kept(true));
+    }
+
+    /// Of all else the hands say it, or it changes nothing of theirs.
+    #[test]
+    fn what_dardo_opens_of_itself_is_refused_when_all_has_to_go_back() {
+        let refused = |text, keeps, mode| {
+            let line = WireCommand {
+                keeps: Some(keeps),
+                mode: Some(mode),
+                ..line(text)
+            };
+            read(&line).err()
+        };
+        for text in ["report", "open \"Dardo news\"", "open \"Dardo list\""] {
+            let why = refused(text, Keeps::Everything, Mode::Background);
+            assert_eq!(why.as_deref(), Some("only_after_the_end: unknown"), "{text}");
+            assert_eq!(refused(text, Keeps::WhatItCan, Mode::Background), None, "{text}");
+            assert_eq!(refused(text, Keeps::Everything, Mode::DryRun), None, "{text}");
+        }
+        for text in ["say \"Hello\"", "wait 300", "circle 10 20 30", "clear", "press cmd+s"] {
+            assert_eq!(refused(text, Keeps::Everything, Mode::Background), None, "{text}");
+        }
     }
 
     #[test]

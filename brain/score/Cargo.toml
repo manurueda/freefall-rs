@@ -1,0 +1,20 @@
+[package]
+name = "dardo-score"
+description = "Plays invented orders through the whole brain and measures them. No program has it"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dardo.workspace = true
+dardo-http.workspace = true
+dardo-kernel = { workspace = true, features = ["testing"] }
+dardo-lines.workspace = true
+dardo-protocol.workspace = true
+dardo-server.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "test-util"] }

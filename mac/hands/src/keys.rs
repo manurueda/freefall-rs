@@ -1,7 +1,6 @@
 //! The keys as macOS numbers them, and what an event says of those that change others.
 
 use dardo_lines::keys::unside;
-use objc2_core_graphics::CGEventFlags;
 
 /// Each key by its name in a line, or by what is on it on an American keyboard. No line presses those after F12.
 #[rustfmt::skip]
@@ -51,11 +50,11 @@ pub fn media_code(name: &str) -> Option<u8> {
 /// What an event says while these are down (`CGEventFlags`). It does not tell left from right.
 pub fn flags_of<'a>(keys: impl IntoIterator<Item = &'a str>) -> u64 {
     let flag = |key| match unside(key) {
-        "shift" => CGEventFlags::MaskShift.0,
-        "control" => CGEventFlags::MaskControl.0,
-        "option" => CGEventFlags::MaskAlternate.0,
-        "cmd" => CGEventFlags::MaskCommand.0,
-        "fn" => CGEventFlags::MaskSecondaryFn.0,
+        "shift" => 0x2_0000,
+        "control" => 0x4_0000,
+        "option" => 0x8_0000,
+        "cmd" => 0x10_0000,
+        "fn" => 0x80_0000,
         _ => 0,
     };
     keys.into_iter().fold(0, |flags, key| flags | flag(key))
@@ -80,5 +79,21 @@ mod tests {
     fn an_event_says_which_keys_change_others() {
         assert_eq!(flags_of(["shift", "a", "rightcmd"]), 0x12_0000);
         assert_eq!(flags_of(["right", "return"]), 0);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn it_says_so_with_the_numbers_of_macos() {
+        use objc2_core_graphics::CGEventFlags;
+
+        for (key, mask) in [
+            ("shift", CGEventFlags::MaskShift),
+            ("control", CGEventFlags::MaskControl),
+            ("option", CGEventFlags::MaskAlternate),
+            ("cmd", CGEventFlags::MaskCommand),
+            ("fn", CGEventFlags::MaskSecondaryFn),
+        ] {
+            assert_eq!(flags_of([key]), mask.0, "{key}");
+        }
     }
 }

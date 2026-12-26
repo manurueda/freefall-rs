@@ -1,12 +1,12 @@
 //! What the sessions get from the program they run in.
 
-use std::future::pending;
+use std::future::{pending, ready};
 use std::rc::Rc;
 
 use dardo_data::Record;
 use dardo_kernel::speech::Samples;
 use dardo_kernel::{Conversation, Decider, Model, Platform, Recognizer, Tokens};
-use dardo_live::{Finder, Live, Past};
+use dardo_live::{Finder, Listed, Live, Past};
 use dardo_planner::{AppNotes, Journal};
 use futures_util::future::LocalBoxFuture;
 use tokio::sync::watch;
@@ -64,6 +64,8 @@ pub struct LiveParts {
     /// Of the conversation before this one, and for the one after it. A model
     /// that hears them itself knows nothing of it.
     pub past: Past,
+    /// It works from that while they talk. `None`: as ever. A model that hears them itself knows nothing of it.
+    pub list: Option<Listed>,
 }
 
 /// A live conversation with some model. It ends when this is dropped.
@@ -79,6 +81,15 @@ pub trait Call {
     fn is_at_work(&self) -> bool {
         true
     }
+
+    /// Nobody hears them any more from now on, but what they have said counts. This ends once all of that is done. One
+    /// that knows of no list has nothing left to do.
+    fn finishes(&self) -> LocalBoxFuture<'static, ()> {
+        Box::pin(ready(()))
+    }
+
+    /// They took the mouse while they talk: what it does makes room, and goes on when they have finished.
+    fn their_hands(&self) {}
 
     /// The model it is with, when that may not be the one that was asked for.
     fn provider(&self) -> Option<&str> {
@@ -107,5 +118,13 @@ impl Call for Live {
 
     fn is_at_work(&self) -> bool {
         Live::is_at_work(self)
+    }
+
+    fn finishes(&self) -> LocalBoxFuture<'static, ()> {
+        Live::finishes(self)
+    }
+
+    fn their_hands(&self) {
+        Live::their_hands(self);
     }
 }

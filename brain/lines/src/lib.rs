@@ -32,10 +32,11 @@ mod table;
 mod tables;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+pub mod touches;
 pub mod way;
 
 pub use command::{Button, Command, Deed, Effect, Hold, Nth, Tab, Task, Verb};
-pub use cutter::Cutter;
+pub use cutter::{Cutter, is_quote};
 pub use element::{Element, Elements, TEXT_FIELDS, Target, clean};
 pub use grammar::{Grammar, MAX_OPENED, MAX_TYPED, MAX_WAIT_MS, Rejected, is_verb, verb_of};
 pub use order::{received, sent};
@@ -45,3 +46,6 @@ pub use reach::{MIN_SCROLLED, Reach};
 pub use stream::Stream;
 pub use table::{ElementTable, MAX_ELEMENTS};
 pub use tables::Tables;
+
+/// Names one line that went to the app, for as long as the session lives.
+pub type LineId = u64;

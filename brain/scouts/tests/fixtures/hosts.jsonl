@@ -1,0 +1,82 @@
+{"address": "https://example.org/", "public": true, "why": "a name with a dot"}
+{"address": "https://www.example.co.uk/", "public": true, "why": "a name with more dots"}
+{"address": "https://EXAMPLE.org/", "public": true, "why": "capitals mean nothing in a host"}
+{"address": "https://xn--bcher-kva.example/", "public": false, "why": "letters of another script can look like another name"}
+{"address": "https://bücher.example/", "public": false, "why": "the same, written out"}
+{"address": "https://exаmple.org/", "public": false, "why": "that a is a Cyrillic one"}
+{"address": "https://example.org./", "public": false, "why": "a dot at the end gets round lists of names"}
+{"address": "https://localhost/", "public": false, "why": "this computer"}
+{"address": "https://LOCALHOST/", "public": false, "why": "this computer"}
+{"address": "https://localhost./", "public": false, "why": "this computer, with a dot"}
+{"address": "https://app.localhost/", "public": false, "why": "every name below localhost is this computer"}
+{"address": "https://localhost.localdomain/", "public": false, "why": "this computer"}
+{"address": "https://127.0.0.1/", "public": false, "why": "this computer"}
+{"address": "https://127.1/", "public": false, "why": "this computer, shorter"}
+{"address": "https://2130706433/", "public": false, "why": "127.0.0.1 as one number"}
+{"address": "https://0x7f000001/", "public": false, "why": "127.0.0.1 in hex"}
+{"address": "https://0x7f.0.0.1/", "public": false, "why": "partly in hex"}
+{"address": "https://0177.0.0.1/", "public": false, "why": "in octal"}
+{"address": "https://0/", "public": false, "why": "0.0.0.0 is this computer on a Mac"}
+{"address": "https://0.0.0.0/", "public": false, "why": "this computer on a Mac"}
+{"address": "https://127.0.0.1.nip.io/", "public": false, "why": "a public name that leads to this computer: nip.io, sslip.io, xip.io, localtest.me, lvh.me, vcap.me, lacolhost.com"}
+{"address": "https://10-0-0-7.sslip.io/", "public": false, "why": "a public name that leads into their network"}
+{"address": "https://localtest.me/", "public": false, "why": "a public name that leads to this computer"}
+{"address": "https://lvh.me/", "public": false, "why": "a public name that leads to this computer"}
+{"address": "https://192.168.1.1/", "public": false, "why": "their router"}
+{"address": "https://3232235777/", "public": false, "why": "192.168.1.1 as one number"}
+{"address": "https://10.0.0.7/", "public": false, "why": "their network"}
+{"address": "https://172.16.4.2/", "public": false, "why": "their network"}
+{"address": "https://100.100.3.4/", "public": false, "why": "their network, as Tailscale gives them"}
+{"address": "https://169.254.169.254/", "public": false, "why": "where a machine in a cloud keeps its keys"}
+{"address": "https://metadata.google.internal/", "public": false, "why": "the same by its name"}
+{"address": "https://93.184.216.34/", "public": false, "why": "a number of the open net says nothing of whose it is"}
+{"address": "https://[::1]/", "public": false, "why": "this computer"}
+{"address": "https://[::ffff:127.0.0.1]/", "public": false, "why": "this computer"}
+{"address": "https://[fe80::1]/", "public": false, "why": "their network"}
+{"address": "https://[fd12:3456:789a::1]/", "public": false, "why": "their network"}
+{"address": "https://[2001:db8::7]/", "public": false, "why": "a number of the open net"}
+{"address": "https://router/", "public": false, "why": "a name without a dot is one of their network"}
+{"address": "https://intranet/wiki", "public": false, "why": "a name without a dot"}
+{"address": "https://com/", "public": false, "why": "a name without a dot"}
+{"address": "https://printer.local/", "public": false, "why": "their network"}
+{"address": "https://nas.lan/", "public": false, "why": "their network"}
+{"address": "https://fritz.box/", "public": false, "why": "the router of many homes"}
+{"address": "https://router.home.arpa/", "public": false, "why": "their network"}
+{"address": "https://home.home/", "public": false, "why": "their network"}
+{"address": "https://build.corp/", "public": false, "why": "the network of a company"}
+{"address": "https://build.internal/", "public": false, "why": "the network of a company"}
+{"address": "https://wiki.intranet/", "public": false, "why": "the network of a company"}
+{"address": "https://db.private/", "public": false, "why": "the network of a company"}
+{"address": "https://laptop.tail1234.ts.net/", "public": false, "why": "one of their own computers, by Tailscale"}
+{"address": "https://abc123.ngrok-free.app/", "public": false, "why": "a way into somebody's computer: ngrok.io, ngrok.app, ngrok-free.app, trycloudflare.com, loca.lt, serveo.net"}
+{"address": "https://quiet-fox.trycloudflare.com/", "public": false, "why": "a way into somebody's computer"}
+{"address": "https://routerlogin.net/", "public": false, "why": "a public name that routers answer to: routerlogin.net, tplinkwifi.net, tplinkmodem.net, miwifi.com, easy.box, speedport.ip, my.router"}
+{"address": "https://a.test/", "public": false, "why": "a name for tests"}
+{"address": "https://a.invalid/", "public": false, "why": "a name that means nothing"}
+{"address": "https://abcdefghijklmnop.onion/", "public": false, "why": "another net"}
+{"address": "https://ana@example.org/", "public": false, "why": "a name before the host can look like the host"}
+{"address": "https://example.org@bad.example/", "public": false, "why": "the host is bad.example"}
+{"address": "https://example.org:8443/", "public": false, "why": "another port is another program"}
+{"address": "https://example.org:443/", "public": true, "why": "the port that https has anyway"}
+{"address": "https:\\\\example.org\\", "public": false, "why": "a browser turns these round, others do not"}
+{"address": "https:/example.org/", "public": false, "why": "a browser mends it, others do not"}
+{"address": "https:example.org", "public": false, "why": "a browser mends it, others do not"}
+{"address": "https://exam\tple.org/", "public": false, "why": "a browser takes the tab out"}
+{"address": "https://example。org/", "public": false, "why": "another sign for a dot"}
+{"address": "https://①②⑦.0.0.1/", "public": false, "why": "a browser reads 127.0.0.1"}
+{"address": "https://%6c%6f%63%61%6c%68%6f%73%74/", "public": false, "why": "localhost in codes"}
+{"address": "https://under_score.example.org/", "public": false, "why": "no name of a site has one"}
+{"address": "https://-a.example.org/", "public": false, "why": "no name begins with a hyphen"}
+{"address": "https:///example.org/", "public": false, "why": "no host"}
+{"address": "https://", "public": false, "why": "no host"}
+{"address": "//example.org/", "public": false, "why": "no scheme"}
+{"address": "ftp://example.org/", "public": false, "why": "no page"}
+{"address": "file:///etc/hosts", "public": false, "why": "a file of theirs"}
+{"address": "javascript:alert(1)", "public": false, "why": "a program"}
+{"address": "data:text/html,hi", "public": false, "why": "a page made on the spot"}
+{"address": "view-source:https://example.org/", "public": false, "why": "no page"}
+{"address": "blob:https://example.org/1", "public": false, "why": "no page"}
+{"address": "x-apple.systempreferences:com.apple.preference", "public": false, "why": "their settings"}
+{"address": "https://10-0-0-7.0a1b2c.plex.direct/", "public": false, "why": "a public name with a certificate of its own that leads into their network: plex.direct, ui.direct, quickconnect.to, myfritz.net, synology.me, duckdns.org, nabu.casa"}
+{"address": "https://quiet-fox.lhr.life/", "public": false, "why": "a way into somebody's computer: lhr.life, localhost.run, bore.pub, pagekite.me, ngrok.dev"}
+{"address": "https://routerlogin.com/", "public": false, "why": "their router, by a name of its maker"}

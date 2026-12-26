@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dardo_gate::{Ask, AskedFor, Asks, Confirm, Effects, Gate, May, Reply, Verdict};
+use dardo_gate::{Action, Ask, AskedFor, Asks, Confirm, Effects, Gate, May, Reply, Verdict};
 use dardo_kernel::config::RiskCheck;
 use dardo_kernel::model::Space;
 use dardo_kernel::online::Online;
@@ -90,8 +90,9 @@ pub struct FakeHands {
     pub is_open: Cell<bool>,
     /// What the list says in whose menu the next line picks something.
     pub chosen: Cell<Option<&'static str>>,
-    /// What a click anywhere would press.
+    /// What a click anywhere would press, and how often it was asked.
     pub there: RefCell<Option<Arc<Element>>>,
+    pub asked_there: Cell<usize>,
     /// The one command in its menus.
     pub command: RefCell<Option<Arc<Element>>>,
     /// What has the keys, and how often it was asked.
@@ -148,6 +149,7 @@ impl Hands for FakeHands {
     }
 
     fn under(&self, _: Point, _: &Frame) -> LocalBoxFuture<'static, Option<Arc<Element>>> {
+        self.asked_there.update(|asked| asked + 1);
         Box::pin(ready(self.there.borrow().clone()))
     }
 
@@ -221,7 +223,7 @@ impl Hands for FakeHands {
     fn clocks(&self, _: LineId, _: &Marks) {}
 }
 
-/// Answers what the gate asks.
+/// Answers what the gate asks. They have finished, and their app puts things back.
 #[derive(Default)]
 pub struct FakeUser {
     pub asked_for: RefCell<AskedFor>,
@@ -230,8 +232,14 @@ pub struct FakeUser {
     pub says: RefCell<VecDeque<String>>,
     /// The lines it was asked about.
     pub asked: RefCell<Vec<String>>,
+    /// What the gate said of each line before it asked.
+    pub decided: RefCell<Vec<Action>>,
     /// How long they take to answer.
     pub thinks: Cell<Duration>,
+    /// They have not said all that they want.
+    pub still_talks: Cell<bool>,
+    pub order: Cell<u32>,
+    pub takes_nothing_back: Cell<bool>,
 }
 
 impl Confirm for FakeUser {
@@ -243,7 +251,9 @@ impl Confirm for FakeUser {
         Some(vec![])
     }
 
-    fn decided(&self, _: &Command, _: &Verdict) {}
+    fn decided(&self, _: &Command, verdict: &Verdict) {
+        self.decided.borrow_mut().push(verdict.action);
+    }
 
     fn ask(&self, ask: Ask) -> LocalBoxFuture<'_, Reply> {
         self.asked.borrow_mut().push(ask.summary);
@@ -254,6 +264,18 @@ impl Confirm for FakeUser {
 
     fn settles(&self, does: &Effects) {
         self.asked_for.borrow_mut().settles(does);
+    }
+
+    fn has_finished(&self) -> bool {
+        !self.still_talks.get()
+    }
+
+    fn order(&self) -> u32 {
+        self.order.get()
+    }
+
+    fn takes_back(&self) -> bool {
+        !self.takes_nothing_back.get()
     }
 }
 
@@ -288,6 +310,7 @@ impl World {
                 is_open: Cell::default(),
                 chosen: Cell::default(),
                 there: RefCell::default(),
+                asked_there: Cell::default(),
                 command: RefCell::default(),
                 keys: RefCell::default(),
                 asked_keys: Cell::default(),

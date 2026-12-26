@@ -9,8 +9,10 @@ use dardo_lines::{Nth, Tab as Wanted, quote};
 use dardo_protocol::{Mode, NotDone};
 use dardo_system::{App, Attribute, Handle, Process};
 
+use super::early::{is_called_a_chat, is_chat};
 use super::open::SHOWS_WITHIN;
 use super::send::LOOK;
+use super::undo::One;
 use super::{Runner, no_app};
 use crate::brake::Ticket;
 use crate::open_now::{Goal, Open, apps_by_use, goals, names, what_is_open};
@@ -62,6 +64,8 @@ impl Runner {
         let asked = Instant::now();
         let mut done = Done::since(asked);
         let process = self.desk.process(app.pid).ok_or_else(no_app)?;
+        self.keep(One::Shown(process), ticket)?;
+        self.may_come_up(|_| is_chat(app) || is_called_a_chat(goal.name), ticket)?;
         let is_taken = goal.show(in_front);
         if is_taken && in_front && !self.is_front(process) && ticket.holds() {
             self.call_forward(app).map_err(|refused| refused.since(asked))?;

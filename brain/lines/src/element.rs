@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use dardo_protocol::brain::{AxElement, Hidden};
 use dardo_text::card::without_cards;
-use dardo_text::text::{is_format_char, is_printable_char, lower, prefix, squash};
+use dardo_text::text::{is_format_char, is_printable_char, len, lower, prefix, squash};
 
 use crate::itself;
 use crate::place::{Area, Point};
@@ -14,6 +14,7 @@ use crate::way::way;
 
 const MAX_WORDS: usize = 200;
 const MAX_ROLE: usize = 64;
+const MAX_ADDRESS: usize = 2048;
 /// Of a name in a sentence.
 const MAX_NAME: usize = 80;
 /// Of a value after a name.
@@ -57,6 +58,11 @@ pub struct Element {
     pub keys: String,
     /// Of a control with texts in it the first one: "Deliveries" of a row that says "12 Elm Street" below that.
     pub first_text: String,
+    /// Of a link: the address that it leads to, whole. It can hold a key, so it is only for a rule in the code: nobody
+    /// shows it, writes it into a prompt or logs it.
+    pub link: String,
+    /// That of the page that the link is on, and for nobody else either.
+    pub page: String,
     /// In pixels of the picture.
     pub area: Area,
 }
@@ -86,6 +92,8 @@ impl Element {
             takes_text: told.takes_text,
             keys: words(told.keys),
             first_text: words(told.first_text),
+            link: address(told.link),
+            page: address(told.page),
             area: Area {
                 x: told.x,
                 y: told.y,
@@ -199,6 +207,14 @@ pub fn clean(words: &str) -> String {
     });
     let line = squash(&seen.collect::<String>());
     prefix(&without_cards(&line, A_CARD), MAX_WORDS).to_owned()
+}
+
+/// As it is or not at all, since a shorter or a cleaner one is another address. An address has no blank in it, and
+/// nothing that cannot be seen.
+fn address(told: Option<String>) -> String {
+    let is_seen = |c: char| c != ' ' && is_printable_char(c);
+    let is_one = |told: &String| len(told) <= MAX_ADDRESS && told.chars().all(is_seen);
+    told.filter(is_one).unwrap_or_default()
 }
 
 /// The elements that the model was shown, by number.
@@ -360,5 +376,82 @@ mod tests {
             assert_eq!(element.is_on(), is_on, "{role} {value:?}");
         }
         assert_eq!(Element::read(AxElement::default()), None, "it has no role");
+    }
+
+    /// Where the link leads and which page it is on, as they are read.
+    fn read_addresses(link: &str, page: &str) -> (String, String) {
+        let told = AxElement {
+            role: "AXLink".into(),
+            link: Some(link.into()),
+            page: Some(page.into()),
+            ..AxElement::default()
+        };
+        let element = Element::read(told).unwrap();
+        (element.link, element.page)
+    }
+
+    #[test]
+    fn an_address_is_read_whole_or_not_at_all() {
+        const SITE: &str = "https://example.org/";
+        let as_long_as = |letters: usize| format!("{SITE}{}", "é".repeat(letters - SITE.len()));
+        let (longest, too_long) = (as_long_as(2048), as_long_as(2049));
+        for address in [
+            "https://example.org/trains%2Fnight?to=K%C3%B6ln&day=2#seats",
+            // `clean` would take it for the number of a card.
+            "https://example.org/notes/4242424242424242",
+            "https://example.org/züge",
+            &*longest,
+        ] {
+            assert_eq!(read_addresses(address, SITE), (address.into(), SITE.into()));
+            assert_eq!(read_addresses(SITE, address), (SITE.into(), address.into()));
+        }
+        for address in [
+            &*too_long,
+            "https://example.org/night trains",
+            " https://example.org/",
+            "https://example.org/\n",
+            "https://example.org/night\u{a0}trains",
+            "https://exam\u{200b}ple.org/",
+            "https://example.org/\u{202e}sniart",
+            "",
+        ] {
+            assert_eq!(
+                read_addresses(address, SITE),
+                (String::new(), SITE.into()),
+                "{address:?}"
+            );
+            assert_eq!(
+                read_addresses(SITE, address),
+                (SITE.into(), String::new()),
+                "{address:?}"
+            );
+        }
+        let silent = Element::read(AxElement {
+            role: "AXLink".into(),
+            ..AxElement::default()
+        });
+        assert_eq!(silent, Some(element("AXLink")), "nobody said");
+    }
+
+    #[test]
+    fn nobody_is_shown_an_address() {
+        for (title, ancestor) in [("Trains", ""), ("", "News"), ("", "")] {
+            let link = Element {
+                title: title.into(),
+                ancestor: ancestor.into(),
+                ..element("AXLink")
+            };
+            let with_addresses = Element {
+                link: "https://example.org/trains?key=1234".into(),
+                page: "https://example.org/start?key=5678".into(),
+                ..link.clone()
+            };
+            let shown = |element: &Element| {
+                let names: Vec<String> = element.names().into_iter().map(str::to_owned).collect();
+                let one = [element.name(), element.short_name()].map(str::to_owned);
+                (names, one, element.describe(), element.with_value(80), element.way())
+            };
+            assert_eq!(shown(&with_addresses), shown(&link));
+        }
     }
 }

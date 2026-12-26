@@ -1,26 +1,35 @@
 //! Random conversations, against the whole of Live. However the user pauses,
 //! goes on and stops, and the internet goes and comes back: what they say is
-//! done once, and after a stop not at all.
+//! done once, and after a stop not at all. With a list it is also done in the
+//! order in which they said it, whatever becomes of the Director.
 
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use dardo_director::{Director, Lost, Now};
+use dardo_gate::early::{Early, Way};
+use dardo_kernel::noted::NoNotes;
 use dardo_kernel::online::Online;
 use dardo_kernel::phrases::Phrases;
 use dardo_kernel::speech::Samples;
 use dardo_kernel::{Conversation, Frame, Job, ModelError, Recognizer, SpeechError, StreamTiming};
+use dardo_lines::LineId;
+use dardo_list::{Helpers, Keeper, Line, NoScouts, Step};
+use dardo_undo::{Taken, TakesBack};
 use futures_util::StreamExt;
 use futures_util::future::{LocalBoxFuture, ready};
-use futures_util::stream::{LocalBoxStream, iter};
+use futures_util::stream::{LocalBoxStream, iter, pending};
 use tokio::task::LocalSet;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 use crate::desk::Ordered;
 use crate::testing::{World, quiet};
-use crate::{Live, Parts, Past};
+use crate::{Listed, Live, Meanwhile, Parts, Past};
 
 const CONVERSATIONS: u64 = 12;
+/// With a list there is more that can happen at the same moment.
+const WITH_A_LIST: u64 = 48;
 const SENTENCES: usize = 10;
 
 /// It falls the same way each time.
@@ -49,7 +58,11 @@ fn sentence(n: usize, ms: usize) -> Vec<i16> {
     vec![LOUD + n as i16; 24 * ms]
 }
 
-struct Hears(Dice);
+/// `between`: what the speech model writes between two sentences.
+struct Hears {
+    dice: Dice,
+    between: &'static str,
+}
 
 impl Recognizer for Hears {
     fn name(&self) -> &str {
@@ -61,14 +74,49 @@ impl Recognizer for Hears {
         said.dedup();
         let words: Vec<String> = said.iter().map(i16::to_string).collect();
         Box::pin(async move {
-            self.0.wait(600).await;
-            Ok(words.join(" "))
+            self.dice.wait(600).await;
+            Ok(words.join(self.between))
         })
     }
 }
 
+/// The sentences in it.
+fn numbers(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_numeric()).filter(|word| !word.is_empty())
+}
+
 /// It does what it was told, and nothing that is done or may be.
 struct Able(Dice);
+
+impl Able {
+    /// What is left to do after all that it was told. A note says when it is only a part of what they said.
+    fn todo(text: &str) -> Vec<&str> {
+        let (mut todo, mut last, mut part) = (vec![], vec![], None);
+        for line in text.lines() {
+            if let Some(said) = line.strip_prefix("[the user said] ") {
+                last = numbers(said).collect();
+                todo.extend(last.iter().copied());
+                part = None;
+            } else if line.contains("Everything was stopped") {
+                todo.clear();
+            } else if line.contains("That is done") || line.contains("That was broken off") {
+                todo.retain(|word| !last.contains(word));
+            } else if line.ends_with("(ok)") || line.contains("(broken off") {
+                todo.retain(|word| !line.starts_with(&command(word)));
+            } else if line.contains("All that they said is yours now") {
+                part = None;
+            } else if line.starts_with("[Dardo note] They ") && line.contains('"') {
+                part = Some(line);
+            }
+        }
+        if let Some(part) = part {
+            // Every second piece between two quotes stands in them.
+            let quoted: Vec<&str> = part.split('"').skip(1).step_by(2).flat_map(numbers).collect();
+            todo.retain(|word| quoted.contains(word));
+        }
+        todo
+    }
+}
 
 impl Conversation for Able {
     fn name(&self) -> &str {
@@ -85,20 +133,7 @@ impl Conversation for Able {
         _images: &'a [Rc<Frame>],
         _timing: &'a StreamTiming,
     ) -> LocalBoxStream<'a, Result<String, ModelError>> {
-        let (mut todo, mut last) = (vec![], vec![]);
-        for line in text.lines() {
-            if let Some(said) = line.strip_prefix("[the user said] ") {
-                last = said.split(' ').collect();
-                todo.extend(last.iter().copied());
-            } else if line.contains("Everything was stopped") {
-                todo.clear();
-            } else if line.contains("That is done") || line.contains("That was broken off") {
-                todo.retain(|word| !last.contains(word));
-            } else if line.ends_with("(ok)") || line.contains("(broken off") {
-                todo.retain(|word| !line.starts_with(&command(word)));
-            }
-        }
-        let commands: Vec<String> = todo.into_iter().map(command).collect();
+        let commands: Vec<String> = Able::todo(text).into_iter().map(command).collect();
         let lines = commands.into_iter().chain(["DONE".to_owned()]).enumerate();
         let write = async |(n, line)| {
             self.0.wait(if n == 0 { 1500 } else { 200 }).await;
@@ -112,6 +147,64 @@ fn command(word: &str) -> String {
     format!("type \"{word}\"")
 }
 
+/// It writes one step for each sentence. Now and then it waits for more, fails, or is never heard of again.
+struct Directs {
+    dice: Dice,
+    /// The last sentence that it wrote a step for.
+    last: u64,
+}
+
+impl Director for Directs {
+    fn hears<'a>(&'a mut self, now: Now<'a>) -> LocalBoxStream<'a, Result<Line, Lost>> {
+        let fate = self.dice.roll(12);
+        if fate == 0 {
+            return pending().boxed_local();
+        }
+        if fate == 1 {
+            return iter([Err(Lost::Late)]).boxed_local();
+        }
+        let new = now.sentences.iter().filter(|it| it.number > self.last);
+        let step = |words: &str| Step::Do(words.trim_end_matches('.').to_owned());
+        let mut lines: Vec<Line> = new
+            .map(|it| Line::Now(1_000 + it.number as u32, step(&it.words)))
+            .collect();
+        if fate < 4 && !now.finished {
+            lines = vec![Line::Wait];
+        } else if let Some(last) = now.sentences.last() {
+            self.last = last.number;
+        }
+        let write = async |line| {
+            self.dice.wait(900).await;
+            Ok(line)
+        };
+        iter(lines).then(write).boxed_local()
+    }
+}
+
+/// Nobody takes anything back here.
+struct Nothing;
+
+impl TakesBack for Nothing {
+    fn take_back<'a>(&'a self, _: &'a [LineId]) -> LocalBoxFuture<'a, Vec<Taken>> {
+        Box::pin(ready(vec![]))
+    }
+}
+
+fn a_list(dice: &Dice) -> Meanwhile {
+    let allows = |_: &str, _: &str| Early::Yes(Way::Opens);
+    Meanwhile {
+        list: Listed {
+            keeper: Keeper::new(Helpers::default(), Rc::new(NoScouts), Rc::new(NoNotes), allows),
+            back: Rc::new(Nothing),
+            sentences: Rc::default(),
+        },
+        director: Box::new(Directs {
+            dice: dice.clone(),
+            last: 0,
+        }),
+    }
+}
+
 /// It is never there or gone for long.
 async fn comes_and_goes(online: Online, dice: Dice) {
     loop {
@@ -120,7 +213,7 @@ async fn comes_and_goes(online: Online, dice: Dice) {
     }
 }
 
-async fn converse(seed: u64) {
+async fn converse(seed: u64, has_a_list: bool) {
     let (dice, world) = (Dice(Rc::new(Cell::new(seed))), World::new());
     let (needs_no_model, stops, loses_internet) = (seed % 2 == 1, seed % 4 > 1, seed % 8 > 3);
     world.desk.takes.set(Duration::from_millis(dice.roll(30)));
@@ -130,14 +223,20 @@ async fn converse(seed: u64) {
         let mut orders = world.desk.orders.borrow_mut();
         orders.resize(2 * SENTENCES, Ordered::Done("it".into()));
     }
+    let meanwhile = has_a_list.then(|| a_list(&dice));
+    let list = meanwhile.as_ref().map(|it| it.list.keeper.clone());
     let parts = Parts {
         model: Box::new(Able(dice.clone())),
         online: world.online.clone(),
-        speech: Rc::new(Hears(dice.clone())),
+        speech: Rc::new(Hears {
+            dice: dice.clone(),
+            between: if has_a_list { ". " } else { " " },
+        }),
         phrases: Phrases::default(),
         silence: Duration::from_millis(500),
         finder: world.finder(),
         past: Past::default(),
+        meanwhile,
     };
     let live = Live::start(parts).await.unwrap();
     let outages = loses_internet.then(|| Job::spawn(comes_and_goes(world.online.clone(), dice.clone())));
@@ -147,11 +246,10 @@ async fn converse(seed: u64) {
             sleep(Duration::from_millis(20)).await;
         }
     };
+    let each = |all: &[String]| -> Vec<usize> { all.iter().flat_map(|it| numbers(it)).flat_map(str::parse).collect() };
     let done = || {
-        let (lines, ordered) = (world.desk.lines.borrow(), world.desk.ordered.borrow());
-        let typed = lines.iter().map(|line| line.trim_matches(|c: char| !c.is_numeric()));
-        let words = typed.chain(ordered.iter().flat_map(|words| words.split(' ')));
-        let mut done: Vec<usize> = words.map(|word| word.parse().unwrap()).collect();
+        let mut done = each(&world.desk.lines.borrow());
+        done.extend(each(&world.desk.ordered.borrow()));
         done.sort();
         done
     };
@@ -163,7 +261,9 @@ async fn converse(seed: u64) {
         hear(sentence(n, 220)).await;
         let before = done();
         hear(sentence(n, dice.roll(800) as usize)).await;
-        assert_eq!(done(), before, "conversation {seed}: something began over sentence {n}");
+        if !has_a_list {
+            assert_eq!(done(), before, "conversation {seed}: something began over sentence {n}");
+        }
         // They go on with it after 420 ms at most, or begin another one after
         // 560: the silence that ends it is 500 ms long, more or less.
         let (from, more) = [(60, 160), (200, 220), (560, 400), (900, 2000)][dice.roll(4) as usize];
@@ -182,13 +282,26 @@ async fn converse(seed: u64) {
     hear(quiet(600)).await;
     drop(outages);
     world.online.set(true);
-    sleep(Duration::from_secs(20)).await;
+    sleep(Duration::from_secs(if has_a_list { 60 } else { 20 })).await;
     assert_eq!(done(), wanted, "conversation {seed}");
+    if let Some(list) = list {
+        assert!(each(&world.desk.lines.borrow()).is_sorted(), "conversation {seed}");
+        assert!(!list.is_open(), "conversation {seed}: {:?}", list.shown());
+    }
 }
 
 #[tokio::test(start_paused = true)]
 async fn what_the_user_says_is_done_once() {
     for seed in 0..CONVERSATIONS {
-        LocalSet::new().run_until(converse(seed)).await;
+        LocalSet::new().run_until(converse(seed, false)).await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn with_a_list_it_is_done_once_and_in_its_order() {
+    for seed in 0..WITH_A_LIST {
+        let talk = LocalSet::new();
+        let talk = timeout(Duration::from_mins(60), talk.run_until(converse(seed, true)));
+        talk.await.unwrap_or_else(|_| panic!("conversation {seed} hangs"));
     }
 }

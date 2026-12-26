@@ -1,6 +1,9 @@
 //! Hands that touch nothing and remember what they were told, and the real ones
 //! for a test on the Mac it runs on.
 
+#[cfg(target_os = "macos")]
+mod this_mac;
+
 use std::any::Any;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -9,15 +12,14 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use dardo_lines::itself::Part;
 use dardo_lines::keys::Key;
-use dardo_system::{Desk, OwnWindows};
 
-use crate::layout::Layout;
 use crate::order::Refusal;
 use crate::places::Place;
 use crate::plan::{Event, Input, To};
-use crate::poster::{Poster, Quartz};
-use crate::runner::Runner;
-use crate::workspace::{Itself, MacWorkspace, Opened, Opening, Tell, Workspace};
+use crate::poster::Poster;
+use crate::workspace::{Itself, Opened, Opening, Tell, Workspace};
+#[cfg(target_os = "macos")]
+pub use this_mac::real_runner;
 
 /// What went out. All its clones are the same one.
 #[derive(Clone, Default)]
@@ -99,13 +101,6 @@ impl Itself for NoWindows {
     }
 }
 
-/// What it runs is done on this Mac.
-pub fn real_runner(desk: Arc<dyn Desk>, layout: Layout) -> Runner {
-    let poster = Quartz::new(desk.clone(), layout);
-    let workspace = MacWorkspace::new(desk.clone(), Box::new(NoWindows));
-    Runner::new(desk, OwnWindows::default(), Box::new(poster), Box::new(workspace))
-}
-
 /// What a browser does with a link.
 type Loads = Box<dyn FnMut(&str) + Send>;
 
@@ -126,6 +121,9 @@ struct Inside {
     /// Whoever asked still waits for these.
     unanswered: Vec<Box<dyn Any + Send>>,
     opened: Vec<(Opening, bool)>,
+    /// What happens on the desk when an app is asked to end.
+    quits: Option<Box<dyn FnMut(i32) + Send>>,
+    asked_to_end: Vec<i32>,
     /// A window of Dardo itself asks the user something.
     asks: bool,
     copied: Vec<Vec<u8>>,
@@ -177,6 +175,16 @@ impl FakeWorkspace {
     /// Since the last time somebody asked, and whether it came to the front.
     pub fn opened(&self) -> Vec<(Opening, bool)> {
         std::mem::take(&mut self.inside().opened)
+    }
+
+    /// What happens when an app is asked to end. Without this nobody can be asked.
+    pub fn quits(&self, quits: impl FnMut(i32) + Send + 'static) {
+        self.inside().quits = Some(Box::new(quits));
+    }
+
+    /// The apps that were to end, since the last time somebody asked.
+    pub fn asked_to_end(&self) -> Vec<i32> {
+        std::mem::take(&mut self.inside().asked_to_end)
     }
 
     /// A window of Dardo itself asks the user something, until it is cancelled.
@@ -238,6 +246,18 @@ impl Workspace for FakeWorkspace {
             let _ = told.send(inside.opener.clone());
         }
         Ok(opened)
+    }
+
+    fn ends(&self, app: i32) -> bool {
+        let mut inside = self.inside();
+        inside.asked_to_end.push(app);
+        match &mut inside.quits {
+            Some(quits) => {
+                quits(app);
+                true
+            }
+            None => false,
+        }
     }
 
     fn cancel_ours(&self) -> Receiver<bool> {

@@ -7,7 +7,6 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use dardo_protocol::NotDone;
-use objc2_foundation::{NSNumber, NSURL, NSURLIsAliasFileKey};
 
 use crate::order::Refusal;
 
@@ -51,7 +50,10 @@ fn is_marked(path: &Path) -> bool {
 }
 
 /// One of the Finder. Nobody sees where it leads.
+#[cfg(target_os = "macos")]
 fn is_alias(path: &Path) -> bool {
+    use objc2_foundation::{NSNumber, NSURL, NSURLIsAliasFileKey};
+
     let Some(file) = NSURL::from_file_path(path) else {
         return false;
     };
@@ -60,6 +62,12 @@ fn is_alias(path: &Path) -> bool {
     let is_told = unsafe { file.getResourceValue_forKey_error(&mut told, NSURLIsAliasFileKey) };
     let told = is_told.ok().and(told).and_then(|told| told.downcast::<NSNumber>().ok());
     told.is_some_and(|is_alias| is_alias.as_bool())
+}
+
+/// Without a Finder only a link of the disk leads to something else.
+#[cfg(not(target_os = "macos"))]
+fn is_alias(path: &Path) -> bool {
+    path.is_symlink()
 }
 
 #[cfg(test)]

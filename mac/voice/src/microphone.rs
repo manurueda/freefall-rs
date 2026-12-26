@@ -2,6 +2,9 @@
 //! thread of its own: a device takes its time to open, and the thread that the
 //! Mac calls with the sound only leaves it in a ring.
 
+#[cfg(target_os = "macos")]
+mod this_mac;
+
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,7 +14,6 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::chunks::{Chunks, Samples, level};
-use crate::inputs::CoreAudio;
 use crate::link::Link;
 use crate::ring::Ring;
 
@@ -67,17 +69,6 @@ impl fmt::Display for Lost {
 /// Open for as long as this lives. macOS shows its orange dot meanwhile.
 pub struct Microphone {
     bell: Option<Bell>,
-}
-
-impl Microphone {
-    /// `input`: the `id` of one of [`inputs`](crate::inputs). While that one
-    /// is not there, it is the one that the Mac uses.
-    ///
-    /// Nothing waits for the device: what goes wrong is [`Heard::Lost`].
-    /// Without the permission macOS gives silence.
-    pub fn open(input: Option<&str>) -> (Microphone, UnboundedReceiver<Heard>) {
-        listen(CoreAudio, input, PATIENCE)
-    }
 }
 
 /// What it heard until then still comes, and then the end.

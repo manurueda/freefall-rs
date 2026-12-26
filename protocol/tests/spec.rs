@@ -6,8 +6,8 @@
 use dardo_protocol::brain::*;
 use dardo_protocol::media::HEADER_BYTES;
 use dardo_protocol::{
-    AxQuery, BRAIN_TO_CLIENT, BrainEvent, CAPABILITIES, CLIENT_TO_BRAIN, Commands, ConfirmRequest, ErrorEvent,
-    LabelUpdated, Mode, Payment, Say, SessionCreated, TaskUpdated, WireCommand,
+    AxQuery, BRAIN_TO_CLIENT, BrainEvent, CAPABILITIES, CLIENT_TO_BRAIN, Commands, ConfirmRequest, ElementRef,
+    ErrorEvent, Keeps, LabelUpdated, Mode, Payment, Say, SessionCreated, TaskUpdated, WireCommand, WireImage,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -185,8 +185,11 @@ fn names_and_sizes_are_those_of_the_spec() {
     let platforms = [Platform::Macos, Platform::Windows, Platform::Linux];
     let create = &s["$defs"]["SessionCreate"]["properties"];
     assert_eq!(create["platform"]["enum"], json!(platforms));
+    let keeps = [Keeps::WhatItCan, Keeps::Everything];
+    assert_eq!(s["$defs"]["WireCommand"]["properties"]["keeps"]["enum"], json!(keeps));
     let known = s["x-capabilities"].as_array().unwrap();
     assert!(CAPABILITIES.iter().all(|can| known.contains(&json!(can))));
+    assert!(known.contains(&json!("undo")));
 }
 
 #[test]
@@ -243,6 +246,86 @@ fn brain_payloads_round_trip_with_every_field() {
     check::<PaymentBegan>(&s, "PaymentBegan");
     check::<PaymentSeen>(&s, "PaymentSeen");
     check::<PaymentEnded>(&s, "PaymentEnded");
+}
+
+#[test]
+fn a_command_says_what_to_keep_and_what_goes_back() {
+    let keeps = |keeps| WireCommand {
+        cmd_id: "0008".into(),
+        line: "press tab".into(),
+        keeps: Some(keeps),
+        ..WireCommand::default()
+    };
+    let undoes = WireCommand {
+        cmd_id: "0010".into(),
+        undoes: Some(vec!["0008".into(), "0009".into()]),
+        untouched: Some(true),
+        ..WireCommand::default()
+    };
+    for (command, said) in [
+        (
+            keeps(Keeps::WhatItCan),
+            json!({"cmd_id": "0008", "line": "press tab", "keeps": "what_it_can"}),
+        ),
+        (
+            keeps(Keeps::Everything),
+            json!({"cmd_id": "0008", "line": "press tab", "keeps": "everything"}),
+        ),
+        (
+            undoes,
+            json!({"cmd_id": "0010", "line": "", "undoes": ["0008", "0009"], "untouched": true}),
+        ),
+    ] {
+        assert_eq!(serde_json::to_value(&command).unwrap(), said);
+        assert_eq!(serde_json::from_value::<WireCommand>(said).unwrap(), command);
+    }
+}
+
+/// An app that is out gets no field that it does not know.
+#[test]
+fn a_command_that_keeps_and_undoes_nothing_is_as_before_letter_by_letter() {
+    let command = WireCommand {
+        cmd_id: "0008".into(),
+        line: "copy 1 2 30 40".into(),
+        frame_seq: Some(17),
+        mode: Some(Mode::Drive),
+        element: Some(ElementRef {
+            table: "t1".into(),
+            n: 2,
+        }),
+        ax_only: Some(true),
+        image: Some(WireImage {
+            png: "aGk=".into(),
+            width: Some(30),
+            height: Some(40),
+        }),
+        reach: Some("down".into()),
+        sends: Some(true),
+        own: Some(true),
+        to_read: Some(true),
+        ..WireCommand::default()
+    };
+    let cmds = Commands { cmds: vec![command] };
+    let sent = encode_brain("computer.commands", "evt_1", "s1", 2.0, &cmds).unwrap();
+    let before = concat!(
+        r#"{"type":"computer.commands","id":"evt_1","session":"s1","ts":2.0,"data":{"cmds":[{"#,
+        r#""ax_only":true,"cmd_id":"0008","element":{"n":2,"table":"t1"},"frame_seq":17,"#,
+        r#""image":{"height":40,"png":"aGk=","width":30},"line":"copy 1 2 30 40","mode":"drive","#,
+        r#""own":true,"reach":"down","sends":true,"to_read":true}]}}"#,
+    );
+    assert_eq!(sent, before);
+}
+
+#[test]
+fn a_command_with_a_word_that_nobody_knows_is_refused() {
+    for (field, word) in [("mode", "sideways"), ("keeps", "a_bit")] {
+        let mut command = json!({"cmd_id": "0008", "line": "press tab"});
+        command[field] = json!(word);
+        let event = json!({"type": "computer.commands", "data": {"cmds": [command]}});
+        let error = BrainEvent::parse(&event.to_string()).unwrap_err();
+        assert!(error.starts_with("bad computer.commands data"), "{error}");
+        assert!(error.contains(word), "{error}");
+    }
 }
 
 #[test]

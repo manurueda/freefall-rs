@@ -1,8 +1,13 @@
 //! What the tests of this crate share.
 
+use std::sync::Arc;
+
 pub use dardo_lines::testing::{element, line, line_on};
-use dardo_lines::{Command, Verb};
+use dardo_lines::{Command, Element, Verb};
 use serde_json::Value;
+
+use crate::early::Seen;
+use crate::keys::Held;
 
 /// What the word checks must go on saying. `tables`: the words of each table.
 /// `folds`: the letters that each one matches when case is ignored. `unseen`
@@ -18,4 +23,14 @@ pub fn words() -> Value {
 /// `type "..."` of any text, line breaks included.
 pub fn typed(text: &str) -> Command {
     Command::new(Verb::Type(text.into()))
+}
+
+/// What a line lands on while they still talk. No line ran before it, and nobody knows the app in front.
+pub fn seen<'a>(on: &'a [Arc<Element>], held: &'a Held) -> Seen<'a> {
+    Seen {
+        on,
+        app: None,
+        held,
+        before: &[],
+    }
 }

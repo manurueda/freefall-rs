@@ -6,7 +6,7 @@ use dardo_text::pattern::{Flags, Pattern, group};
 use dardo_text::text::{int, is_printable, is_space, len, lower, quoted, squash, strip};
 
 use crate::command::{Button, Command, Deed, Hold, Nth, Tab, Task, Verb};
-use crate::drawing;
+use crate::drawing::{self, Shape};
 use crate::element::{Elements, Target};
 use crate::keys::{combo, key};
 use crate::links::{file_in, is_link, link_error};
@@ -122,6 +122,55 @@ pub fn verb_of(line: &str) -> Option<String> {
 /// Whether the grammar has this verb. It is a full name, as [`verb_of`] says it.
 pub fn is_verb(verb: &str) -> bool {
     VERBS.contains(&verb) || drawing::draws(verb)
+}
+
+impl Verb {
+    /// The full name with which its line begins. No word of the line is in it, so whoever counts lines may keep it.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Verb::Move(_) => "move",
+            Verb::Click { .. } => "click",
+            Verb::Double(_) => "double",
+            Verb::Drag { .. } => "drag",
+            Verb::Scroll { .. } => "scroll",
+            Verb::Type(_) | Verb::Use(_, Deed::Type(_)) => "type",
+            Verb::Press(_) | Verb::Use(_, Deed::Press) => "press",
+            Verb::Use(_, Deed::Focus) => "focus",
+            Verb::Hold(_) => "hold",
+            Verb::Release(_) => "release",
+            Verb::Open { .. } => "open",
+            Verb::Tab(_) => "tab",
+            Verb::Choose(_) => "choose",
+            Verb::Cancel { .. } => "cancel",
+            Verb::Copy(_) => "copy",
+            Verb::Wait(_) => "wait",
+            Verb::Inspect(_) => "inspect",
+            Verb::Say(_) => "say",
+            Verb::Done(_) => "done",
+            Verb::Note(_) => "note",
+            Verb::Task(_) => "task",
+            Verb::Point(..) => "point",
+            Verb::Draw(drawing) => match drawing.shape {
+                Shape::Box => "box",
+                Shape::Highlight => "highlight",
+                Shape::Ellipse => "ellipse",
+                Shape::Circle => "circle",
+                Shape::Line => "line",
+                Shape::Arrow => "arrow",
+                Shape::Stroke => "stroke",
+                Shape::Pen => "pen",
+                Shape::Marker => "marker",
+                Shape::Step(_) => "step",
+                Shape::Label => "label",
+                Shape::Text => "text",
+                Shape::Card => "card",
+                Shape::Answer => "answer",
+            },
+            Verb::Erase(_) => "erase",
+            Verb::Clear => "clear",
+            Verb::Report => "report",
+        }
+    }
 }
 
 /// The line without what a model puts around it.
@@ -504,4 +553,62 @@ fn task(rest: &str) -> Read<Verb> {
         "done" => Task::Done(id()?),
         _ => return Err("task needs add|activate|done".into()),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{element, line_on};
+
+    #[test]
+    fn a_verb_is_called_as_its_line_begins() {
+        let lines = [
+            "move 5 5",
+            "click 5 5",
+            "double 5 5",
+            "drag 5 5 9 9",
+            "scroll 5 5 down",
+            "type \"at nine\"",
+            "type #1 \"at nine\"",
+            "press return",
+            "press #1",
+            "focus #1",
+            "hold shift",
+            "release all",
+            "open \"Notes\"",
+            "tab \"Trains\"",
+            "choose \"File > Save\"",
+            "cancel",
+            "copy 0 0 50 50",
+            "wait 100",
+            "inspect 0 0 50 50",
+            "say \"at nine\"",
+            "done \"at nine\"",
+            "note \"at nine\"",
+            "task add \"at nine\"",
+            "point 5 5",
+            "box 0 0 50 50",
+            "highlight 0 0 50 50",
+            "ellipse 0 0 50 50",
+            "circle 5 5 3",
+            "line 5 5 9 9",
+            "arrow 5 5 9 9",
+            "stroke 5 5 9 9",
+            "pen 5 5 9 9",
+            "marker 5 5 9 9",
+            "step 1 5 5",
+            "label 5 5 \"at nine\"",
+            "text 5 5 \"at nine\"",
+            "card 5 5 \"at nine\"",
+            "answer \"at nine\"",
+            "erase @here",
+            "clear",
+            "report",
+        ];
+        for line in lines {
+            let name = line_on(line, &element("AXTextField", "When")).verb.name();
+            assert_eq!(line.split(' ').next(), Some(name));
+            assert!(is_verb(name), "{name}");
+        }
+    }
 }

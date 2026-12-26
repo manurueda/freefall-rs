@@ -17,6 +17,9 @@ const NEAR: f64 = 1.0;
 /// Whose names are kept: the one in front and those behind it.
 const APPS: usize = 8;
 
+/// What one of them found, the list of elements knows, too.
+pub(super) static SHOWN: Shown = Shown::new();
+
 /// Nothing is asked of an app while a lock is held.
 pub(crate) struct Shown {
     fields: Mutex<Vec<Field>>,
@@ -205,6 +208,16 @@ impl Shown {
     fn fields(&self) -> MutexGuard<'_, Vec<Field>> {
         self.fields.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// What an element is, and what it was found to hide it still hides.
+pub(crate) fn as_it_was(element: &Handle, facts: Facts) -> Facts {
+    SHOWN.as_it_was(element, facts)
+}
+
+/// Whether it is on a page that Dardo does not look into.
+pub(crate) fn is_on_a_closed_page(element: &Handle) -> bool {
+    SHOWN.is_on_a_closed_page(element)
 }
 
 #[cfg(test)]

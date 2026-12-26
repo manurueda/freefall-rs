@@ -59,6 +59,8 @@ impl Runner {
         // The tab of the link before this one may still be on its way.
         is_so_within(SHOWS_WITHIN, ticket, || self.came_up.is_known());
         let open = self.browsers(link, scope)?;
+        self.keep_browsers(&open, ticket)?;
+        self.may_come_up(|_| false, ticket)?;
         let there = self.window_with(link, &open, ticket);
         if !to_read && let Some((.., Some(tab))) = there {
             self.came_up.is_theirs(&tab.button);

@@ -39,22 +39,25 @@ harness = false
 ## Hands that touch nothing, for the tests of other crates.
 testing = []
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(unix)'.dependencies]
 dardo-lines.workspace = true
 dardo-protocol.workspace = true
 dardo-system.workspace = true
 dardo-text.workspace = true
+dardo-undo.workspace = true
 tokio.workspace = true
+serde.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
 block2.workspace = true
 libc.workspace = true
-serde.workspace = true
 objc2.workspace = true
 objc2-app-kit.workspace = true
 objc2-core-foundation.workspace = true
 objc2-core-graphics.workspace = true
 objc2-foundation.workspace = true
 
-[target.'cfg(target_os = "macos")'.dev-dependencies]
+[target.'cfg(unix)'.dev-dependencies]
 dardo-hands = { path = ".", features = ["testing"] }
 dardo-lines = { workspace = true, features = ["testing"] }
 dardo-system = { workspace = true, features = ["testing"] }

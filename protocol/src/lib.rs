@@ -284,6 +284,16 @@ pub struct WireCommand {
     /// the request has ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to_read: Option<bool>,
+    /// Only for a client that can `undo`: before the line changes something, the client keeps how that was, under
+    /// `cmd_id`, to put it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keeps: Option<Keeps>,
+    /// In place of a line, which is empty then: what these did goes back as it was before them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undoes: Option<Vec<String>>,
+    /// Of `undoes`: only if the user has pressed no key and no button since the last of them ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub untouched: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -294,6 +304,17 @@ pub struct WireImage {
     pub width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<u32>,
+}
+
+/// How much of what a line changes has to be kept.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Keeps {
+    /// What can be, and the line runs in any case.
+    WhatItCan,
+    /// All of it: where the client cannot say how something was before, or could not put it back, it does nothing and
+    /// answers `only_after_the_end: unknown`.
+    Everything,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -393,6 +414,10 @@ pub struct AxQuery {
     /// Only whether that is still there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kept: Option<bool>,
+    /// With `at`: also where a link there leads, and the page that it is on. A client
+    /// that does not know this answers without them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leads: Option<bool>,
 }
 
 /// In pixels of a frame.

@@ -61,7 +61,7 @@ fn is_menu_bar_icon(window: &Window, menu_bars: &[Rect]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use dardo_system::{Desk, OVERLAY};
+    use dardo_system::OVERLAY;
 
     use super::*;
 
@@ -187,21 +187,5 @@ mod tests {
         assert!(!under(hidden, icon()), "no menu bar shows");
         let drawn = [bar(41, 24, laptop), bar(41, 24, right)];
         assert!(!under(drawn, icon()), "something that looks like one");
-    }
-
-    #[test]
-    #[ignore = "reads where this Mac's menu bars are: it needs a screen that is on and unlocked"]
-    fn the_window_list_tells_where_the_menu_bars_are() {
-        let desk = dardo_system::Mac;
-        let bars: Vec<_> = desk.windows().into_iter().filter(Window::is_menu_bar).collect();
-        for display in desk.displays() {
-            let at_its_top = |bar: &Window| {
-                (bar.area.x, bar.area.y, bar.area.w) == {
-                    let Rect { x, y, w, .. } = display.area;
-                    (x, y, w)
-                }
-            };
-            assert!(bars.iter().any(at_its_top));
-        }
     }
 }

@@ -72,7 +72,7 @@ pub fn insert(field: &Handle, facts: &Facts, text: &str, ticket: &Ticket) -> boo
 /// Whether it is a rich text box of a web page, or may be one. Such a box shows
 /// a text that is set and its page never hears of it: an editor drops it, or
 /// keeps its button for sending off. `holds`: what is written in it.
-fn wants_keys(field: &Handle, facts: &Facts, holds: Option<&str>) -> bool {
+pub fn wants_keys(field: &Handle, facts: &Facts, holds: Option<&str>) -> bool {
     // What is written in a rich one are elements in it. While nothing is, a
     // plain one with many lines looks the same.
     let is_blank = || holds.is_none_or(|text| text.trim().is_empty());
@@ -127,12 +127,12 @@ fn by_letters(text: &str) -> fn(&str) -> String {
 
 /// Editors change what they were given: another end of line, a space that
 /// does not break.
-fn normal(text: &str) -> String {
+pub fn normal(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n").replace('\u{a0}', " ")
 }
 
 /// `is_right`: of what the field holds. `None`: it does not say.
-fn shows(field: &Handle, ticket: &Ticket, is_right: impl Fn(&str) -> bool) -> Option<bool> {
+pub fn shows(field: &Handle, ticket: &Ticket, is_right: impl Fn(&str) -> bool) -> Option<bool> {
     let mut is_told = true;
     let is_there = comes(ticket, || match field.value() {
         Some(value) => is_right(&value),
@@ -238,13 +238,13 @@ pub fn go_to_end(field: &Handle, ticket: &Ticket) {
 }
 
 /// `range`: where it begins, and how long it is. Whether that is selected now.
-fn select(field: &Handle, range: (usize, usize), ticket: &Ticket) -> bool {
+pub fn select(field: &Handle, range: (usize, usize), ticket: &Ticket) -> bool {
     let name = "AXSelectedTextRange";
     let is_set = || ticket.holds() && field.set(name, Attribute::Range(range.0, range.1));
     field.can_set(name) && is_set() && comes(ticket, || selected(field) == Some(range))
 }
 
-fn selected(field: &Handle) -> Option<(usize, usize)> {
+pub fn selected(field: &Handle) -> Option<(usize, usize)> {
     field.get("AXSelectedTextRange")?.range()
 }
 

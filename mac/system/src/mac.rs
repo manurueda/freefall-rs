@@ -95,6 +95,15 @@ impl Desk for Mac {
         windows.iter().filter_map(|window| read_window(&window)).collect()
     }
 
+    fn numbers(&self) -> Vec<u32> {
+        let Some(windows) = CGWindowListCopyWindowInfo(CGWindowListOption::OptionAll, 0) else {
+            return Vec::new();
+        };
+        // SAFETY: it is documented as an array of dictionaries by name.
+        let windows = unsafe { windows.cast_unchecked::<CFDictionary<CFString, CFType>>() };
+        windows.iter().filter_map(|window| number_of(&window)).collect()
+    }
+
     fn hit(&self, at: Point) -> Option<u32> {
         // AppKit counts from the bottom of the main display, and finds none at all
         // before there is an `NSApplication`.
@@ -189,15 +198,20 @@ fn describe(app: &NSRunningApplication) -> App {
     }
 }
 
+fn number_of(window: &CFDictionary<CFString, CFType>) -> Option<u32> {
+    // SAFETY: a name of the system, there for as long as the program runs.
+    let number = window.get(unsafe { kCGWindowNumber })?.downcast::<CFNumber>().ok()?;
+    number.as_i64()?.try_into().ok()
+}
+
 fn read_window(window: &CFDictionary<CFString, CFType>) -> Option<Window> {
     fn of<T: ConcreteType>(window: &CFDictionary<CFString, CFType>, key: &CFString) -> Option<CFRetained<T>> {
         window.get(key)?.downcast().ok()
     }
     let number = |key| of::<CFNumber>(window, key);
     // SAFETY: names of the system, there for as long as the program runs.
-    let (id, pid, layer, alpha, name, bounds) = unsafe {
+    let (pid, layer, alpha, name, bounds) = unsafe {
         (
-            number(kCGWindowNumber)?,
             number(kCGWindowOwnerPID)?,
             number(kCGWindowLayer)?,
             number(kCGWindowAlpha),
@@ -210,7 +224,7 @@ fn read_window(window: &CFDictionary<CFString, CFType>) -> Option<Window> {
     let has_area = unsafe { CGRectMakeWithDictionaryRepresentation(Some(&bounds), ptr::from_mut(&mut area)) };
     has_area.then(|| {
         Some(Window {
-            id: id.as_i64()?.try_into().ok()?,
+            id: number_of(window)?,
             pid: pid.as_i32()?,
             owner: name.map(|name| name.to_string()).unwrap_or_default(),
             layer: layer.as_i64()?,

@@ -2,12 +2,12 @@
 
 mod held;
 
+use std::ops::Range;
 use std::time::Duration;
 
 use dardo_lines::Button;
 use dardo_lines::keys::{Key, is_modifier};
 use dardo_system::Point;
-use objc2_core_foundation::CFString;
 
 pub use self::held::Held;
 use crate::keys::flags_of;
@@ -247,7 +247,7 @@ fn press(keys: &[Key], held: &Held) -> Vec<Event> {
 /// As much as one event carries in each, and no character cut in two.
 fn chunks(text: &str) -> Vec<String> {
     let units: Vec<u16> = text.encode_utf16().collect();
-    let whole = CFString::from_str(text);
+    let character_at = characters(text);
     let mut chunks = Vec::new();
     let mut start = 0;
     while start < units.len() {
@@ -255,17 +255,40 @@ fn chunks(text: &str) -> Vec<String> {
         let end = if most >= units.len() {
             units.len()
         } else {
-            // SAFETY: `most` is inside of the string.
-            let character = unsafe { whole.range_of_composed_characters_at_index(most as isize) };
-            match character.location as usize {
+            let character = character_at(most);
+            match character.start {
                 before if before > start => before,
-                _ => (character.location + character.length) as usize,
+                _ => character.end,
             }
         };
         chunks.push(String::from_utf16_lossy(&units[start..end]));
         start = end;
     }
     chunks
+}
+
+/// Of a unit of UTF-16 in the text: where the character that has it begins and ends.
+#[cfg(target_os = "macos")]
+fn characters(text: &str) -> impl Fn(usize) -> Range<usize> {
+    use objc2_core_foundation::CFString;
+
+    let whole = CFString::from_str(text);
+    move |unit| {
+        // SAFETY: `chunks` asks for none that is not inside of the string.
+        let character = unsafe { whole.range_of_composed_characters_at_index(unit as isize) };
+        character.location as usize..(character.location + character.length) as usize
+    }
+}
+
+/// Nobody types there. It is enough that no pair is cut, so each `char` is one.
+#[cfg(not(target_os = "macos"))]
+fn characters(text: &str) -> impl Fn(usize) -> Range<usize> {
+    let mut units = Vec::new();
+    for character in text.chars() {
+        let (start, long) = (units.len(), character.len_utf16());
+        units.extend(std::iter::repeat_n(start..start + long, long));
+    }
+    move |unit| units[unit].clone()
 }
 
 #[cfg(test)]
@@ -503,6 +526,7 @@ mod tests {
         assert!(held.is_empty() && !held.is_elsewhere(mac));
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_long_text_goes_in_parts_and_no_character_is_cut() {
         let typed = |text: &str| {

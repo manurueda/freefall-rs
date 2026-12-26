@@ -966,6 +966,17 @@ no_picture = "No picture of the screen came, so I could not do that."
 held = "Nothing was done: the app has stopped sending the screen."
 went_on = "You went on elsewhere, so I did not type this."
 
+# They said "no, not that", and what was done for it goes back to how it was. These are said or shown while they may
+# still be talking, so each is as short as can be.
+[undone]
+as_it_was = "As it was."
+yours_stays = "I left what you changed."
+# It was sent, bought or run, and nobody can take that back.
+went_out = "That has gone out already."
+# Such as whether to save.
+app_asks_first = "Its app asks something first, so I left it."
+not_all_of_it = "I couldn't put all of it back."
+
 # What they taught Dardo to understand: "When I say “mail”, open Gmail." Here "says" is “mail” and "means" is “open
 # Gmail”, in their quotes.
 [shortcuts]

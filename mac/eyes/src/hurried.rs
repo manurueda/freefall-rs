@@ -6,13 +6,16 @@ use std::thread::{Builder, JoinHandle};
 
 pub(crate) fn spawn(name: &str, work: impl FnOnce() + Send + 'static) -> io::Result<JoinHandle<()>> {
     Builder::new().name(name.into()).spawn(|| {
+        #[cfg(target_os = "macos")]
         // SAFETY: it changes this thread only.
-        unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INITIATED, 0) };
+        unsafe {
+            libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INITIATED, 0);
+        }
         work();
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(crate) mod testing {
     /// Whether whoever asks goes before ordinary work.
     pub(crate) fn is_hurried() -> bool {
@@ -23,7 +26,7 @@ pub(crate) mod testing {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use std::sync::mpsc::channel;
 

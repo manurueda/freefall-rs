@@ -16,21 +16,39 @@ const INSTALL_HINT: &str = "Dardo could not find a trusted Claude Code CLI. Inst
                                        claude.com/claude-code), run `claude` once to sign in, or set \
                                        DARDO_CLAUDE_BIN to its absolute path.";
 
-const LOCKED_DOWN: [&str; 14] = [
+/// Lines of JSON, in and out.
+const IN_LINES: [&str; 6] = [
     "-p",
     "--input-format",
     "stream-json",
     "--output-format",
     "stream-json",
     "--verbose",
-    "--include-partial-messages",
-    "--tools",
-    "",
+];
+/// No servers, no settings (that is what the empty one says), no commands, and nothing is
+/// saved.
+const LOCKED_DOWN: [&str; 5] = [
     "--strict-mcp-config",
     "--setting-sources",
     "",
     "--disable-slash-commands",
     "--no-session-persistence",
+];
+/// The words while they come, and no tool: empty again.
+const ONLY_WRITES: [&str; 3] = ["--include-partial-messages", "--tools", ""];
+
+/// What Claude Code calls a search and the reading of a page.
+pub const SEARCH: &str = "WebSearch";
+pub const PAGE: &str = "WebFetch";
+/// Whoever started it is asked before each use. In any other mode it may not ask, and
+/// without the settings it reads the sites that it knows (as docs.python.org) by itself.
+const ASKS_FIRST: [&str; 6] = [
+    "--permission-prompt-tool",
+    "stdio",
+    "--permission-mode",
+    "default",
+    "--settings",
+    r#"{"permissions":{"ask":["WebSearch","WebFetch"]}}"#,
 ];
 
 /// The model of `claude-code:model`, which may leave it out.
@@ -83,18 +101,45 @@ impl ClaudeCode {
     /// takes about as long as a short answer. Without an `effort` (`low` to
     /// `max`) the model thinks as much as it does by itself.
     pub(crate) fn start(&self, model: &str, effort: Option<&str>, system: &str) -> Result<ClaudeProcess, ModelError> {
-        let mut args = LOCKED_DOWN.to_vec();
+        self.start_with(locked_down(&ONLY_WRITES), model, effort, system)
+    }
+
+    /// One that can search the web and read a page, and asks before each time.
+    pub(super) fn start_to_look_up(
+        &self,
+        model: &str,
+        effort: Option<&str>,
+        system: &str,
+    ) -> Result<ClaudeProcess, ModelError> {
+        let tools = format!("{SEARCH},{PAGE}");
+        let mut args = locked_down(&["--tools", &tools]);
+        args.extend(ASKS_FIRST);
+        self.start_with(args, model, effort, system)
+    }
+
+    /// One for what the program itself can say. It is told of no model.
+    pub(super) fn start_for_questions(&self) -> Option<ClaudeProcess> {
+        spawn(&self.find().ok()?, &locked_down(&ONLY_WRITES), self.limits.clone()).ok()
+    }
+
+    fn start_with<'a>(
+        &self,
+        mut args: Vec<&'a str>,
+        model: &'a str,
+        effort: Option<&'a str>,
+        system: &'a str,
+    ) -> Result<ClaudeProcess, ModelError> {
         args.extend(["--model", model]);
         args.extend(effort.into_iter().flat_map(|effort| ["--effort", effort]));
         args.extend(["--system-prompt", system]);
         spawn(&self.find()?, &args, self.limits.clone())
             .map_err(|e| ModelError::other(format!("could not start Claude Code: {e}")))
     }
+}
 
-    /// One for what the program itself can say. It is told of no model.
-    pub(super) fn start_for_questions(&self) -> Option<ClaudeProcess> {
-        spawn(&self.find().ok()?, &LOCKED_DOWN, self.limits.clone()).ok()
-    }
+/// What every one of them starts with, and in the middle which tools it has.
+fn locked_down<'a>(tools: &[&'a str]) -> Vec<&'a str> {
+    [&IN_LINES[..], tools, &LOCKED_DOWN[..]].concat()
 }
 
 fn spawn(program: &Program, args: &[&str], limits: LimitsNow) -> io::Result<ClaudeProcess> {
