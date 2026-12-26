@@ -973,8 +973,9 @@ pub(crate) const SAYING: &str = "que|si|that|saying|if|whether|(?:asking|telling
 pub(crate) const NOBODY: &[&str] = &[
     r"las? (?:\d+|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)|\w+[aei]r(?:me|te|se|nos|l[oae]s?)?",
     "ver|partir|veces|lo|mi (?:me|no|si|tambien)|ti (?:te|no|si)|nosotr[oa]s|el le|ella le|todos nos|pesar|punto|\
-     cambio|tiempo|diario|mano|continuacion|que|cuanto|donde|quien|por|fin|primera|ultima|mediodia|medianoche|casa|\
-     final|menos|principio|parecer|dia|hoy|manana|(?:el )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)",
+     cambio|tiempo|diario|mano|maquina|ordenador|lapiz|boligrafo|color|trozos|tope|traves|continuacion|que|cuanto|\
+     donde|quien|por|fin|primera|ultima|mediodia|medianoche|casa|final|menos|principio|parecer|dia|hoy|\
+     manana|(?:el )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)",
     "be|do|have|see|get|move|say|ask|thank|me|us|today|tomorrow|now|(?:mon|tues|wednes|thurs|fri|satur|sun)day",
 ];
 /// Nor by these behind the place where to write: "escribe en la tabla, a la derecha: 5", "escribe en el
@@ -984,28 +985,35 @@ pub(crate) const NOBODY_THERE: &str =
 /// Nor by what is to be done, there and right behind "write": "write in the note to remind Ana that the rent is due",
 /// "write buy a card".
 pub(crate) const TO_DO: &str = "remind|remember|tell|call|phone|text|e-?mail|message|write|warn|show|give|get|send|buy|\
-     pay|bring|take|make|find|open|check|confirm|explain|mention|add|read|print|sign|finish|leave";
+     pay|bring|take|make|find|open|check|confirm|explain|mention|add|read|print|sign|finish|leave|test|verify|ensure|\
+     inform|notify|invite|say|ask|suggest|propose|request|note|see|hope|state|report|recommend|decide|agree|prove|point|\
+     clarify|highlight|repeat|promise|let|be|double|advise|alert|assure";
 /// "Write Ana that I'm late" says no "to", and any word may be who gets it but these.
 pub(crate) const NO_READER: &[&str] = &[
     "an?|the|this|that|these|those|it|something|anything|everything|nothing|me|myself|you|yourself|my|our|your|his|\
-     their|some|any|all|both|either|one|half|more|new|short|quick|such|quite|\
-     not",
+     their|some|any|all|both|either|one|half|more|new|short|quick|such|quite|rather|almost|nearly|not",
     // "Write down that…", "write below that line", "write politely that…"
     "down|here|there|in|on|out|up|about|under|below|above|over|after|before|into|inside|behind|beside|next|at|by|with|\
      from|for|to|as|like|only|just|again|once|twice|now|today|tomorrow|tonight|later|also|then|first|instead|maybe|\
-     exactly|simply|clearly|politely|briefly|quickly|please|what|how|why|who|when|where|if|so",
+     exactly|simply|clearly|politely|briefly|quickly|kindly|nicely|honestly|formally|directly|basically|perhaps|\
+     somewhere|everywhere|elsewhere|please|what|how|why|who|when|where|if|so",
     // What the text itself begins with: "write sorry that I'm late", "write does that work for you?"
     "is|are|was|does|do|did|can|could|will|would|should|has|have|yes|no|ok|okay|hello|hi|hey|sorry|thanks|hope|glad|\
-     happy|sad|great|good|nice|sure|know|think|said|got|done",
+     happy|sad|great|good|nice|sure|know|think|said|got|done|delighted|pleased|excited|proud|grateful|thankful|\
+     relieved|surprised|worried|afraid|congrats|congratulations|welcome|agreed|noted|confirmed|understood|decided|\
+     heard|believe|guess|wish|love|perfect|cool|fine|seems|apparently|fyi",
     // What it is: "write instructions that my mother can follow"
-    "code|sql|tests|functions|queries|scripts|instructions|directions|rules|steps|examples|ideas|names|words|lines|\
-     sentences|paragraphs|questions|articles|stories|poems|songs|lyrics|jokes|titles|captions|things|stuff",
+    "code|sql|python|javascript|java|css|html|tests|functions|queries|scripts|instructions|directions|rules|steps|\
+     examples|ideas|names|words|lines|sentences|paragraphs|questions|articles|stories|poems|poetry|songs|lyrics|jokes|\
+     titles|captions|things|stuff|essays?|content|documentation|prompts|feedback|reviews|speech|report|thesis|diary|list",
 ];
 /// What somebody is told begins with one of these behind "that": "write Ana that I'm late", "… that dinner is ready".
 /// In "write SQL that joins two tables" comes what the text does.
-pub(crate) const SUBJECTS: &str = "i|we|you|he|she|it|they|there|the|my|our|your|his|her|their|this|these|those|all|no|\
-     nobody|every(?:body|one|thing)|if|when|today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\
+pub(crate) const SUBJECTS: &str = "i|we|you|he|she|it|they|the|my|our|your|his|her|their|nobody|every(?:body|one|thing)|\
      \\w+(?:'s| (?:is|are|was|were|has|will|\\w+n't))";
+/// And with one of these behind a name. Behind a verb they stand, too: "write in the comment to fix that today".
+pub(crate) const SUBJECTS_AFTER_A_NAME: &str = "there|this|these|those|all|no|if|when|today|tomorrow|tonight|\
+     (?:mon|tues|wednes|thurs|fri|satur|sun)day";
 /// Whoever reads it is there, or is no more than "him": "escribe en el grupo que…", "write him that…".
 pub(crate) const READERS: &[&str] = &[
     "^(?:back|him|her|them|us)",

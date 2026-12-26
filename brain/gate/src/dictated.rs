@@ -141,7 +141,8 @@ fn writes_somebody(order: &str) -> bool {
     // Both at once, so that nobody waits for the second one.
     static WHOM: LazyLock<[Regex; 2]> = LazyLock::new(|| {
         let (before, letters) = (tables::BEFORE_A_TEXT, tables::LETTERS.join("|"));
-        let told = format!(r"(?:(?:on|by|via) \w+ )?that (?:{})", tables::SUBJECTS);
+        let subjects = [tables::SUBJECTS, tables::SUBJECTS_AFTER_A_NAME].join("|");
+        let told = format!(r"(?:(?:on|by|via) \w+ )?that (?:{subjects})");
         let nobody = [tables::NO_READER, &[tables::TO_DO]].concat().join("|");
         [
             pattern(&format!(
@@ -164,7 +165,10 @@ fn is_for_somebody_there(line: &str) -> bool {
     static TOLD: LazyLock<[Regex; 2]> = LazyLock::new(|| {
         let who = r"\w+(?: \w+)?";
         [
-            pattern(&format!(r"^ ?(?:al? {who}(?:,? que\b|:)|to {who},? that\b)")),
+            pattern(&format!(
+                r"^ ?(?:al? {who}(?:,? que\b|:)|to {who},? that (?:{})\b)",
+                tables::SUBJECTS
+            )),
             begins("", &[tables::NOBODY, &[tables::NOBODY_THERE, tables::TO_DO]].concat()),
         ]
     });
@@ -256,6 +260,10 @@ mod tests {
             "write myself a note",
             "write such a letter",
             "write quite a message",
+            "write agreed that we meet on Monday",
+            "write my speech that I give on Friday",
+            "escribe a máquina una carta",
+            "escribe a través de WhatsApp un mensaje",
             // It says what the text is, or what it does.
             "write commit message",
             "write SQL that joins two tables",
@@ -286,6 +294,13 @@ mod tests {
             "escribe en el documento para Ana que ya está",
             "write in the note that Ana is late",
             "write in the note to do that tomorrow",
+            "write in the comment to fix that before Friday",
+            "write in the comment to fix that today",
+            "write in the ticket to close that when you can",
+            "write in the task to review that page",
+            "write in the note to test that the page is fast",
+            "write in the note to say that we are late",
+            "write in the note to inform Ana that the rent is due",
             "write in the note to remind Ana that the rent is due",
             // They say so.
             "escribe hola, pero no lo envíes",
