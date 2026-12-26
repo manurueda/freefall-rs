@@ -247,7 +247,8 @@ fn has_another(texts: &[&Element], all: &str) -> bool {
 
 /// Bills that are "pending" each, and `all` is what they come to. Nothing there has another name, with a sum or without one:
 /// a deposit and the rest come to that, too, and only the deposit goes out. Nobody can tell where each of them is as much,
-/// but for a cent: a half that is left to pay can stand there twice, and of a plan only one part goes out now.
+/// but for some cents: a half that is left to pay can stand there twice, and of a plan only one part goes out now. Its
+/// last one has the cents that are left over, fewer than there are parts.
 fn are_its_parts(others: &[(&str, Vec<&str>)], all: &str) -> bool {
     let name = |says: &str| only_words(&without_amounts(says));
     let have_one_name = others.iter().all(|(says, _)| name(says) == name(others[0].0));
@@ -262,7 +263,7 @@ fn are_its_parts(others: &[(&str, Vec<&str>)], all: &str) -> bool {
     each.sort_unstable();
     let [least, .., most] = each[..] else { return false };
     let left = cents(all).and_then(|all| each.iter().try_fold(all, |left, sum| left.checked_sub(*sum)));
-    have_one_name && most - least > 1 && left == Some(0)
+    have_one_name && most - least >= each.len() as u64 && left == Some(0)
 }
 
 /// Something is added or taken off between the last total and the button, as the delivery or a gift card is, and nobody says
@@ -897,6 +898,12 @@ mod tests {
             // Each is as much, but for a cent: of a plan only one of them goes out now.
             (
                 "Mayo | Pendiente: 33,34 € / Junio | Pendiente: 33,33 € / Julio | Pendiente: 33,33 € / Total | 100 €",
+                None,
+            ),
+            // Or for as many cents as are left over.
+            (
+                "1 | Pendiente | 16,67 € / 2 | Pendiente | 16,67 € / 3 | Pendiente | 16,67 € / \
+                 4 | Pendiente | 16,67 € / 5 | Pendiente | 16,67 € / 6 | Pendiente | 16,65 € / Total | 100,00 €",
                 None,
             ),
         ] {
