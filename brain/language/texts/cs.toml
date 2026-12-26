@@ -363,6 +363,8 @@ record_stopped = "macOS to zastavil: {says}"
 needs_accessibility = "Pro sdílení obrazovky povolte Zpřístupnění"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Něco se ptá na heslo, a tak se Dardo na obrazovku nedívá. Chcete-li pokračovat, zavřete to, nebo řekněte „escape“."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "Aplikace v popředí je zaneprázdněná a Dardo čeká: je v ní pole, které nemá nikdo vidět."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Obrazovka pozastavena: kurzor je v poli pro heslo"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1674,6 +1676,20 @@ today = "{number}, dnes"
 yesterday = "{number}, včera"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "„Not to Ana, Theo or Ada“ vyškrtne ze seznamu všechny tři"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Když už je možná zaplaceno, čeká na vaše „yes, pay“"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Ani po návratu na panel nevidí Claude číslo platební karty"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Neptá se na heslo, které už vyplnil prohlížeč"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Skrývá hesla a karty na stránkách v dalších 29 jazycích"
+# en: A question and its buttons are always in one language
+better.one_language = "Otázka a její tlačítka jsou vždy ve stejném jazyce"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

@@ -351,6 +351,8 @@ record_stopped = "macOS đã dừng việc ghi màn hình: {says}"
 needs_accessibility = "Hãy cho phép Trợ năng để chia sẻ màn hình"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Có gì đó đang hỏi mật khẩu nên Dardo không xem màn hình. Hãy đóng nó để tiếp tục, hoặc nói “nhấn Esc”."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "Ứng dụng phía trước đang bận nên Dardo chờ: trong đó có một ô không ai được xem."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Đã tạm ngừng xem màn hình: bạn đang ở ô mật khẩu"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1602,6 +1604,20 @@ today = "{number}, hôm nay"
 yesterday = "{number}, hôm qua"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Đừng gửi cho Ana, Theo hay Ada” bỏ cả ba khỏi danh sách"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Nếu có thể đã trả tiền rồi, Dardo chờ “có, thanh toán đi”"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Khi quay lại một tab, Claude cũng không thấy số thẻ"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Không hỏi mật khẩu mà trình duyệt đã điền sẵn"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Che mật khẩu và thẻ trên trang bằng thêm 29 ngôn ngữ"
+# en: A question and its buttons are always in one language
+better.one_language = "Câu hỏi và các nút của nó luôn cùng một ngôn ngữ"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

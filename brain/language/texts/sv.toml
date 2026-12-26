@@ -358,6 +358,8 @@ record_stopped = "macOS stoppade skärminspelningen: {says}"
 needs_accessibility = "Tillåt Hjälpmedel för att dela skärmen"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Något ber om ett lösenord, så Dardo tittar inte på skärmen. Stäng det för att fortsätta, eller säg ”escape”."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "Appen längst fram är upptagen och Dardo väntar: den har ett fält som ingen ska se."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Dardo tittar bort: du är i ett lösenordsfält"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1639,6 +1641,20 @@ today = "{number}, idag"
 yesterday = "{number}, igår"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "”Not to Ana, Theo or Ada” tar bort alla tre från listan"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Är det kanske redan betalt väntar den på ditt ”yes, pay”"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Går du tillbaka till en flik ser Claude inte kortnumret"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Frågar inte efter ett lösenord som webbläsaren fyllt i"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Döljer lösenord och kort på sidor på 29 språk till"
+# en: A question and its buttons are always in one language
+better.one_language = "En fråga och dess knappar är alltid på samma språk"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

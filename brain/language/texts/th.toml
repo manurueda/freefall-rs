@@ -351,6 +351,8 @@ record_stopped = "macOS หยุดการบันทึกหน้าจ�
 needs_accessibility = "อนุญาต “การช่วยการเข้าถึง” เพื่อแชร์หน้าจอ"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "มีบางอย่างกำลังขอรหัสผ่าน Dardo จึงไม่ดูหน้าจอ ถ้าจะทำต่อ ให้ปิดสิ่งนั้น หรือพูดว่า “escape” (กด Esc)"
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "แอปที่อยู่ข้างหน้ากำลังไม่ว่าง Dardo จึงรอ เพราะในแอปนั้นมีช่องที่ไม่ควรให้ใครเห็น"
 # en: Screen paused: a password field is focused
 in_a_password_field = "พักการดูหน้าจอ: คุณอยู่ในช่องรหัสผ่าน"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1602,6 +1604,20 @@ today = "{number}, วันนี้"
 yesterday = "{number}, เมื่อวานนี้"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Not to Ana, Theo or Ada” ตัดทั้งสามคนออกจากรายการ"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "ถ้าอาจจ่ายเงินไปแล้ว Dardo จะรอ “yes, pay” จากคุณ"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "กลับมาที่แถบเดิม Claude ก็ไม่เห็นหมายเลขบัตร"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "ไม่ถามรหัสผ่านที่เบราว์เซอร์กรอกให้แล้ว"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "ซ่อนรหัสผ่านและบัตรบนหน้าเว็บเพิ่มอีก 29 ภาษา"
+# en: A question and its buttons are always in one language
+better.one_language = "คำถามกับปุ่มของคำถามเป็นภาษาเดียวกันเสมอ"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

@@ -359,6 +359,8 @@ record_stopped = "O macOS interrompeu: {says}"
 needs_accessibility = "Permita a Acessibilidade para compartilhar a tela"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Algo está pedindo uma senha, então o Dardo não olha para a tela. Feche isso para continuar, ou diga “aperta Esc”."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "O app da frente está ocupado, e o Dardo espera: há nele um campo que ninguém deve ver."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Tela em pausa: você está em um campo de senha"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1656,6 +1658,20 @@ today = "{number}, hoje"
 yesterday = "{number}, ontem"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Não para Ana, Theo nem Ada” tira os três da lista"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Talvez já pago? Espera “sim, confirma o pagamento”"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Ao voltar a uma aba, o Claude não vê o número do cartão"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Não pede a senha que o navegador já preencheu"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Esconde senhas e cartões em páginas de mais 29 idiomas"
+# en: A question and its buttons are always in one language
+better.one_language = "Uma pergunta e seus botões estão sempre no mesmo idioma"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

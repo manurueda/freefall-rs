@@ -358,6 +358,8 @@ record_stopped = "macOS lopetti näytön tallennuksen: {says}"
 needs_accessibility = "Salli Käyttöapu, jotta Dardo näkee näytön"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Jokin kysyy salasanaa, joten Dardo ei katso näyttöä. Jatka sulkemalla se tai sanomalla ”escape”."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "Etualalla oleva appi ei juuri nyt vastaa, ja Dardo odottaa: siinä on kenttä, jota kukaan ei saa nähdä."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Näyttö on tauolla: kohdistin on salasanakentässä"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1639,6 +1641,20 @@ today = "{number}, tänään"
 yesterday = "{number}, eilen"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "”Not to Ana, Theo or Ada” poistaa kaikki kolme listalta"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Jos maksu on ehkä jo mennyt, se odottaa sanojasi ”yes, pay”"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Kun palaat välilehdelle, Claude ei näe kortin numeroa"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Ei kysy salasanaa, jonka selain on jo täyttänyt"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Peittää salasanat ja kortit 29 uuden kielen sivuilla"
+# en: A question and its buttons are always in one language
+better.one_language = "Kysymys ja sen painikkeet ovat aina samalla kielellä"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

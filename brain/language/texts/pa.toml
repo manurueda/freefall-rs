@@ -358,6 +358,8 @@ record_stopped = "macOS ਨੇ ਇਸਨੂੰ ਰੋਕ ਦਿੱਤਾ: {says}
 needs_accessibility = "ਸਕ੍ਰੀਨ ਸਾਂਝੀ ਕਰਨ ਲਈ Accessibility ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "ਕੋਈ ਚੀਜ਼ ਪਾਸਵਰਡ ਮੰਗ ਰਹੀ ਹੈ, ਇਸ ਲਈ Dardo ਸਕ੍ਰੀਨ ਨਹੀਂ ਦੇਖ ਰਿਹਾ। ਅੱਗੇ ਵਧਣ ਲਈ ਉਸਨੂੰ ਬੰਦ ਕਰੋ, ਜਾਂ “escape” ਬੋਲੋ।"
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "ਸਾਹਮਣੇ ਵਾਲੀ ਐਪ ਰੁੱਝੀ ਹੋਈ ਹੈ, ਇਸ ਲਈ Dardo ਉਡੀਕ ਕਰ ਰਿਹਾ ਹੈ: ਉਸ ਵਿੱਚ ਇੱਕ ਅਜਿਹੀ ਫ਼ੀਲਡ ਹੈ ਜੋ ਕਿਸੇ ਨੂੰ ਨਹੀਂ ਦਿਸਣੀ ਚਾਹੀਦੀ।"
 # en: Screen paused: a password field is focused
 in_a_password_field = "ਸਕ੍ਰੀਨ ਦੇਖਣਾ ਰੁਕਿਆ ਹੋਇਆ ਹੈ: ਤੁਸੀਂ ਪਾਸਵਰਡ ਫ਼ੀਲਡ ਵਿੱਚ ਹੋ"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1639,6 +1641,20 @@ today = "{number}, ਅੱਜ"
 yesterday = "{number}, ਕੱਲ੍ਹ"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Not to Ana, Theo or Ada” ਕਹਿਣ ’ਤੇ ਤਿੰਨੇ ਲਿਸਟ ਵਿੱਚੋਂ ਨਿਕਲ ਜਾਂਦੇ ਹਨ"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "ਪੇਮੈਂਟ ਸ਼ਾਇਦ ਹੋ ਚੁੱਕੀ ਹੋਵੇ, ਤਾਂ ਤੁਹਾਡੇ “yes, pay” ਦੀ ਉਡੀਕ ਕਰਦਾ ਹੈ"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "ਟੈਬ ’ਤੇ ਮੁੜਨ ’ਤੇ ਵੀ Claude ਨੂੰ ਕਾਰਡ ਨੰਬਰ ਨਹੀਂ ਦਿਸਦਾ"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "ਬ੍ਰਾਊਜ਼ਰ ਦਾ ਭਰਿਆ ਪਾਸਵਰਡ ਹੁਣ ਨਹੀਂ ਮੰਗਦਾ"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "29 ਹੋਰ ਭਾਸ਼ਾਵਾਂ ਦੇ ਪੇਜਾਂ ’ਤੇ ਪਾਸਵਰਡ ਅਤੇ ਕਾਰਡ ਲੁਕਾਉਂਦਾ ਹੈ"
+# en: A question and its buttons are always in one language
+better.one_language = "ਸਵਾਲ ਅਤੇ ਉਸਦੇ ਬਟਨ ਹਮੇਸ਼ਾ ਇੱਕੋ ਭਾਸ਼ਾ ਵਿੱਚ ਹੁੰਦੇ ਹਨ"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

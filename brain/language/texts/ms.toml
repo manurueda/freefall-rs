@@ -351,6 +351,8 @@ record_stopped = "macOS menghentikannya: {says}"
 needs_accessibility = "Benarkan Kebolehcapaian untuk berkongsi skrin"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Ada yang meminta kata laluan, jadi Dardo tidak melihat skrin. Tutup permintaan itu untuk meneruskan, atau sebut “escape”."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "App di hadapan sedang sibuk, jadi Dardo menunggu: di dalamnya ada medan yang tidak boleh dilihat sesiapa pun."
 # en: Screen paused: a password field is focused
 in_a_password_field = "Buat masa ini Dardo tidak melihat skrin: medan kata laluan sedang aktif"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1602,6 +1604,20 @@ today = "{number}, hari ini"
 yesterday = "{number}, semalam"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "“Not to Ana, Theo or Ada” membuang ketiganya dari senarai"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Jika mungkin sudah dibayar, Dardo menunggu “yes, pay”"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Apabila kembali ke tab, Claude tak nampak nombor kad"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Tidak meminta kata laluan yang telah diisi pelayar"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Menyembunyikan kata laluan dan kad dalam 29 bahasa lagi"
+# en: A question and its buttons are always in one language
+better.one_language = "Soalan dan butangnya sentiasa dalam bahasa yang sama"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General

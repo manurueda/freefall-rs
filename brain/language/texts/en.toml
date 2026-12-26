@@ -1499,6 +1499,20 @@ today = "{number}, today"
 yesterday = "{number}, yesterday"
 dated = "{number}, {date}"
 
+[news."0.5.1"]
+date = 2026-12-26
+# In quotes, what they say to a list of messages that waits for their yes. The three names are only an example.
+better.takes_off_three = "“Not to Ana, Theo or Ada” takes all three off the list"
+# Dardo pressed "Pay", and the page never said what came of it. What is in quotes is as in `next_try_waits` of 0.4.88.
+better.may_be_paid_waits = "If it may be paid already, the next try waits for “yes, pay”"
+# As `sees_no_secrets` of 0.4.88, and now also in a tab of the browser that somebody goes back to.
+better.card_in_a_tab = "Claude sees no card number in a tab that comes back, either"
+# At a page to sign in, where the browser has put it in by itself. Dardo presses the button there.
+better.browser_filled_it = "It doesn’t ask for a password that your browser filled in"
+# As `card_in_a_tab`: Claude does not see them. It is the pages that are in those languages.
+better.secrets_elsewhere = "It hides passwords and cards on pages in 29 more languages"
+better.one_language = "A question and its buttons are always in one language"
+
 [news."0.5.0"]
 date = 2026-12-26
 # The words in its windows and on its cards, not what it hears. "General" is the page of the settings: `general` in [window].

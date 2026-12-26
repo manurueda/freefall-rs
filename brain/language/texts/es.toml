@@ -2164,6 +2164,20 @@ yesterday = "{number}, ayer"
 # en: {number}, {date}
 dated = "{number}, {date}"
 
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "«A Ana, a Theo y a Ada no» quita a los tres de la lista"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Si quizá ya se ha pagado, espera a tu «sí, paga»"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Al volver a una pestaña, Claude no ve el número de la tarjeta"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "No te pide la contraseña que el navegador ya ha puesto"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Tapa contraseñas y tarjetas en páginas de 29 idiomas más"
+# en: A question and its buttons are always in one language
+better.one_language = "Una pregunta y sus botones van siempre en el mismo idioma"
+
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General
 new.languages.does = "Dardo, en 50 idiomas: elige el tuyo en General"

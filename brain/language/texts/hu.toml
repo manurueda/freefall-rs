@@ -358,6 +358,8 @@ record_stopped = "A macOS leállította a képernyő rögzítését: {says}"
 needs_accessibility = "Hogy lássam a képernyőt, engedélyezze ezt: Kisegítő lehetőségek"
 # en: Something asks for a password, so Dardo does not look at the screen. Close it to go on, or say “escape”.
 something_asks = "Valami jelszót kér, ezért a Dardo nem nézi a képernyőt. A folytatáshoz zárja be, vagy mondja: „escape”."
+# en: The app in front is busy, and Dardo waits: a field in it is for nobody to see.
+app_is_busy = "Az előtérben lévő app elfoglalt, ezért a Dardo vár: van benne egy mező, amelyet senkinek sem szabad látnia."
 # en: Screen paused: a password field is focused
 in_a_password_field = "A képernyő szünetel: a kurzor egy jelszómezőben áll"
 # en: Dardo can't check this page for password fields. Click into the page to continue.
@@ -1639,6 +1641,20 @@ today = "{number}, ma"
 yesterday = "{number}, tegnap"
 # en: {number}, {date}
 dated = "{number}, {date}"
+
+[news."0.5.1"]
+# en: “Not to Ana, Theo or Ada” takes all three off the list
+better.takes_off_three = "A „Not to Ana, Theo or Ada” mindhármukat leveszi a listáról"
+# en: If it may be paid already, the next try waits for “yes, pay”
+better.may_be_paid_waits = "Ha a fizetés talán már megtörtént, a „yes, pay”-re vár"
+# en: Claude sees no card number in a tab that comes back, either
+better.card_in_a_tab = "Ha visszatér egy lapra, a Claude ott sem lát kártyaszámot"
+# en: It doesn’t ask for a password that your browser filled in
+better.browser_filled_it = "Nem kéri a jelszót, ha a böngésző már beírta"
+# en: It hides passwords and cards on pages in 29 more languages
+better.secrets_elsewhere = "Még 29 nyelven takarja el az oldalakon a jelszót és a kártyát"
+# en: A question and its buttons are always in one language
+better.one_language = "A kérdés és a gombjai mindig ugyanazon a nyelven vannak"
 
 [news."0.5.0"]
 # en: Dardo’s windows in 50 languages: choose yours in General
